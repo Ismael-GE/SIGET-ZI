@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 import "./Colaboradores.css";
 
@@ -33,6 +34,13 @@ function Colaboradores({ colaboradores = [], setColaboradores }) {
     setModoEdicion(false);
     setColaboradorEditando(null);
     setMostrarFormulario(false);
+  };
+
+  const abrirNuevoColaborador = () => {
+    setFormulario(formularioInicial);
+    setModoEdicion(false);
+    setColaboradorEditando(null);
+    setMostrarFormulario(true);
   };
 
   const guardarColaborador = (e) => {
@@ -143,219 +151,355 @@ function Colaboradores({ colaboradores = [], setColaboradores }) {
     <section className="colaboradores-container">
       <div className="colaboradores-header">
         <div>
+          <span className="colaboradores-etiqueta">
+            GESTIÓN DE PERSONAL
+          </span>
           <h2>Colaboradores</h2>
-          <p>Administración de colaboradores de la organización.</p>
+          <p>
+            Administra la información del personal de la organización.
+          </p>
         </div>
 
         <button
+          type="button"
           className="colaboradores-btn-principal"
-          onClick={() => {
-            limpiarFormulario();
-            setMostrarFormulario(true);
-          }}
+          onClick={abrirNuevoColaborador}
         >
-          + Nuevo colaborador
+          <span>+</span> Nuevo colaborador
         </button>
       </div>
 
-      {mostrarFormulario && (
-        <form
-          className="colaboradores-formulario"
-          onSubmit={guardarColaborador}
-        >
-          <h3>
-            {modoEdicion ? "Editar colaborador" : "Registrar colaborador"}
-          </h3>
-
-          <div className="colaboradores-grid">
-            <div className="colaborador-campo">
-              <label>Número de empleado *</label>
-              <input
-                type="text"
-                name="numero_empleado"
-                value={formulario.numero_empleado}
-                onChange={manejarCambio}
-                required
-              />
-            </div>
-
-            <div className="colaborador-campo">
-              <label>Nombre *</label>
-              <input
-                type="text"
-                name="nombre"
-                value={formulario.nombre}
-                onChange={manejarCambio}
-                required
-              />
-            </div>
-
-            <div className="colaborador-campo">
-              <label>Apellidos *</label>
-              <input
-                type="text"
-                name="apellidos"
-                value={formulario.apellidos}
-                onChange={manejarCambio}
-                required
-              />
-            </div>
-
-            <div className="colaborador-campo">
-              <label>Departamento</label>
-              <input
-                type="text"
-                name="departamento"
-                value={formulario.departamento}
-                onChange={manejarCambio}
-                placeholder="Escribe el departamento"
-              />
-            </div>
-
-            <div className="colaborador-campo">
-              <label>Correo electrónico</label>
-              <input
-                type="email"
-                name="correo"
-                value={formulario.correo}
-                onChange={manejarCambio}
-              />
-            </div>
-
-            <div className="colaborador-campo">
-              <label>Puesto</label>
-              <input
-                type="text"
-                name="puesto"
-                value={formulario.puesto}
-                onChange={manejarCambio}
-              />
-            </div>
-
-            <div className="colaborador-campo">
-              <label>Teléfono</label>
-              <input
-                type="tel"
-                name="telefono"
-                value={formulario.telefono}
-                onChange={manejarCambio}
-              />
-            </div>
-
-            <div className="colaborador-campo">
-              <label>Estado del colaborador</label>
-              <select
-                name="estado_colaborador"
-                value={formulario.estado_colaborador}
-                onChange={manejarCambio}
-              >
-                <option value="Activo">Activo</option>
-                <option value="Inactivo">Inactivo</option>
-              </select>
-            </div>
-          </div>
-
-          <div className="colaboradores-acciones">
-            <button
-              type="submit"
-              className="colaboradores-btn-principal"
-            >
-              {modoEdicion ? "Guardar cambios" : "Registrar colaborador"}
-            </button>
-
-            <button
-              type="button"
-              className="colaboradores-btn-secundario"
-              onClick={limpiarFormulario}
-            >
-              Cancelar
-            </button>
-          </div>
-        </form>
-      )}
-
-      <div className="colaboradores-busqueda">
-        <input
-          type="text"
-          placeholder="Buscar por número, nombre, departamento, correo o puesto..."
-          value={busqueda}
-          onChange={(e) => setBusqueda(e.target.value)}
-        />
+      <div className="colaboradores-resumen">
+        <div className="colaboradores-resumen-icono">♙</div>
+        <div>
+          <span>Total de colaboradores</span>
+          <strong>{colaboradores.length}</strong>
+        </div>
       </div>
 
-      <div className="colaboradores-tabla-contenedor">
-        <table className="colaboradores-tabla">
-          <thead>
-            <tr>
-              <th>No. empleado</th>
-              <th>Nombre completo</th>
-              <th>Departamento</th>
-              <th>Correo</th>
-              <th>Puesto</th>
-              <th>Teléfono</th>
-              <th>Estado</th>
-              <th>Acciones</th>
-            </tr>
-          </thead>
+      <div className="colaboradores-listado">
+        <div className="colaboradores-listado-header">
+          <div>
+            <h3>Directorio de colaboradores</h3>
+            <p>Consulta y administra los registros del personal.</p>
+          </div>
 
-          <tbody>
-            {colaboradoresFiltrados.length > 0 ? (
-              colaboradoresFiltrados.map((colaborador) => (
-                <tr key={colaborador.id_colaborador}>
-                  <td>{colaborador.numero_empleado}</td>
-                  <td>
-                    {colaborador.nombre} {colaborador.apellidos}
-                  </td>
-                  <td>{colaborador.departamento || "—"}</td>
-                  <td>{colaborador.correo || "—"}</td>
-                  <td>{colaborador.puesto || "—"}</td>
-                  <td>{colaborador.telefono || "—"}</td>
-                  <td>
-                    <span
-                      className={
-                        colaborador.estado_colaborador === "Activo"
-                          ? "colaborador-estado activo"
-                          : "colaborador-estado inactivo"
-                      }
-                    >
-                      {colaborador.estado_colaborador}
-                    </span>
-                  </td>
-                  <td>
-                    <div className="colaborador-acciones-tabla">
-                      <button
-                        type="button"
-                        onClick={() => editarColaborador(colaborador)}
-                      >
-                        Editar
-                      </button>
+          <div className="colaboradores-busqueda">
+            <span>⌕</span>
+            <input
+              type="text"
+              placeholder="Buscar colaborador..."
+              value={busqueda}
+              onChange={(e) => setBusqueda(e.target.value)}
+            />
+          </div>
+        </div>
 
-                      <button
-                        type="button"
-                        onClick={() =>
-                          eliminarColaborador(colaborador.id_colaborador)
+        <div className="colaboradores-tabla-contenedor">
+          <table className="colaboradores-tabla">
+            <thead>
+              <tr>
+                <th>No. empleado</th>
+                <th>Nombre completo</th>
+                <th>Departamento</th>
+                <th>Correo</th>
+                <th>Puesto</th>
+                <th>Teléfono</th>
+                <th>Estado</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              {colaboradoresFiltrados.length > 0 ? (
+                colaboradoresFiltrados.map((colaborador) => (
+                  <tr key={colaborador.id_colaborador}>
+                    <td>
+                      <strong className="colaborador-numero">
+                        {colaborador.numero_empleado}
+                      </strong>
+                    </td>
+
+                    <td>
+                      <div className="colaborador-identidad">
+                        <span className="colaborador-avatar">
+                          {colaborador.nombre?.charAt(0).toUpperCase()}
+                        </span>
+                        <strong>
+                          {colaborador.nombre} {colaborador.apellidos}
+                        </strong>
+                      </div>
+                    </td>
+
+                    <td>{colaborador.departamento || "—"}</td>
+                    <td>{colaborador.correo || "—"}</td>
+                    <td>{colaborador.puesto || "—"}</td>
+                    <td>{colaborador.telefono || "—"}</td>
+
+                    <td>
+                      <span
+                        className={
+                          colaborador.estado_colaborador === "Activo"
+                            ? "colaborador-estado activo"
+                            : "colaborador-estado inactivo"
                         }
                       >
-                        Eliminar
-                      </button>
-                    </div>
+                        {colaborador.estado_colaborador}
+                      </span>
+                    </td>
+
+                    <td>
+                      <div className="colaborador-acciones-tabla">
+                        <button
+                          type="button"
+                          className="colaborador-btn-editar"
+                          onClick={() => editarColaborador(colaborador)}
+                        >
+                          Editar
+                        </button>
+
+                        <button
+                          type="button"
+                          className="colaborador-btn-eliminar"
+                          onClick={() =>
+                            eliminarColaborador(colaborador.id_colaborador)
+                          }
+                        >
+                          Eliminar
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan="8" className="colaboradores-vacio">
+                    <span>♙</span>
+                    <strong>No se encontraron colaboradores</strong>
+                    <p>
+                      No hay registros que coincidan con tu búsqueda.
+                    </p>
                   </td>
                 </tr>
-              ))
-            ) : (
-              <tr>
-                <td colSpan="8" className="colaboradores-vacio">
-                  No se encontraron colaboradores registrados.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="colaboradores-pie-listado">
+          Mostrando {colaboradoresFiltrados.length} de {colaboradores.length} colaboradores
+        </div>
       </div>
 
-      <p className="colaboradores-total">
-        Total de colaboradores: {colaboradores.length}
-      </p>
+      {mostrarFormulario && (
+        <div
+          className="colaboradores-modal-fondo"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) {
+              limpiarFormulario();
+            }
+          }}
+        >
+          <div
+            className="colaboradores-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="titulo-modal-colaborador"
+          >
+            <div className="colaboradores-modal-header">
+              <div>
+                <span className="colaboradores-modal-etiqueta">
+                  GESTIÓN DE PERSONAL
+                </span>
+
+                <h2 id="titulo-modal-colaborador">
+                  {modoEdicion ? "Editar colaborador" : "Nuevo colaborador"}
+                </h2>
+
+                <p>
+                  {modoEdicion
+                    ? "Actualiza la información del colaborador."
+                    : "Completa los datos para registrar un nuevo colaborador."}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                className="colaboradores-modal-cerrar"
+                onClick={limpiarFormulario}
+                aria-label="Cerrar ventana"
+              >
+                ×
+              </button>
+            </div>
+
+            <form onSubmit={guardarColaborador}>
+              <div className="colaboradores-modal-contenido">
+                <div className="colaboradores-seccion">
+                  <div className="colaboradores-seccion-titulo">
+                    <span className="colaboradores-seccion-icono">01</span>
+                    <div>
+                      <h3>Identificación personal</h3>
+                      <p>Datos principales del colaborador.</p>
+                    </div>
+                  </div>
+
+                  <div className="colaboradores-grid">
+                    <div className="colaborador-campo">
+                      <label htmlFor="numero_empleado">
+                        Número de empleado *
+                      </label>
+                      <input
+                        id="numero_empleado"
+                        type="text"
+                        name="numero_empleado"
+                        value={formulario.numero_empleado}
+                        onChange={manejarCambio}
+                        placeholder="Ej. EMP-001"
+                        required
+                      />
+                    </div>
+
+                    <div className="colaborador-campo">
+                      <label htmlFor="estado_colaborador">
+                        Estado del colaborador
+                      </label>
+                      <select
+                        id="estado_colaborador"
+                        name="estado_colaborador"
+                        value={formulario.estado_colaborador}
+                        onChange={manejarCambio}
+                      >
+                        <option value="Activo">Activo</option>
+                        <option value="Inactivo">Inactivo</option>
+                      </select>
+                    </div>
+
+                    <div className="colaborador-campo">
+                      <label htmlFor="nombre">Nombre *</label>
+                      <input
+                        id="nombre"
+                        type="text"
+                        name="nombre"
+                        value={formulario.nombre}
+                        onChange={manejarCambio}
+                        placeholder="Nombre(s)"
+                        required
+                      />
+                    </div>
+
+                    <div className="colaborador-campo">
+                      <label htmlFor="apellidos">Apellidos *</label>
+                      <input
+                        id="apellidos"
+                        type="text"
+                        name="apellidos"
+                        value={formulario.apellidos}
+                        onChange={manejarCambio}
+                        placeholder="Apellidos"
+                        required
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="colaboradores-separador"></div>
+
+                <div className="colaboradores-seccion">
+                  <div className="colaboradores-seccion-titulo">
+                    <span className="colaboradores-seccion-icono">02</span>
+                    <div>
+                      <h3>Información laboral</h3>
+                      <p>Datos relacionados con su puesto de trabajo.</p>
+                    </div>
+                  </div>
+
+                  <div className="colaboradores-grid">
+                    <div className="colaborador-campo">
+                      <label htmlFor="departamento">Departamento</label>
+                      <input
+                        id="departamento"
+                        type="text"
+                        name="departamento"
+                        value={formulario.departamento}
+                        onChange={manejarCambio}
+                        placeholder="Escribe el departamento"
+                      />
+                    </div>
+
+                    <div className="colaborador-campo">
+                      <label htmlFor="puesto">Puesto</label>
+                      <input
+                        id="puesto"
+                        type="text"
+                        name="puesto"
+                        value={formulario.puesto}
+                        onChange={manejarCambio}
+                        placeholder="Puesto de trabajo"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="colaboradores-separador"></div>
+
+                <div className="colaboradores-seccion">
+                  <div className="colaboradores-seccion-titulo">
+                    <span className="colaboradores-seccion-icono">03</span>
+                    <div>
+                      <h3>Información de contacto</h3>
+                      <p>Medios de contacto del colaborador.</p>
+                    </div>
+                  </div>
+
+                  <div className="colaboradores-grid">
+                    <div className="colaborador-campo">
+                      <label htmlFor="correo">Correo electrónico</label>
+                      <input
+                        id="correo"
+                        type="email"
+                        name="correo"
+                        value={formulario.correo}
+                        onChange={manejarCambio}
+                        placeholder="correo@empresa.com"
+                      />
+                    </div>
+
+                    <div className="colaborador-campo">
+                      <label htmlFor="telefono">Teléfono</label>
+                      <input
+                        id="telefono"
+                        type="tel"
+                        name="telefono"
+                        value={formulario.telefono}
+                        onChange={manejarCambio}
+                        placeholder="Número telefónico"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="colaboradores-modal-pie">
+                <button
+                  type="button"
+                  className="colaboradores-btn-secundario"
+                  onClick={limpiarFormulario}
+                >
+                  Cancelar
+                </button>
+
+                <button
+                  type="submit"
+                  className="colaboradores-btn-principal"
+                >
+                  {modoEdicion ? "Guardar cambios" : "Guardar colaborador"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

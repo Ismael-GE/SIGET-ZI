@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 import "./Proveedores.css";
 
@@ -106,198 +107,364 @@ function Proveedores({ proveedores = [], setProveedores }) {
       .includes(busqueda.toLowerCase())
   );
 
+  const abrirNuevoProveedor = () => {
+    setFormulario(formularioInicial);
+    setModoEdicion(false);
+    setProveedorEditando(null);
+    setMostrarFormulario(true);
+  };
+
   return (
     <section className="proveedores-container">
+      {/* ENCABEZADO */}
       <div className="proveedores-header">
         <div>
           <h2>Proveedores</h2>
-          <p>Administración de proveedores de tecnología y servicios.</p>
+          <p>
+            Administración de proveedores de tecnología y servicios.
+          </p>
         </div>
 
         <button
+          type="button"
           className="proveedores-btn-principal"
-          onClick={() => {
-            limpiarFormulario();
-            setMostrarFormulario(true);
-          }}
+          onClick={abrirNuevoProveedor}
         >
-          + Nuevo proveedor
+          <span>+</span> Nuevo proveedor
         </button>
       </div>
 
+      {/* RESUMEN */}
+      <div className="proveedores-resumen">
+        <article>
+          <div className="proveedores-resumen-icono total">▤</div>
+          <div>
+            <h3>{proveedores.length}</h3>
+            <p>Total de proveedores</p>
+          </div>
+        </article>
+
+        <article>
+          <div className="proveedores-resumen-icono activo">✓</div>
+          <div>
+            <h3>
+              {
+                proveedores.filter(
+                  (proveedor) => proveedor.estado_proveedor === "Activo"
+                ).length
+              }
+            </h3>
+            <p>Proveedores activos</p>
+          </div>
+        </article>
+
+        <article>
+          <div className="proveedores-resumen-icono inactivo">−</div>
+          <div>
+            <h3>
+              {
+                proveedores.filter(
+                  (proveedor) => proveedor.estado_proveedor === "Inactivo"
+                ).length
+              }
+            </h3>
+            <p>Proveedores inactivos</p>
+          </div>
+        </article>
+      </div>
+
+      {/* MODAL DE REGISTRO Y EDICIÓN */}
       {mostrarFormulario && (
-        <form className="proveedores-formulario" onSubmit={guardarProveedor}>
-          <h3>{modoEdicion ? "Editar proveedor" : "Registrar proveedor"}</h3>
+        <div
+          className="proveedores-modal-overlay"
+          onClick={limpiarFormulario}
+        >
+          <div
+            className="proveedores-modal"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="proveedores-modal-header">
+              <div>
+                <span className="proveedores-modal-etiqueta">
+                  {modoEdicion ? "ACTUALIZACIÓN" : "NUEVO REGISTRO"}
+                </span>
 
-          <div className="proveedores-grid">
-            <div className="proveedor-campo">
-              <label>Razón social *</label>
-              <input
-                type="text"
-                name="razon_social"
-                value={formulario.razon_social}
-                onChange={manejarCambio}
-                required
-              />
-            </div>
+                <h3>
+                  {modoEdicion ? "Editar proveedor" : "Registrar proveedor"}
+                </h3>
 
-            <div className="proveedor-campo">
-              <label>RFC *</label>
-              <input
-                type="text"
-                name="rfc"
-                value={formulario.rfc}
-                onChange={manejarCambio}
-                required
-              />
-            </div>
+                <p>
+                  {modoEdicion
+                    ? "Modifica los datos del proveedor seleccionado."
+                    : "Completa la información general y de contacto del proveedor."}
+                </p>
+              </div>
 
-            <div className="proveedor-campo">
-              <label>Contacto</label>
-              <input
-                type="text"
-                name="contacto"
-                value={formulario.contacto}
-                onChange={manejarCambio}
-              />
-            </div>
-
-            <div className="proveedor-campo">
-              <label>Teléfono</label>
-              <input
-                type="tel"
-                name="telefono"
-                value={formulario.telefono}
-                onChange={manejarCambio}
-              />
-            </div>
-
-            <div className="proveedor-campo">
-              <label>Correo electrónico</label>
-              <input
-                type="email"
-                name="correo"
-                value={formulario.correo}
-                onChange={manejarCambio}
-              />
-            </div>
-
-            <div className="proveedor-campo">
-              <label>Estado del proveedor</label>
-              <select
-                name="estado_proveedor"
-                value={formulario.estado_proveedor}
-                onChange={manejarCambio}
+              <button
+                type="button"
+                className="proveedores-modal-cerrar"
+                onClick={limpiarFormulario}
+                aria-label="Cerrar ventana"
               >
-                <option value="Activo">Activo</option>
-                <option value="Inactivo">Inactivo</option>
-              </select>
+                ×
+              </button>
             </div>
 
-            <div className="proveedor-campo proveedor-campo-completo">
-              <label>Dirección</label>
-              <textarea
-                name="direccion"
-                value={formulario.direccion}
-                onChange={manejarCambio}
-                rows="3"
-              />
-            </div>
-          </div>
-
-          <div className="proveedores-acciones">
-            <button type="submit" className="proveedores-btn-principal">
-              {modoEdicion ? "Guardar cambios" : "Registrar proveedor"}
-            </button>
-
-            <button
-              type="button"
-              className="proveedores-btn-secundario"
-              onClick={limpiarFormulario}
+            <form
+              className="proveedores-formulario"
+              onSubmit={guardarProveedor}
             >
-              Cancelar
-            </button>
+              <div className="proveedores-grid">
+                <div className="proveedor-campo">
+                  <label htmlFor="razon-social">
+                    Razón social <span>*</span>
+                  </label>
+
+                  <input
+                    id="razon-social"
+                    type="text"
+                    name="razon_social"
+                    value={formulario.razon_social}
+                    onChange={manejarCambio}
+                    placeholder="Nombre o razón social"
+                    required
+                  />
+                </div>
+
+                <div className="proveedor-campo">
+                  <label htmlFor="rfc-proveedor">
+                    RFC <span>*</span>
+                  </label>
+
+                  <input
+                    id="rfc-proveedor"
+                    type="text"
+                    name="rfc"
+                    value={formulario.rfc}
+                    onChange={manejarCambio}
+                    placeholder="RFC del proveedor"
+                    required
+                  />
+                </div>
+
+                <div className="proveedor-campo">
+                  <label htmlFor="contacto-proveedor">Contacto</label>
+
+                  <input
+                    id="contacto-proveedor"
+                    type="text"
+                    name="contacto"
+                    value={formulario.contacto}
+                    onChange={manejarCambio}
+                    placeholder="Nombre de la persona de contacto"
+                  />
+                </div>
+
+                <div className="proveedor-campo">
+                  <label htmlFor="telefono-proveedor">Teléfono</label>
+
+                  <input
+                    id="telefono-proveedor"
+                    type="tel"
+                    name="telefono"
+                    value={formulario.telefono}
+                    onChange={manejarCambio}
+                    placeholder="Número telefónico"
+                  />
+                </div>
+
+                <div className="proveedor-campo">
+                  <label htmlFor="correo-proveedor">
+                    Correo electrónico
+                  </label>
+
+                  <input
+                    id="correo-proveedor"
+                    type="email"
+                    name="correo"
+                    value={formulario.correo}
+                    onChange={manejarCambio}
+                    placeholder="correo@empresa.com"
+                  />
+                </div>
+
+                <div className="proveedor-campo">
+                  <label htmlFor="estado-proveedor">
+                    Estado del proveedor
+                  </label>
+
+                  <select
+                    id="estado-proveedor"
+                    name="estado_proveedor"
+                    value={formulario.estado_proveedor}
+                    onChange={manejarCambio}
+                  >
+                    <option value="Activo">Activo</option>
+                    <option value="Inactivo">Inactivo</option>
+                  </select>
+                </div>
+
+                <div className="proveedor-campo proveedor-campo-completo">
+                  <label htmlFor="direccion-proveedor">Dirección</label>
+
+                  <textarea
+                    id="direccion-proveedor"
+                    name="direccion"
+                    value={formulario.direccion}
+                    onChange={manejarCambio}
+                    placeholder="Dirección completa del proveedor..."
+                    rows="3"
+                  />
+                </div>
+              </div>
+
+              <div className="proveedores-modal-footer">
+                <p><span>*</span> Campos obligatorios</p>
+
+                <div className="proveedores-acciones">
+                  <button
+                    type="button"
+                    className="proveedores-btn-secundario"
+                    onClick={limpiarFormulario}
+                  >
+                    Cancelar
+                  </button>
+
+                  <button
+                    type="submit"
+                    className="proveedores-btn-principal"
+                  >
+                    {modoEdicion ? "Guardar cambios" : "Registrar proveedor"}
+                  </button>
+                </div>
+              </div>
+            </form>
           </div>
-        </form>
+        </div>
       )}
 
+      {/* BÚSQUEDA */}
       <div className="proveedores-busqueda">
+        <span className="proveedores-busqueda-icono">⌕</span>
+
         <input
           type="text"
           placeholder="Buscar por razón social, RFC, contacto o correo..."
           value={busqueda}
           onChange={(e) => setBusqueda(e.target.value)}
         />
+
+        {busqueda && (
+          <button
+            type="button"
+            className="proveedores-limpiar-busqueda"
+            onClick={() => setBusqueda("")}
+            aria-label="Limpiar búsqueda"
+          >
+            ×
+          </button>
+        )}
       </div>
 
+      {/* TABLA */}
       <div className="proveedores-tabla-contenedor">
-        <table className="proveedores-tabla">
-          <thead>
-            <tr>
-              <th>Razón social</th>
-              <th>RFC</th>
-              <th>Contacto</th>
-              <th>Teléfono</th>
-              <th>Correo</th>
-              <th>Estado</th>
-              <th>Acciones</th>
-            </tr>
-          </thead>
+        <div className="proveedores-tabla-header">
+          <div>
+            <h3>Directorio de proveedores</h3>
+            <p>Consulta y administra la información de tus proveedores.</p>
+          </div>
 
-          <tbody>
-            {proveedoresFiltrados.length > 0 ? (
-              proveedoresFiltrados.map((proveedor) => (
-                <tr key={proveedor.id_proveedor}>
-                  <td>{proveedor.razon_social}</td>
-                  <td>{proveedor.rfc}</td>
-                  <td>{proveedor.contacto || "—"}</td>
-                  <td>{proveedor.telefono || "—"}</td>
-                  <td>{proveedor.correo || "—"}</td>
-                  <td>
-                    <span
-                      className={
-                        proveedor.estado_proveedor === "Activo"
-                          ? "proveedor-estado activo"
-                          : "proveedor-estado inactivo"
-                      }
-                    >
-                      {proveedor.estado_proveedor}
-                    </span>
-                  </td>
-                  <td>
-                    <div className="proveedor-acciones-tabla">
-                      <button
-                        type="button"
-                        onClick={() => editarProveedor(proveedor)}
-                      >
-                        Editar
-                      </button>
+          <span className="proveedores-contador">
+            {proveedoresFiltrados.length} registros
+          </span>
+        </div>
 
-                      <button
-                        type="button"
-                        onClick={() =>
-                          eliminarProveedor(proveedor.id_proveedor)
+        <div className="proveedores-tabla-scroll">
+          <table className="proveedores-tabla">
+            <thead>
+              <tr>
+                <th>Razón social</th>
+                <th>RFC</th>
+                <th>Contacto</th>
+                <th>Teléfono</th>
+                <th>Correo</th>
+                <th>Estado</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              {proveedoresFiltrados.length > 0 ? (
+                proveedoresFiltrados.map((proveedor) => (
+                  <tr key={proveedor.id_proveedor}>
+                    <td className="proveedor-razon-social">
+                      {proveedor.razon_social}
+                    </td>
+
+                    <td>{proveedor.rfc}</td>
+                    <td>{proveedor.contacto || "—"}</td>
+                    <td>{proveedor.telefono || "—"}</td>
+                    <td>{proveedor.correo || "—"}</td>
+
+                    <td>
+                      <span
+                        className={
+                          proveedor.estado_proveedor === "Activo"
+                            ? "proveedor-estado activo"
+                            : "proveedor-estado inactivo"
                         }
                       >
-                        Eliminar
-                      </button>
-                    </div>
+                        {proveedor.estado_proveedor}
+                      </span>
+                    </td>
+
+                    <td>
+                      <div className="proveedor-acciones-tabla">
+                        <button
+                          type="button"
+                          className="proveedor-btn-editar"
+                          onClick={() => editarProveedor(proveedor)}
+                        >
+                          Editar
+                        </button>
+
+                        <button
+                          type="button"
+                          className="proveedor-btn-eliminar"
+                          onClick={() =>
+                            eliminarProveedor(proveedor.id_proveedor)
+                          }
+                        >
+                          Eliminar
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan="7" className="proveedores-vacio">
+                    <div className="proveedores-vacio-icono">▤</div>
+                    <strong>
+                      {busqueda
+                        ? "No se encontraron coincidencias"
+                        : "No hay proveedores registrados"}
+                    </strong>
+                    <p>
+                      {busqueda
+                        ? "Intenta con otro nombre, RFC o dato de contacto."
+                        : "Los proveedores que registres aparecerán en esta tabla."}
+                    </p>
                   </td>
                 </tr>
-              ))
-            ) : (
-              <tr>
-                <td colSpan="7" className="proveedores-vacio">
-                  No se encontraron proveedores registrados.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       <p className="proveedores-total">
-        Total de proveedores: {proveedores.length}
+        Mostrando {proveedoresFiltrados.length} de {proveedores.length} proveedores
       </p>
     </section>
   );

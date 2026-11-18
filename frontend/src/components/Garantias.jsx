@@ -3,7 +3,6 @@ import { useState } from "react";
 import "./Garantias.css";
 
 function Garantias({ equipos = [], proveedores = [] }) {
-  // Datos iniciales del formulario.
   const formularioInicial = {
     id_activo: "",
     id_proveedor: "",
@@ -16,13 +15,11 @@ function Garantias({ equipos = [], proveedores = [] }) {
     observaciones: "",
   };
 
-  // Estados del módulo.
   const [formulario, setFormulario] = useState(formularioInicial);
   const [busqueda, setBusqueda] = useState("");
   const [garantias, setGarantias] = useState([]);
   const [mostrarFormulario, setMostrarFormulario] = useState(false);
 
-  // Actualiza los campos del formulario.
   const manejarCambio = (e) => {
     const { name, value } = e.target;
 
@@ -32,7 +29,16 @@ function Garantias({ equipos = [], proveedores = [] }) {
     }));
   };
 
-  // Registra una garantía.
+  const cerrarFormulario = () => {
+    setFormulario(formularioInicial);
+    setMostrarFormulario(false);
+  };
+
+  const abrirFormulario = () => {
+    setFormulario(formularioInicial);
+    setMostrarFormulario(true);
+  };
+
   const guardarGarantia = (e) => {
     e.preventDefault();
 
@@ -62,13 +68,31 @@ function Garantias({ equipos = [], proveedores = [] }) {
 
     alert("Garantía registrada correctamente.");
 
-    setFormulario(formularioInicial);
-    setMostrarFormulario(false);
+    cerrarFormulario();
   };
 
   // Fecha actual sin considerar la hora.
   const hoy = new Date();
   hoy.setHours(0, 0, 0, 0);
+
+  // Calcula el estado de una garantía.
+  const obtenerEstadoGarantia = (fechaVencimiento) => {
+    const vencimiento = new Date(`${fechaVencimiento}T00:00:00`);
+
+    const diasRestantes = Math.ceil(
+      (vencimiento - hoy) / (1000 * 60 * 60 * 24)
+    );
+
+    if (diasRestantes < 0) {
+      return "Vencida";
+    }
+
+    if (diasRestantes <= 30) {
+      return "Próxima a vencer";
+    }
+
+    return "Vigente";
+  };
 
   // Busca garantías por activo, proveedor, número o factura.
   const garantiasFiltradas = garantias.filter((garantia) => {
@@ -98,37 +122,24 @@ function Garantias({ equipos = [], proveedores = [] }) {
   // Indicadores de garantías.
   const totalGarantias = garantias.length;
 
-  const garantiasVencidas = garantias.filter((garantia) => {
-    const vencimiento = new Date(
-      `${garantia.fecha_vencimiento}T00:00:00`
-    );
+  const garantiasVencidas = garantias.filter(
+    (garantia) =>
+      obtenerEstadoGarantia(garantia.fecha_vencimiento) === "Vencida"
+  ).length;
 
-    return vencimiento < hoy;
-  }).length;
+  const garantiasProximas = garantias.filter(
+    (garantia) =>
+      obtenerEstadoGarantia(garantia.fecha_vencimiento) ===
+      "Próxima a vencer"
+  ).length;
 
-  const garantiasProximas = garantias.filter((garantia) => {
-    const vencimiento = new Date(
-      `${garantia.fecha_vencimiento}T00:00:00`
-    );
-
-    const diasRestantes = Math.ceil(
-      (vencimiento - hoy) / (1000 * 60 * 60 * 24)
-    );
-
-    return diasRestantes >= 0 && diasRestantes <= 30;
-  }).length;
-
-  const garantiasVigentes = garantias.filter((garantia) => {
-    const vencimiento = new Date(
-      `${garantia.fecha_vencimiento}T00:00:00`
-    );
-
-    return vencimiento >= hoy;
-  }).length;
+  const garantiasVigentes = garantias.filter(
+    (garantia) =>
+      obtenerEstadoGarantia(garantia.fecha_vencimiento) === "Vigente"
+  ).length;
 
   return (
     <section className="garantias-container">
-
       {/* ENCABEZADO */}
       <div className="garantias-header">
         <div>
@@ -140,258 +151,389 @@ function Garantias({ equipos = [], proveedores = [] }) {
 
         <button
           type="button"
-          onClick={() => {
-            setFormulario(formularioInicial);
-            setMostrarFormulario(true);
-          }}
+          className="garantias-btn-principal"
+          onClick={abrirFormulario}
         >
-          + Nueva garantía
+          <span>+</span> Nueva garantía
         </button>
       </div>
 
       {/* INDICADORES */}
       <div className="garantias-indicadores">
         <article>
-          <h3>{totalGarantias}</h3>
-          <p>Total de garantías</p>
+          <div className="garantias-indicador-icono total">▤</div>
+          <div>
+            <h3>{totalGarantias}</h3>
+            <p>Total de garantías</p>
+          </div>
         </article>
 
         <article>
-          <h3>{garantiasVigentes}</h3>
-          <p>Vigentes</p>
+          <div className="garantias-indicador-icono vigente">✓</div>
+          <div>
+            <h3>{garantiasVigentes}</h3>
+            <p>Vigentes</p>
+          </div>
         </article>
 
         <article>
-          <h3>{garantiasProximas}</h3>
-          <p>Próximas a vencer</p>
+          <div className="garantias-indicador-icono proxima">◷</div>
+          <div>
+            <h3>{garantiasProximas}</h3>
+            <p>Próximas a vencer</p>
+          </div>
         </article>
 
         <article>
-          <h3>{garantiasVencidas}</h3>
-          <p>Vencidas</p>
+          <div className="garantias-indicador-icono vencida">!</div>
+          <div>
+            <h3>{garantiasVencidas}</h3>
+            <p>Vencidas</p>
+          </div>
         </article>
       </div>
 
-      {/* FORMULARIO */}
+      {/* MODAL DE REGISTRO */}
       {mostrarFormulario && (
-        <form
-          className="garantias-formulario"
-          onSubmit={guardarGarantia}
+        <div
+          className="garantias-modal-overlay"
+          onClick={cerrarFormulario}
         >
-          <h3>Registrar garantía</h3>
+          <div
+            className="garantias-modal"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="garantias-modal-header">
+              <div>
+                <span className="garantias-modal-etiqueta">
+                  NUEVO REGISTRO
+                </span>
 
-          <div className="garantias-formulario-grid">
+                <h3>Registrar garantía</h3>
 
-            <div>
-              <label>Activo tecnológico *</label>
-              <select
-                name="id_activo"
-                value={formulario.id_activo}
-                onChange={manejarCambio}
-                required
+                <p>
+                  Completa la información de cobertura y vigencia del activo.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                className="garantias-modal-cerrar"
+                onClick={cerrarFormulario}
+                aria-label="Cerrar ventana"
               >
-                <option value="">Selecciona un activo</option>
-
-                {equipos.map((equipo) => (
-                  <option key={equipo.id} value={equipo.id}>
-                    {equipo.numero_inventario} - {equipo.marca}{" "}
-                    {equipo.modelo}
-                  </option>
-                ))}
-              </select>
+                ×
+              </button>
             </div>
 
-            <div>
-              <label>Proveedor *</label>
-              <select
-                name="id_proveedor"
-                value={formulario.id_proveedor}
-                onChange={manejarCambio}
-                required
-              >
-                <option value="">Selecciona un proveedor</option>
-
-                {proveedores.map((proveedor) => (
-                  <option
-                    key={proveedor.id_proveedor}
-                    value={proveedor.id_proveedor}
-                  >
-                    {proveedor.razon_social}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label>Fecha de inicio *</label>
-              <input
-                type="date"
-                name="fecha_inicio"
-                value={formulario.fecha_inicio}
-                onChange={manejarCambio}
-                required
-              />
-            </div>
-
-            <div>
-              <label>Fecha de vencimiento *</label>
-              <input
-                type="date"
-                name="fecha_vencimiento"
-                value={formulario.fecha_vencimiento}
-                onChange={manejarCambio}
-                required
-              />
-            </div>
-
-            <div>
-              <label>Número de garantía</label>
-              <input
-                type="text"
-                name="numero_garantia"
-                value={formulario.numero_garantia}
-                onChange={manejarCambio}
-              />
-            </div>
-
-            <div>
-              <label>Número de factura</label>
-              <input
-                type="text"
-                name="numero_factura"
-                value={formulario.numero_factura}
-                onChange={manejarCambio}
-              />
-            </div>
-
-            <div>
-              <label>Cobertura</label>
-              <textarea
-                name="cobertura"
-                value={formulario.cobertura}
-                onChange={manejarCambio}
-                rows="3"
-              />
-            </div>
-
-            <div>
-              <label>Exclusiones</label>
-              <textarea
-                name="exclusiones"
-                value={formulario.exclusiones}
-                onChange={manejarCambio}
-                rows="3"
-              />
-            </div>
-
-            <div className="garantias-campo-completo">
-              <label>Observaciones</label>
-              <textarea
-                name="observaciones"
-                value={formulario.observaciones}
-                onChange={manejarCambio}
-                rows="3"
-              />
-            </div>
-
-          </div>
-
-          <div className="garantias-acciones">
-            <button type="submit">
-              Registrar garantía
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setFormulario(formularioInicial);
-                setMostrarFormulario(false);
-              }}
+            <form
+              className="garantias-formulario"
+              onSubmit={guardarGarantia}
             >
-              Cancelar
-            </button>
+              <div className="garantias-formulario-grid">
+                <div className="garantias-campo">
+                  <label htmlFor="garantia-activo">
+                    Activo tecnológico <span>*</span>
+                  </label>
+
+                  <select
+                    id="garantia-activo"
+                    name="id_activo"
+                    value={formulario.id_activo}
+                    onChange={manejarCambio}
+                    required
+                  >
+                    <option value="">Selecciona un activo</option>
+
+                    {equipos.map((equipo) => (
+                      <option key={equipo.id} value={equipo.id}>
+                        {equipo.numero_inventario} - {equipo.marca}{" "}
+                        {equipo.modelo}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="garantias-campo">
+                  <label htmlFor="garantia-proveedor">
+                    Proveedor <span>*</span>
+                  </label>
+
+                  <select
+                    id="garantia-proveedor"
+                    name="id_proveedor"
+                    value={formulario.id_proveedor}
+                    onChange={manejarCambio}
+                    required
+                  >
+                    <option value="">Selecciona un proveedor</option>
+
+                    {proveedores.map((proveedor) => (
+                      <option
+                        key={proveedor.id_proveedor}
+                        value={proveedor.id_proveedor}
+                      >
+                        {proveedor.razon_social}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="garantias-campo">
+                  <label htmlFor="garantia-inicio">
+                    Fecha de inicio <span>*</span>
+                  </label>
+
+                  <input
+                    id="garantia-inicio"
+                    type="date"
+                    name="fecha_inicio"
+                    value={formulario.fecha_inicio}
+                    onChange={manejarCambio}
+                    required
+                  />
+                </div>
+
+                <div className="garantias-campo">
+                  <label htmlFor="garantia-vencimiento">
+                    Fecha de vencimiento <span>*</span>
+                  </label>
+
+                  <input
+                    id="garantia-vencimiento"
+                    type="date"
+                    name="fecha_vencimiento"
+                    value={formulario.fecha_vencimiento}
+                    onChange={manejarCambio}
+                    required
+                  />
+                </div>
+
+                <div className="garantias-campo">
+                  <label htmlFor="garantia-numero">
+                    Número de garantía
+                  </label>
+
+                  <input
+                    id="garantia-numero"
+                    type="text"
+                    name="numero_garantia"
+                    value={formulario.numero_garantia}
+                    onChange={manejarCambio}
+                    placeholder="Número de garantía"
+                  />
+                </div>
+
+                <div className="garantias-campo">
+                  <label htmlFor="garantia-factura">
+                    Número de factura
+                  </label>
+
+                  <input
+                    id="garantia-factura"
+                    type="text"
+                    name="numero_factura"
+                    value={formulario.numero_factura}
+                    onChange={manejarCambio}
+                    placeholder="Número de factura"
+                  />
+                </div>
+
+                <div className="garantias-campo">
+                  <label htmlFor="garantia-cobertura">Cobertura</label>
+
+                  <textarea
+                    id="garantia-cobertura"
+                    name="cobertura"
+                    value={formulario.cobertura}
+                    onChange={manejarCambio}
+                    placeholder="Describe qué cubre la garantía..."
+                    rows="3"
+                  />
+                </div>
+
+                <div className="garantias-campo">
+                  <label htmlFor="garantia-exclusiones">Exclusiones</label>
+
+                  <textarea
+                    id="garantia-exclusiones"
+                    name="exclusiones"
+                    value={formulario.exclusiones}
+                    onChange={manejarCambio}
+                    placeholder="Describe las exclusiones..."
+                    rows="3"
+                  />
+                </div>
+
+                <div className="garantias-campo garantias-campo-completo">
+                  <label htmlFor="garantia-observaciones">
+                    Observaciones
+                  </label>
+
+                  <textarea
+                    id="garantia-observaciones"
+                    name="observaciones"
+                    value={formulario.observaciones}
+                    onChange={manejarCambio}
+                    placeholder="Información adicional..."
+                    rows="3"
+                  />
+                </div>
+              </div>
+
+              <div className="garantias-modal-footer">
+                <p><span>*</span> Campos obligatorios</p>
+
+                <div className="garantias-acciones">
+                  <button
+                    type="button"
+                    className="garantias-btn-secundario"
+                    onClick={cerrarFormulario}
+                  >
+                    Cancelar
+                  </button>
+
+                  <button
+                    type="submit"
+                    className="garantias-btn-principal"
+                  >
+                    Registrar garantía
+                  </button>
+                </div>
+              </div>
+            </form>
           </div>
-        </form>
+        </div>
       )}
 
       {/* BÚSQUEDA */}
       <div className="garantias-busqueda">
+        <span className="garantias-busqueda-icono">⌕</span>
+
         <input
           type="text"
           placeholder="Buscar por activo, proveedor, garantía o factura..."
           value={busqueda}
           onChange={(e) => setBusqueda(e.target.value)}
         />
+
+        {busqueda && (
+          <button
+            type="button"
+            className="garantias-limpiar-busqueda"
+            onClick={() => setBusqueda("")}
+            aria-label="Limpiar búsqueda"
+          >
+            ×
+          </button>
+        )}
       </div>
 
       {/* TABLA DE GARANTÍAS */}
       <div className="garantias-tabla-contenedor">
-        <h3>Garantías registradas</h3>
+        <div className="garantias-tabla-header">
+          <div>
+            <h3>Garantías registradas</h3>
+            <p>Consulta las garantías asociadas a tus activos tecnológicos.</p>
+          </div>
 
-        <table className="garantias-tabla">
-          <thead>
-            <tr>
-              <th>Activo</th>
-              <th>Proveedor</th>
-              <th>Número de garantía</th>
-              <th>Fecha de inicio</th>
-              <th>Vencimiento</th>
-            </tr>
-          </thead>
+          <span className="garantias-contador">
+            {garantiasFiltradas.length} registros
+          </span>
+        </div>
 
-          <tbody>
-            {garantiasFiltradas.length > 0 ? (
-              garantiasFiltradas.map((garantia) => {
-                const activo = equipos.find(
-                  (equipo) =>
-                    String(equipo.id) === String(garantia.id_activo)
-                );
-
-                const proveedor = proveedores.find(
-                  (elemento) =>
-                    String(elemento.id_proveedor) ===
-                    String(garantia.id_proveedor)
-                );
-
-                return (
-                  <tr key={garantia.id_garantia}>
-                    <td>
-                      {activo
-                        ? `${activo.numero_inventario} - ${activo.marca} ${activo.modelo}`
-                        : "Activo no encontrado"}
-                    </td>
-
-                    <td>
-                      {proveedor
-                        ? proveedor.razon_social
-                        : "Proveedor no encontrado"}
-                    </td>
-
-                    <td>{garantia.numero_garantia || "—"}</td>
-
-                    <td>{garantia.fecha_inicio}</td>
-
-                    <td>{garantia.fecha_vencimiento}</td>
-                  </tr>
-                );
-              })
-            ) : (
+        <div className="garantias-tabla-scroll">
+          <table className="garantias-tabla">
+            <thead>
               <tr>
-                <td colSpan="5" className="garantias-vacio">
-                  {garantias.length > 0
-                    ? "No se encontraron garantías con esa búsqueda."
-                    : "No hay garantías registradas."}
-                </td>
+                <th>Activo</th>
+                <th>Proveedor</th>
+                <th>Número de garantía</th>
+                <th>Fecha de inicio</th>
+                <th>Vencimiento</th>
+                <th>Estado</th>
               </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-      <p className="garantias-total">
-        Total de registros: {totalGarantias}
-      </p>
+            </thead>
 
+            <tbody>
+              {garantiasFiltradas.length > 0 ? (
+                garantiasFiltradas.map((garantia) => {
+                  const activo = equipos.find(
+                    (equipo) =>
+                      String(equipo.id) === String(garantia.id_activo)
+                  );
+
+                  const proveedor = proveedores.find(
+                    (elemento) =>
+                      String(elemento.id_proveedor) ===
+                      String(garantia.id_proveedor)
+                  );
+
+                  const estado = obtenerEstadoGarantia(
+                    garantia.fecha_vencimiento
+                  );
+
+                  return (
+                    <tr key={garantia.id_garantia}>
+                      <td className="garantias-activo">
+                        {activo
+                          ? `${activo.numero_inventario} - ${activo.marca} ${activo.modelo}`
+                          : "Activo no encontrado"}
+                      </td>
+
+                      <td>
+                        {proveedor
+                          ? proveedor.razon_social
+                          : "Proveedor no encontrado"}
+                      </td>
+
+                      <td>{garantia.numero_garantia || "—"}</td>
+
+                      <td>{garantia.fecha_inicio}</td>
+
+                      <td>{garantia.fecha_vencimiento}</td>
+
+                      <td>
+                        <span
+                          className={`garantias-estado ${estado
+                            .toLowerCase()
+                            .replaceAll(" ", "-")}`}
+                        >
+                          {estado}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })
+              ) : (
+                <tr>
+                  <td colSpan="6" className="garantias-vacio">
+                    <div className="garantias-vacio-icono">▤</div>
+
+                    <strong>
+                      {garantias.length > 0
+                        ? "No se encontraron coincidencias"
+                        : "No hay garantías registradas"}
+                    </strong>
+
+                    <p>
+                      {garantias.length > 0
+                        ? "Intenta con otro activo, proveedor o número de garantía."
+                        : "Las garantías que registres aparecerán en esta tabla."}
+                    </p>
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <p className="garantias-total">
+        Mostrando {garantiasFiltradas.length} de {totalGarantias} garantías
+      </p>
     </section>
   );
 }
+
 export default Garantias;

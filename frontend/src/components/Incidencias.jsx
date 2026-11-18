@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import "./Incidencias.css";
 
@@ -7,6 +6,8 @@ function Incidencias({
   incidencias = [],
   setIncidencias,
 }) {
+  const [mostrarModal, setMostrarModal] = useState(false);
+
   // Estado del formulario
   const [formulario, setFormulario] = useState({
     id_activo: "",
@@ -15,6 +16,27 @@ function Incidencias({
     prioridad: "Media",
     observaciones: "",
   });
+
+  // Abrir formulario
+  const abrirModal = () => {
+    setMostrarModal(true);
+  };
+
+  // Cerrar formulario
+  const cerrarModal = () => {
+    setMostrarModal(false);
+  };
+
+  // Limpiar formulario
+  const limpiarFormulario = () => {
+    setFormulario({
+      id_activo: "",
+      titulo: "",
+      descripcion: "",
+      prioridad: "Media",
+      observaciones: "",
+    });
+  };
 
   // Iniciar la atención de una incidencia
   const iniciarAtencion = (idIncidencia) => {
@@ -150,177 +172,277 @@ function Incidencias({
       nuevaIncidencia,
     ]);
 
-    setFormulario({
-      id_activo: "",
-      titulo: "",
-      descripcion: "",
-      prioridad: "Media",
-      observaciones: "",
-    });
+    limpiarFormulario();
+    cerrarModal();
 
     alert("Incidencia registrada correctamente.");
   };
 
   return (
     <section className="incidencias-container">
-      <h2>Control de incidencias</h2>
+      {/* ENCABEZADO */}
+      <div className="incidencias-header">
+        <div>
+          <h2>Control de incidencias</h2>
+          <p>
+            Registro y seguimiento de fallas de los equipos tecnológicos.
+          </p>
+        </div>
 
-      <p>
-        Registro y seguimiento de fallas de los equipos tecnológicos.
-      </p>
+        <button
+          type="button"
+          className="incidencias-btn-nueva"
+          onClick={abrirModal}
+        >
+          <span>+</span> Registrar incidencia
+        </button>
+      </div>
 
-      {/* Resumen de incidencias */}
+      {/* RESUMEN DE INCIDENCIAS */}
       <div className="incidencias-resumen">
-        <article>
-          <h3>{incidencias.length}</h3>
-          <p>Total de incidencias</p>
+        <article className="resumen-total">
+          <div className="resumen-icono">▤</div>
+          <div>
+            <h3>{incidencias.length}</h3>
+            <p>Total de incidencias</p>
+          </div>
         </article>
 
-        <article>
-          <h3>
-            {
-              incidencias.filter(
-                (incidencia) =>
-                  incidencia.estado_incidencia === "Abierta"
-              ).length
-            }
-          </h3>
-          <p>Incidencias abiertas</p>
+        <article className="resumen-abiertas">
+          <div className="resumen-icono">!</div>
+          <div>
+            <h3>
+              {
+                incidencias.filter(
+                  (incidencia) =>
+                    incidencia.estado_incidencia === "Abierta"
+                ).length
+              }
+            </h3>
+            <p>Incidencias abiertas</p>
+          </div>
         </article>
 
-        <article>
-          <h3>
-            {
-              incidencias.filter(
-                (incidencia) =>
-                  incidencia.estado_incidencia === "En proceso"
-              ).length
-            }
-          </h3>
-          <p>En proceso</p>
+        <article className="resumen-proceso">
+          <div className="resumen-icono">◷</div>
+          <div>
+            <h3>
+              {
+                incidencias.filter(
+                  (incidencia) =>
+                    incidencia.estado_incidencia === "En proceso"
+                ).length
+              }
+            </h3>
+            <p>En proceso</p>
+          </div>
         </article>
 
-        <article>
-          <h3>
-            {
-              incidencias.filter(
-                (incidencia) =>
-                  incidencia.estado_incidencia === "Cerrada"
-              ).length
-            }
-          </h3>
-          <p>Incidencias cerradas</p>
+        <article className="resumen-cerradas">
+          <div className="resumen-icono">✓</div>
+          <div>
+            <h3>
+              {
+                incidencias.filter(
+                  (incidencia) =>
+                    incidencia.estado_incidencia === "Cerrada"
+                ).length
+              }
+            </h3>
+            <p>Incidencias cerradas</p>
+          </div>
         </article>
       </div>
 
-      {/* Formulario de registro */}
-      <form
-        className="incidencias-formulario"
-        onSubmit={registrarIncidencia}
-      >
-        <h3>Registrar nueva incidencia</h3>
-
-        <div className="form-group">
-          <label>Equipo relacionado</label>
-
-          <select
-            value={formulario.id_activo}
-            onChange={(e) =>
-              setFormulario({
-                ...formulario,
-                id_activo: e.target.value,
-              })
-            }
+      {/* MODAL DE REGISTRO */}
+      {mostrarModal && (
+        <div
+          className="incidencias-modal-overlay"
+          onClick={cerrarModal}
+        >
+          <div
+            className="incidencias-modal"
+            onClick={(e) => e.stopPropagation()}
           >
-            <option value="">Selecciona un equipo</option>
+            <div className="incidencias-modal-header">
+              <div>
+                <span className="incidencias-modal-etiqueta">
+                  NUEVO REGISTRO
+                </span>
+                <h3>Registrar nueva incidencia</h3>
+                <p>
+                  Completa la información para reportar una falla o problema.
+                </p>
+              </div>
 
-            {equipos.map((equipo) => (
-              <option key={equipo.id} value={equipo.id}>
-                {equipo.numero_inventario} - {equipo.marca}{" "}
-                {equipo.modelo}
-              </option>
-            ))}
-          </select>
+              <button
+                type="button"
+                className="incidencias-modal-cerrar"
+                onClick={cerrarModal}
+                aria-label="Cerrar ventana"
+              >
+                ×
+              </button>
+            </div>
+
+            <form
+              className="incidencias-formulario"
+              onSubmit={registrarIncidencia}
+            >
+              <div className="incidencias-formulario-contenido">
+                <div className="form-group grupo-completo">
+                  <label htmlFor="equipo-incidencia">
+                    Equipo relacionado <span>*</span>
+                  </label>
+
+                  <select
+                    id="equipo-incidencia"
+                    value={formulario.id_activo}
+                    onChange={(e) =>
+                      setFormulario({
+                        ...formulario,
+                        id_activo: e.target.value,
+                      })
+                    }
+                  >
+                    <option value="">Selecciona un equipo</option>
+
+                    {equipos.map((equipo) => (
+                      <option key={equipo.id} value={equipo.id}>
+                        {equipo.numero_inventario} - {equipo.marca}{" "}
+                        {equipo.modelo}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="form-group grupo-completo">
+                  <label htmlFor="titulo-incidencia">
+                    Título de la incidencia <span>*</span>
+                  </label>
+
+                  <input
+                    id="titulo-incidencia"
+                    type="text"
+                    value={formulario.titulo}
+                    placeholder="Ej. Equipo no enciende"
+                    onChange={(e) =>
+                      setFormulario({
+                        ...formulario,
+                        titulo: e.target.value,
+                      })
+                    }
+                  />
+                </div>
+
+                <div className="form-group grupo-completo">
+                  <label htmlFor="descripcion-incidencia">
+                    Descripción de la falla <span>*</span>
+                  </label>
+
+                  <textarea
+                    id="descripcion-incidencia"
+                    value={formulario.descripcion}
+                    placeholder="Describe detalladamente el problema que presenta el equipo..."
+                    onChange={(e) =>
+                      setFormulario({
+                        ...formulario,
+                        descripcion: e.target.value,
+                      })
+                    }
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label htmlFor="prioridad-incidencia">
+                    Prioridad
+                  </label>
+
+                  <select
+                    id="prioridad-incidencia"
+                    value={formulario.prioridad}
+                    onChange={(e) =>
+                      setFormulario({
+                        ...formulario,
+                        prioridad: e.target.value,
+                      })
+                    }
+                  >
+                    <option value="Baja">Baja</option>
+                    <option value="Media">Media</option>
+                    <option value="Alta">Alta</option>
+                    <option value="Crítica">Crítica</option>
+                  </select>
+                </div>
+
+                <div className="form-group">
+                  <label htmlFor="observaciones-incidencia">
+                    Observaciones
+                  </label>
+
+                  <textarea
+                    id="observaciones-incidencia"
+                    className="observaciones-textarea"
+                    value={formulario.observaciones}
+                    placeholder="Información adicional..."
+                    onChange={(e) =>
+                      setFormulario({
+                        ...formulario,
+                        observaciones: e.target.value,
+                      })
+                    }
+                  />
+                </div>
+              </div>
+
+              <div className="incidencias-modal-footer">
+                <p>
+                  <span>*</span> Campos obligatorios
+                </p>
+
+                <div className="incidencias-modal-acciones">
+                  <button
+                    type="button"
+                    className="incidencias-btn-cancelar"
+                    onClick={cerrarModal}
+                  >
+                    Cancelar
+                  </button>
+
+                  <button
+                    type="submit"
+                    className="incidencias-btn-guardar"
+                  >
+                    Registrar incidencia
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
         </div>
+      )}
 
-        <div className="form-group">
-          <label>Título de la incidencia</label>
-
-          <input
-            type="text"
-            value={formulario.titulo}
-            placeholder="Ej. Equipo no enciende"
-            onChange={(e) =>
-              setFormulario({
-                ...formulario,
-                titulo: e.target.value,
-              })
-            }
-          />
-        </div>
-
-        <div className="form-group">
-          <label>Descripción de la falla</label>
-
-          <textarea
-            value={formulario.descripcion}
-            placeholder="Describe detalladamente el problema..."
-            onChange={(e) =>
-              setFormulario({
-                ...formulario,
-                descripcion: e.target.value,
-              })
-            }
-          />
-        </div>
-
-        <div className="form-group">
-          <label>Prioridad</label>
-
-          <select
-            value={formulario.prioridad}
-            onChange={(e) =>
-              setFormulario({
-                ...formulario,
-                prioridad: e.target.value,
-              })
-            }
-          >
-            <option value="Baja">Baja</option>
-            <option value="Media">Media</option>
-            <option value="Alta">Alta</option>
-            <option value="Crítica">Crítica</option>
-          </select>
-        </div>
-
-        <div className="form-group">
-          <label>Observaciones</label>
-
-          <textarea
-            value={formulario.observaciones}
-            placeholder="Información adicional..."
-            onChange={(e) =>
-              setFormulario({
-                ...formulario,
-                observaciones: e.target.value,
-              })
-            }
-          />
-        </div>
-
-        <button type="submit">
-          Registrar incidencia
-        </button>
-      </form>
-
-      {/* Tabla de incidencias */}
+      {/* TABLA DE INCIDENCIAS */}
       <div className="incidencias-tabla-contenedor">
-        <h3>Incidencias registradas</h3>
+        <div className="incidencias-tabla-header">
+          <div>
+            <h3>Incidencias registradas</h3>
+            <p>Consulta y da seguimiento a los reportes registrados.</p>
+          </div>
+
+          <span className="incidencias-contador">
+            {incidencias.length} registros
+          </span>
+        </div>
 
         {incidencias.length === 0 ? (
-          <p className="incidencias-vacio">
-            No hay incidencias registradas.
-          </p>
+          <div className="incidencias-vacio">
+            <div className="incidencias-vacio-icono">▤</div>
+            <h4>No hay incidencias registradas</h4>
+            <p>
+              Cuando registres una incidencia, aparecerá en esta sección.
+            </p>
+          </div>
         ) : (
           <div className="tabla-scroll">
             <table className="incidencias-tabla">
@@ -346,15 +468,25 @@ function Incidencias({
 
                   return (
                     <tr key={incidencia.id_incidencia}>
-                      <td>
+                      <td className="incidencia-equipo">
                         {equipo
                           ? equipo.numero_inventario
                           : "Equipo no encontrado"}
                       </td>
 
-                      <td>{incidencia.titulo}</td>
+                      <td className="incidencia-titulo">
+                        {incidencia.titulo}
+                      </td>
 
-                      <td>{incidencia.prioridad}</td>
+                      <td>
+                        <span
+                          className={`prioridad-incidencia prioridad-${incidencia.prioridad
+                            .toLowerCase()
+                            .replace("í", "i")}`}
+                        >
+                          {incidencia.prioridad}
+                        </span>
+                      </td>
 
                       <td>
                         {new Date(
@@ -374,6 +506,7 @@ function Incidencias({
 
                       <td>
                         <textarea
+                          className="incidencia-solucion"
                           value={incidencia.solucion || ""}
                           placeholder="Describe la solución..."
                           disabled={
@@ -398,32 +531,38 @@ function Incidencias({
                       </td>
 
                       <td>
-                        {incidencia.estado_incidencia === "Abierta" && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              iniciarAtencion(incidencia.id_incidencia)
-                            }
-                          >
-                            Iniciar atención
-                          </button>
-                        )}
+                        <div className="incidencia-acciones">
+                          {incidencia.estado_incidencia === "Abierta" && (
+                            <button
+                              type="button"
+                              className="btn-iniciar-atencion"
+                              onClick={() =>
+                                iniciarAtencion(incidencia.id_incidencia)
+                              }
+                            >
+                              Iniciar atención
+                            </button>
+                          )}
 
-                        {incidencia.estado_incidencia === "En proceso" && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              cerrarIncidencia(incidencia.id_incidencia)
-                            }
-                          >
-                            Cerrar incidencia
-                          </button>
-                        )}
+                          {incidencia.estado_incidencia === "En proceso" && (
+                            <button
+                              type="button"
+                              className="btn-cerrar-incidencia"
+                              onClick={() =>
+                                cerrarIncidencia(incidencia.id_incidencia)
+                              }
+                            >
+                              Cerrar incidencia
+                            </button>
+                          )}
 
-                        {(incidencia.estado_incidencia === "Cerrada" ||
-                          incidencia.estado_incidencia === "Cancelada") && (
-                          <span>Sin acciones disponibles</span>
-                        )}
+                          {(incidencia.estado_incidencia === "Cerrada" ||
+                            incidencia.estado_incidencia === "Cancelada") && (
+                            <span className="incidencia-sin-acciones">
+                              Sin acciones disponibles
+                            </span>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );

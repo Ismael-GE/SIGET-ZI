@@ -1,15 +1,19 @@
 
 /* ========================================
-   MÓDULO SOFTWARE Y LICENCIAS - SIGET-ZI
+   MÓDULO ASIGNACIÓN DE SOFTWARE Y LICENCIAS
+   SIGET-ZI
 ======================================== */
 
-.software-page {
+.asignaciones-page {
   width: 100%;
   padding: 10px;
   color: #17243b;
+  box-sizing: border-box;
 }
 
-.software-encabezado {
+/* ENCABEZADO */
+
+.asignaciones-encabezado {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -17,47 +21,47 @@
   margin-bottom: 25px;
 }
 
-.software-encabezado h2 {
+.asignaciones-encabezado h1 {
   margin: 0 0 6px;
   color: #17243b;
   font-size: 25px;
   font-weight: 700;
 }
 
-.software-encabezado p {
+.asignaciones-encabezado p {
   margin: 0;
   color: #718096;
   font-size: 14px;
 }
 
-.software-btn-nuevo {
+.asignaciones-boton-nuevo {
+  padding: 12px 18px;
   border: none;
   border-radius: 9px;
-  padding: 12px 18px;
   background: #3867e8;
-  color: white;
+  color: #ffffff;
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
   transition: background 0.2s, transform 0.2s;
 }
 
-.software-btn-nuevo:hover {
+.asignaciones-boton-nuevo:hover {
   background: #2854cf;
   transform: translateY(-1px);
 }
 
-/* INDICADORES */
+/* RESUMEN */
 
-.software-resumen {
+.asignaciones-resumen {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 18px;
   margin-bottom: 25px;
 }
 
-.software-indicador {
-  min-height: 105px;
+.asignacion-tarjeta {
+  min-width: 0;
   padding: 20px;
   background: #ffffff;
   border: 1px solid #e8edf5;
@@ -65,64 +69,93 @@
   box-shadow: 0 3px 12px rgba(23, 36, 59, 0.04);
 }
 
-.software-indicador span {
-  display: block;
-  margin-bottom: 12px;
+.asignacion-tarjeta h3 {
+  margin: 0 0 8px;
+  color: #17243b;
+  font-size: 16px;
+}
+
+.asignacion-tarjeta > p {
+  margin: 0 0 18px;
   color: #718096;
   font-size: 13px;
 }
 
-.software-indicador strong {
-  color: #17243b;
-  font-size: 27px;
-  font-weight: 700;
+.asignacion-estadisticas {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
 }
 
-/* TABLA */
+.asignacion-estadisticas div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
 
-.software-tabla-contenedor {
+.asignacion-estadisticas strong {
+  color: #17243b;
+  font-size: 23px;
+}
+
+.asignacion-estadisticas span {
+  color: #718096;
+  font-size: 12px;
+}
+
+.asignaciones-sin-software {
+  grid-column: 1 / -1;
+  padding: 25px;
+  background: #ffffff;
+  border: 1px solid #e8edf5;
+  border-radius: 12px;
+  color: #718096;
+  text-align: center;
+}
+
+/* PANEL Y TABLA */
+
+.asignaciones-panel {
   padding: 22px;
+  margin-bottom: 22px;
   background: #ffffff;
   border: 1px solid #e8edf5;
   border-radius: 13px;
   box-shadow: 0 3px 12px rgba(23, 36, 59, 0.04);
 }
 
-.software-busqueda {
-  width: 100%;
-  max-width: 350px;
-  margin-bottom: 18px;
+.asignaciones-panel-encabezado {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
 }
 
-.software-busqueda input {
-  box-sizing: border-box;
-  width: 100%;
-  padding: 11px 14px;
-  border: 1px solid #dce3ee;
-  border-radius: 8px;
-  outline: none;
+.asignaciones-panel h2 {
+  margin: 0 0 6px;
   color: #17243b;
-  font-size: 14px;
+  font-size: 19px;
 }
 
-.software-busqueda input:focus {
-  border-color: #3867e8;
-  box-shadow: 0 0 0 3px rgba(56, 103, 232, 0.1);
+.asignaciones-panel-encabezado p {
+  margin: 0;
+  color: #718096;
+  font-size: 13px;
 }
 
-.software-tabla-scroll {
+.asignaciones-tabla-contenedor {
   width: 100%;
   overflow-x: auto;
 }
 
-.software-tabla {
+.asignaciones-tabla {
   width: 100%;
   border-collapse: collapse;
   text-align: left;
   white-space: nowrap;
 }
 
-.software-tabla th {
+.asignaciones-tabla th {
   padding: 14px 12px;
   background: #f5f7fb;
   color: #52617a;
@@ -132,26 +165,72 @@
   border-bottom: 1px solid #e8edf5;
 }
 
-.software-tabla td {
+.asignaciones-tabla td {
   padding: 15px 12px;
   color: #43516a;
   font-size: 13px;
   border-bottom: 1px solid #edf0f5;
 }
 
-.software-tabla tbody tr:hover {
+.asignaciones-tabla tbody tr:hover {
   background: #f8faff;
 }
 
-.software-sin-registros {
+.asignaciones-tabla td small {
+  display: block;
+  margin-top: 5px;
+  color: #8793a7;
+  font-size: 12px;
+}
+
+.asignaciones-vacio {
   padding: 35px 15px !important;
   color: #8793a7 !important;
   text-align: center;
 }
 
-/* VENTANA DE REGISTRO */
+/* ESTADOS */
 
-.software-modal-fondo {
+.estado-asignada,
+.estado-devuelta {
+  display: inline-block;
+  padding: 6px 10px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.estado-asignada {
+  background: #e8f0ff;
+  color: #2854cf;
+}
+
+.estado-devuelta {
+  background: #e6f7ed;
+  color: #21834a;
+}
+
+/* BOTÓN DEVOLVER */
+
+.asignaciones-boton-devolver {
+  padding: 8px 12px;
+  border: none;
+  border-radius: 7px;
+  background: #fff1e8;
+  color: #c45b24;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.asignaciones-boton-devolver:hover {
+  background: #ffe1d0;
+}
+
+/* FONDO DEL MODAL */
+
+.asignaciones-modal-fondo {
   position: fixed;
   inset: 0;
   z-index: 1000;
@@ -159,52 +238,93 @@
   justify-content: center;
   align-items: center;
   padding: 20px;
-  background: rgba(12, 25, 48, 0.55);
+  background: rgba(12, 25, 48, 0.58);
+  box-sizing: border-box;
 }
 
-.software-modal {
+/* VENTANA MODAL */
+
+.asignaciones-modal {
   width: 100%;
-  max-width: 700px;
+  max-width: 720px;
   max-height: 90vh;
   overflow-y: auto;
-  padding: 25px;
+  padding: 26px;
   background: #ffffff;
   border-radius: 15px;
   box-shadow: 0 15px 50px rgba(0, 0, 0, 0.2);
+  box-sizing: border-box;
 }
 
-.software-modal-encabezado {
+/* ENCABEZADO DEL MODAL */
+
+.asignaciones-modal-encabezado {
   display: flex;
   justify-content: space-between;
-  align-items: center;
-  margin-bottom: 22px;
+  align-items: flex-start;
+  gap: 15px;
+  margin-bottom: 25px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid #edf0f5;
 }
 
-.software-modal-encabezado h3 {
-  margin: 0;
+.asignaciones-modal-encabezado h2 {
+  margin: 0 0 6px;
   color: #17243b;
-  font-size: 20px;
+  font-size: 21px;
 }
 
-.software-form-grid {
+.asignaciones-modal-encabezado p {
+  margin: 0;
+  color: #718096;
+  font-size: 13px;
+}
+
+.asignaciones-modal-cerrar {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border: none;
+  border-radius: 8px;
+  background: #f0f3f8;
+  color: #52617a;
+  font-size: 25px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.asignaciones-modal-cerrar:hover {
+  background: #e1e7f0;
+}
+
+/* FORMULARIO */
+
+.asignaciones-formulario-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 17px;
+  gap: 18px;
 }
 
-.software-form-grid label {
+.asignaciones-campo {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 8px;
+  min-width: 0;
+}
+
+.asignaciones-campo label {
   color: #52617a;
   font-size: 13px;
   font-weight: 600;
 }
 
-.software-form-grid input,
-.software-form-grid select,
-.software-form-grid textarea {
-  box-sizing: border-box;
+.asignaciones-campo input,
+.asignaciones-campo select,
+.asignaciones-campo textarea {
   width: 100%;
   padding: 11px 12px;
   border: 1px solid #dce3ee;
@@ -214,26 +334,35 @@
   color: #17243b;
   font-family: inherit;
   font-size: 14px;
+  box-sizing: border-box;
+  transition: border-color 0.2s, box-shadow 0.2s;
 }
 
-.software-form-grid input:focus,
-.software-form-grid select:focus,
-.software-form-grid textarea:focus {
+.asignaciones-campo input:focus,
+.asignaciones-campo select:focus,
+.asignaciones-campo textarea:focus {
   border-color: #3867e8;
   box-shadow: 0 0 0 3px rgba(56, 103, 232, 0.1);
 }
 
-.software-campo-completo {
-  grid-column: 1 / -1;
-}
-
-.software-form-grid textarea {
-  min-height: 85px;
+.asignaciones-campo textarea {
+  min-height: 90px;
   resize: vertical;
 }
 
-.software-mensaje {
-  margin-top: 15px;
+.asignaciones-campo small {
+  color: #8793a7;
+  font-size: 12px;
+}
+
+.asignaciones-campo-completo {
+  grid-column: 1 / -1;
+}
+
+/* MENSAJES */
+
+.asignaciones-mensaje {
+  margin: 18px 0 0;
   padding: 11px 13px;
   border-radius: 8px;
   background: #fff5e5;
@@ -241,63 +370,88 @@
   font-size: 13px;
 }
 
-.software-modal-acciones {
+/* BOTONES DEL MODAL */
+
+.asignaciones-modal-acciones {
   display: flex;
   justify-content: flex-end;
   gap: 10px;
-  margin-top: 24px;
+  margin-top: 25px;
+  padding-top: 18px;
+  border-top: 1px solid #edf0f5;
 }
 
-.software-modal-acciones button {
+.asignaciones-modal-acciones button {
   padding: 11px 18px;
   border: none;
   border-radius: 8px;
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
+  transition: background 0.2s;
 }
 
-.software-modal-acciones button[type="button"] {
+.asignaciones-boton-cancelar {
   background: #edf0f5;
   color: #52617a;
 }
 
-.software-modal-acciones button[type="submit"] {
+.asignaciones-boton-cancelar:hover {
+  background: #dfe5ee;
+}
+
+.asignaciones-boton-guardar {
   background: #3867e8;
   color: #ffffff;
 }
 
-.software-modal-acciones button[type="submit"]:hover {
+.asignaciones-boton-guardar:hover {
   background: #2854cf;
 }
 
-/* DISEÑO RESPONSIVO */
+/* RESPONSIVE */
 
 @media (max-width: 1000px) {
-  .software-resumen {
+  .asignaciones-resumen {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 600px) {
-  .software-encabezado {
+  .asignaciones-encabezado {
     align-items: flex-start;
     flex-direction: column;
   }
 
-  .software-resumen {
+  .asignaciones-boton-nuevo {
+    width: 100%;
+  }
+
+  .asignaciones-resumen {
     grid-template-columns: 1fr;
   }
 
-  .software-form-grid {
+  .asignaciones-formulario-grid {
     grid-template-columns: 1fr;
   }
 
-  .software-campo-completo {
+  .asignaciones-campo-completo {
     grid-column: auto;
   }
 
-  .software-modal {
-    padding: 18px;
+  .asignaciones-modal {
+    padding: 19px;
+  }
+
+  .asignaciones-modal-acciones {
+    flex-direction: column-reverse;
+  }
+
+  .asignaciones-modal-acciones button {
+    width: 100%;
+  }
+
+  .asignaciones-panel {
+    padding: 16px;
   }
 }

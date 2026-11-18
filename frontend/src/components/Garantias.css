@@ -1,9 +1,15 @@
 
+/* =========================================
+   CONTENEDOR PRINCIPAL
+========================================= */
+
 .garantias-container {
   display: flex;
   flex-direction: column;
   gap: 24px;
+  width: 100%;
   padding: 24px;
+  box-sizing: border-box;
   color: #17243b;
 }
 
@@ -15,25 +21,64 @@
 }
 
 .garantias-header h2 {
-  margin: 0 0 6px;
-  font-size: 25px;
+  margin: 0 0 7px;
+  font-size: 23px;
+  color: #17243b;
 }
 
 .garantias-header p {
   margin: 0;
   color: #718096;
+  font-size: 14px;
 }
 
-.garantias-header button,
-.garantias-acciones button {
-  padding: 11px 18px;
+/* =========================================
+   BOTONES
+========================================= */
+
+.garantias-btn-principal,
+.garantias-btn-secundario {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 17px;
   border: none;
   border-radius: 8px;
-  background: #3867e8;
-  color: white;
+  font-size: 12px;
   font-weight: 600;
   cursor: pointer;
+  transition: background 0.2s, transform 0.2s;
 }
+
+.garantias-btn-principal {
+  background: #3867e8;
+  color: #ffffff;
+}
+
+.garantias-btn-principal:hover {
+  background: #2853c7;
+  transform: translateY(-1px);
+}
+
+.garantias-btn-principal span {
+  font-size: 19px;
+  line-height: 12px;
+}
+
+.garantias-btn-secundario {
+  background: #ffffff;
+  color: #53627a;
+  border: 1px solid #dce3ed;
+}
+
+.garantias-btn-secundario:hover {
+  background: #f0f2f6;
+}
+
+/* =========================================
+   INDICADORES
+========================================= */
 
 .garantias-indicadores {
   display: grid;
@@ -42,153 +87,576 @@
 }
 
 .garantias-indicadores article {
+  display: flex;
+  align-items: center;
+  gap: 14px;
   padding: 20px;
-  background: white;
+  background: #ffffff;
   border: 1px solid #e5eaf2;
+  border-radius: 13px;
+  box-shadow: 0 3px 12px rgba(20, 35, 63, 0.035);
+}
+
+.garantias-indicador-icono {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
   border-radius: 12px;
-  box-shadow: 0 3px 10px rgba(20, 35, 63, 0.04);
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.garantias-indicador-icono.total {
+  background: #edf2ff;
+  color: #3867e8;
+}
+
+.garantias-indicador-icono.vigente {
+  background: #e8f8ef;
+  color: #16834e;
+}
+
+.garantias-indicador-icono.proxima {
+  background: #fff5df;
+  color: #c58a17;
+}
+
+.garantias-indicador-icono.vencida {
+  background: #fdeeee;
+  color: #bd3030;
 }
 
 .garantias-indicadores h3 {
-  margin: 0 0 8px;
-  font-size: 27px;
-  color: #3867e8;
+  margin: 0 0 5px;
+  color: #17243b;
+  font-size: 26px;
 }
 
 .garantias-indicadores p {
   margin: 0;
   color: #718096;
-  font-size: 14px;
+  font-size: 12px;
 }
 
-.garantias-formulario,
-.garantias-tabla-contenedor {
-  padding: 22px;
-  background: white;
-  border: 1px solid #e5eaf2;
-  border-radius: 12px;
-  box-shadow: 0 3px 10px rgba(20, 35, 63, 0.04);
+/* =========================================
+   MODAL
+========================================= */
+
+.garantias-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+  background: rgba(15, 27, 48, 0.58);
+  backdrop-filter: blur(3px);
+  overflow-y: auto;
 }
 
-.garantias-formulario h3,
-.garantias-tabla-contenedor h3 {
-  margin: 0 0 20px;
-  font-size: 19px;
+.garantias-modal {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 760px;
+  max-height: 90vh;
+  background: #ffffff;
+  border-radius: 15px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.22);
+  overflow: hidden;
+  animation: garantiaModalEntrada 0.2s ease-out;
+}
+
+@keyframes garantiaModalEntrada {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* ENCABEZADO */
+
+.garantias-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 15px;
+  padding: 24px 28px;
+  border-bottom: 1px solid #edf0f5;
+}
+
+.garantias-modal-etiqueta {
+  display: inline-block;
+  margin-bottom: 8px;
+  color: #3867e8;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+.garantias-modal-header h3 {
+  margin: 0 0 7px;
+  color: #17243b;
+  font-size: 20px;
+}
+
+.garantias-modal-header p {
+  margin: 0;
+  color: #718096;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.garantias-modal-cerrar {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  background: #f2f4f8;
+  color: #64748b;
+  border: none;
+  border-radius: 8px;
+  font-size: 25px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.garantias-modal-cerrar:hover {
+  background: #e6eaf1;
+  color: #17243b;
+}
+
+/* =========================================
+   FORMULARIO
+========================================= */
+
+.garantias-formulario {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .garantias-formulario-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px;
+  gap: 19px;
+  padding: 25px 28px;
 }
 
-.garantias-formulario-grid > div {
+.garantias-campo {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 8px;
+  min-width: 0;
 }
 
 .garantias-formulario label {
-  font-size: 14px;
+  color: #34445e;
+  font-size: 13px;
   font-weight: 600;
+}
+
+.garantias-formulario label span {
+  color: #e05252;
 }
 
 .garantias-formulario input,
 .garantias-formulario select,
-.garantias-formulario textarea,
-.garantias-busqueda input {
+.garantias-formulario textarea {
   width: 100%;
-  padding: 11px 12px;
+  box-sizing: border-box;
+  padding: 12px 13px;
   border: 1px solid #dce3ed;
   border-radius: 8px;
-  font: inherit;
-  box-sizing: border-box;
+  color: #26364f;
+  background: #ffffff;
+  font-family: Arial, sans-serif;
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.garantias-formulario input,
+.garantias-formulario select {
+  height: 43px;
 }
 
 .garantias-formulario input:focus,
 .garantias-formulario select:focus,
-.garantias-formulario textarea:focus,
-.garantias-busqueda input:focus {
-  outline: none;
+.garantias-formulario textarea:focus {
   border-color: #3867e8;
-  box-shadow: 0 0 0 3px rgba(56, 103, 232, 0.12);
+  box-shadow: 0 0 0 3px rgba(56, 103, 232, 0.10);
+}
+
+.garantias-formulario textarea {
+  min-height: 85px;
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.garantias-formulario input::placeholder,
+.garantias-formulario textarea::placeholder {
+  color: #a0aabb;
 }
 
 .garantias-campo-completo {
   grid-column: 1 / -1;
 }
 
-.garantias-acciones {
+/* PIE DEL MODAL */
+
+.garantias-modal-footer {
   display: flex;
-  gap: 12px;
-  margin-top: 22px;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  padding: 18px 28px;
+  background: #fafbfc;
+  border-top: 1px solid #edf0f5;
 }
 
-.garantias-acciones button:last-child {
-  background: #e9edf5;
-  color: #344054;
+.garantias-modal-footer p {
+  margin: 0;
+  color: #718096;
+  font-size: 11px;
+}
+
+.garantias-modal-footer p span {
+  color: #e05252;
+  font-weight: 700;
+}
+
+.garantias-acciones {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* =========================================
+   BÚSQUEDA
+========================================= */
+
+.garantias-busqueda {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.garantias-busqueda-icono {
+  position: absolute;
+  left: 14px;
+  color: #8793a6;
+  font-size: 23px;
+  pointer-events: none;
 }
 
 .garantias-busqueda input {
-  background: white;
+  width: 100%;
+  height: 44px;
+  box-sizing: border-box;
+  padding: 11px 42px;
+  border: 1px solid #dce3ed;
+  border-radius: 9px;
+  background: #ffffff;
+  color: #26364f;
+  font-family: Arial, sans-serif;
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
 }
 
+.garantias-busqueda input:focus {
+  border-color: #3867e8;
+  box-shadow: 0 0 0 3px rgba(56, 103, 232, 0.08);
+}
+
+.garantias-busqueda input::placeholder {
+  color: #9aa5b5;
+}
+
+.garantias-limpiar-busqueda {
+  position: absolute;
+  right: 12px;
+  width: 25px;
+  height: 25px;
+  background: #edf0f5;
+  color: #64748b;
+  border: none;
+  border-radius: 50%;
+  font-size: 18px;
+  cursor: pointer;
+}
+
+/* =========================================
+   TABLA
+========================================= */
+
 .garantias-tabla-contenedor {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 23px;
+  background: #ffffff;
+  border: 1px solid #e5eaf2;
+  border-radius: 14px;
+  box-shadow: 0 3px 12px rgba(20, 35, 63, 0.035);
+  overflow: hidden;
+}
+
+.garantias-tabla-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  margin-bottom: 20px;
+}
+
+.garantias-tabla-header h3 {
+  margin: 0 0 6px;
+  color: #17243b;
+  font-size: 17px;
+}
+
+.garantias-tabla-header p {
+  margin: 0;
+  color: #718096;
+  font-size: 12px;
+}
+
+.garantias-contador {
+  padding: 7px 11px;
+  background: #edf2ff;
+  color: #3867e8;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.garantias-tabla-scroll {
+  width: 100%;
   overflow-x: auto;
 }
 
 .garantias-tabla {
   width: 100%;
+  min-width: 900px;
   border-collapse: collapse;
   text-align: left;
 }
 
-.garantias-tabla th,
-.garantias-tabla td {
-  padding: 14px 12px;
-  border-bottom: 1px solid #edf0f5;
-  font-size: 14px;
+.garantias-tabla th {
+  padding: 14px;
+  background: #f4f6fb;
+  color: #53627a;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
 }
 
-.garantias-tabla th {
-  background: #f5f7fb;
-  color: #526078;
+.garantias-tabla th:first-child {
+  border-radius: 7px 0 0 7px;
+}
+
+.garantias-tabla th:last-child {
+  border-radius: 0 7px 7px 0;
+}
+
+.garantias-tabla td {
+  padding: 14px;
+  border-bottom: 1px solid #edf0f5;
+  color: #53627a;
+  font-size: 12px;
+  vertical-align: middle;
+}
+
+.garantias-tabla tbody tr:hover {
+  background: #fafbfe;
+}
+
+.garantias-tabla tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.garantias-activo {
+  color: #263d68 !important;
   font-weight: 600;
 }
 
-.garantias-vacio {
-  padding: 25px !important;
-  text-align: center;
-  color: #718096;
+/* =========================================
+   ESTADOS DE GARANTÍA
+========================================= */
+
+.garantias-estado {
+  display: inline-block;
+  padding: 6px 10px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
 }
+
+.garantias-estado.vigente {
+  background: #e8f8ef;
+  color: #16834e;
+}
+
+.garantias-estado.próxima-a-vencer {
+  background: #fff5df;
+  color: #a87512;
+}
+
+.garantias-estado.vencida {
+  background: #fdeeee;
+  color: #bd3030;
+}
+
+/* =========================================
+   TABLA VACÍA
+========================================= */
+
+.garantias-vacio {
+  padding: 45px 20px !important;
+  text-align: center !important;
+  color: #718096 !important;
+}
+
+.garantias-vacio-icono {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 50px;
+  height: 50px;
+  margin: 0 auto 12px;
+  background: #edf2ff;
+  color: #3867e8;
+  border-radius: 13px;
+  font-size: 24px;
+}
+
+.garantias-vacio strong {
+  display: block;
+  margin-bottom: 7px;
+  color: #34445e;
+  font-size: 14px;
+}
+
+.garantias-vacio p {
+  margin: 0;
+  color: #8a96a8;
+  font-size: 12px;
+}
+
+/* =========================================
+   TOTAL
+========================================= */
 
 .garantias-total {
   margin: 0;
   color: #718096;
-  font-size: 14px;
+  font-size: 12px;
 }
 
-@media (max-width: 900px) {
+/* =========================================
+   RESPONSIVE
+========================================= */
+
+@media (max-width: 1000px) {
   .garantias-indicadores {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-@media (max-width: 600px) {
+@media (max-width: 700px) {
+  .garantias-container {
+    padding: 14px;
+  }
+
   .garantias-header {
     align-items: flex-start;
     flex-direction: column;
   }
 
+  .garantias-header .garantias-btn-principal {
+    width: 100%;
+  }
+
+  .garantias-modal-overlay {
+    align-items: flex-start;
+    padding: 12px;
+  }
+
+  .garantias-modal {
+    max-height: 95vh;
+  }
+
+  .garantias-modal-header {
+    padding: 20px;
+  }
+
   .garantias-formulario-grid {
     grid-template-columns: 1fr;
+    gap: 16px;
+    padding: 20px;
   }
 
   .garantias-campo-completo {
     grid-column: auto;
   }
 
+  .garantias-modal-footer {
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 16px 20px;
+  }
+
+  .garantias-acciones {
+    width: 100%;
+  }
+
+  .garantias-acciones button {
+    flex: 1;
+  }
+
+  .garantias-tabla-contenedor {
+    padding: 16px;
+  }
+
+  .garantias-tabla-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 480px) {
   .garantias-indicadores {
     grid-template-columns: 1fr;
+  }
+
+  .garantias-indicadores article {
+    padding: 17px;
+  }
+
+  .garantias-modal-header h3 {
+    font-size: 18px;
+  }
+
+  .garantias-acciones {
+    flex-direction: column-reverse;
+  }
+
+  .garantias-acciones button {
+    width: 100%;
   }
 }

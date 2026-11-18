@@ -1,5 +1,7 @@
+
 import { useState } from "react";
 import "./ComponentesActivos.css";
+
 function ComponentesActivos({
   equipos = [],
   componentes = [],
@@ -187,130 +189,153 @@ function ComponentesActivos({
         />
       </div>
 
-      {/* FORMULARIO */}
+      {/* VENTANA EMERGENTE DEL FORMULARIO */}
       {mostrarFormulario && (
-        <form
-          className="componentes-formulario"
-          onSubmit={guardarComponente}
-        >
-          <h2>
-            {componenteEditando !== null
-              ? "Editar componente"
-              : "Registrar componente"}
-          </h2>
+        <div className="componentes-modal-fondo">
+          <form
+            className="componentes-modal"
+            onSubmit={guardarComponente}
+          >
+            <div className="componentes-modal-encabezado">
+              <div>
+                <h2>
+                  {componenteEditando !== null
+                    ? "Editar componente"
+                    : "Registrar componente"}
+                </h2>
+                <p>
+                  Completa la información del componente tecnológico.
+                </p>
+              </div>
 
-          <div className="componentes-formulario-grid">
-            <div>
-              <label htmlFor="id_activo">Activo relacionado</label>
-
-              <select
-                id="id_activo"
-                name="id_activo"
-                value={formulario.id_activo}
-                onChange={manejarCambio}
-                required
+              <button
+                type="button"
+                className="componentes-modal-cerrar"
+                onClick={cancelarRegistro}
+                aria-label="Cerrar ventana"
               >
-                <option value="">Selecciona un activo</option>
-
-                {equipos.map((equipo) => {
-                  const id = equipo.id_activo || equipo.id;
-
-                  return (
-                    <option key={id} value={id}>
-                      {equipo.numero_inventario ||
-                        equipo.numero_serie ||
-                        `Activo ${id}`}
-                    </option>
-                  );
-                })}
-              </select>
+                ×
+              </button>
             </div>
 
-            <div>
-              <label htmlFor="tipo_componente">Tipo de componente</label>
+            <div className="componentes-modal-contenido">
+              <div className="componentes-formulario-grid">
+                <div className="componente-campo">
+                  <label htmlFor="id_activo">Activo relacionado</label>
 
-              <input
-                id="tipo_componente"
-                type="text"
-                name="tipo_componente"
-                value={formulario.tipo_componente}
-                onChange={manejarCambio}
-                placeholder="Ej. Memoria RAM"
-                required
-              />
+                  <select
+                    id="id_activo"
+                    name="id_activo"
+                    value={formulario.id_activo}
+                    onChange={manejarCambio}
+                    required
+                  >
+                    <option value="">Selecciona un activo</option>
+
+                    {equipos.map((equipo) => {
+                      const id = equipo.id_activo || equipo.id;
+
+                      return (
+                        <option key={id} value={id}>
+                          {equipo.numero_inventario ||
+                            equipo.numero_serie ||
+                            `Activo ${id}`}
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+
+                <div className="componente-campo">
+                  <label htmlFor="tipo_componente">
+                    Tipo de componente
+                  </label>
+
+                  <input
+                    id="tipo_componente"
+                    type="text"
+                    name="tipo_componente"
+                    value={formulario.tipo_componente}
+                    onChange={manejarCambio}
+                    placeholder="Ej. Memoria RAM"
+                    required
+                  />
+                </div>
+
+                <div className="componente-campo">
+                  <label htmlFor="marca">Marca</label>
+
+                  <input
+                    id="marca"
+                    type="text"
+                    name="marca"
+                    value={formulario.marca}
+                    onChange={manejarCambio}
+                    placeholder="Marca del componente"
+                  />
+                </div>
+
+                <div className="componente-campo">
+                  <label htmlFor="modelo">Modelo</label>
+
+                  <input
+                    id="modelo"
+                    type="text"
+                    name="modelo"
+                    value={formulario.modelo}
+                    onChange={manejarCambio}
+                    placeholder="Modelo del componente"
+                  />
+                </div>
+
+                <div className="componente-campo">
+                  <label htmlFor="numero_serie">Número de serie</label>
+
+                  <input
+                    id="numero_serie"
+                    type="text"
+                    name="numero_serie"
+                    value={formulario.numero_serie}
+                    onChange={manejarCambio}
+                    placeholder="Número de serie"
+                  />
+                </div>
+
+                <div className="componente-campo componente-campo-completo">
+                  <label htmlFor="descripcion">Descripción</label>
+
+                  <textarea
+                    id="descripcion"
+                    name="descripcion"
+                    value={formulario.descripcion}
+                    onChange={manejarCambio}
+                    placeholder="Descripción del componente"
+                    rows="4"
+                  />
+                </div>
+              </div>
             </div>
 
-            <div>
-              <label htmlFor="marca">Marca</label>
+            <div className="componentes-modal-acciones">
+              <button
+                type="button"
+                className="componente-btn componente-btn-secondary"
+                onClick={cancelarRegistro}
+              >
+                Cancelar
+              </button>
 
-              <input
-                id="marca"
-                type="text"
-                name="marca"
-                value={formulario.marca}
-                onChange={manejarCambio}
-                placeholder="Marca del componente"
-              />
+              <button
+                type="submit"
+                className="componente-btn componente-btn-primary"
+              >
+                {componenteEditando !== null
+                  ? "Guardar cambios"
+                  : "Guardar componente"}
+              </button>
             </div>
-
-            <div>
-              <label htmlFor="modelo">Modelo</label>
-
-              <input
-                id="modelo"
-                type="text"
-                name="modelo"
-                value={formulario.modelo}
-                onChange={manejarCambio}
-                placeholder="Modelo del componente"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="numero_serie">Número de serie</label>
-
-              <input
-                id="numero_serie"
-                type="text"
-                name="numero_serie"
-                value={formulario.numero_serie}
-                onChange={manejarCambio}
-                placeholder="Número de serie"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="descripcion">Descripción</label>
-
-              <textarea
-                id="descripcion"
-                name="descripcion"
-                value={formulario.descripcion}
-                onChange={manejarCambio}
-                placeholder="Descripción del componente"
-              />
-            </div>
-          </div>
-
-          <div className="componentes-formulario-acciones">
-            <button
-              type="button"
-              className="componente-btn componente-btn-secondary"
-              onClick={cancelarRegistro}
-            >
-              Cancelar
-            </button>
-
-            <button
-              type="submit"
-              className="componente-btn componente-btn-primary"
-            >
-              {componenteEditando !== null
-                ? "Guardar cambios"
-                : "Guardar componente"}
-            </button>
-          </div>
-        </form>
+          </form>
+        </div>
       )}
 
       {/* TABLA DE COMPONENTES */}
