@@ -22,80 +22,6 @@ import Auditoria from "../components/Auditoria";
 import Reportes from "../components/Reportes";
 import Configuracion from "../components/Configuracion";
 
-// Módulos disponibles para configurar los permisos.
-const modulosRoles = [
-  "Inventario",
-  "Componentes",
-  "Categorías",
-  "Asignaciones",
-  "Software y licencias",
-  "Instalaciones de software",
-  "Kardex",
-  "Mantenimiento",
-  "Gastos",
-  "Incidencias",
-  "Proveedores",
-  "Colaboradores",
-  "Ubicaciones",
-  "Reportes",
-  "Configuración",
-  "Garantías",
-  "Configuración de red",
-];
-
-// Acciones disponibles para cada módulo.
-const accionesRoles = ["Consultar", "Registrar", "Editar", "Eliminar"];
-
-// Genera una estructura de permisos vacía.
-const crearPermisosVacios = () =>
-  Object.fromEntries(
-    modulosRoles.map((modulo) => [modulo, []])
-  );
-
-// Roles iniciales del sistema.
-const rolesIniciales = [
-  {
-    id: 1,
-    nombre: "Administrador",
-    descripcion: "Acceso completo a los módulos del sistema.",
-    permisos: Object.fromEntries(
-      modulosRoles.map((modulo) => [
-        modulo,
-        [...accionesRoles],
-      ])
-    ),
-    protegido: true,
-  },
-  {
-    id: 2,
-    nombre: "Supervisor de TI",
-    descripcion: "Supervisión de las actividades del área de TI.",
-    permisos: crearPermisosVacios(),
-    protegido: false,
-  },
-  {
-    id: 3,
-    nombre: "Técnico de soporte",
-    descripcion: "Atención de incidencias y mantenimiento.",
-    permisos: crearPermisosVacios(),
-    protegido: false,
-  },
-  {
-    id: 4,
-    nombre: "Empleado",
-    descripcion: "Acceso básico a las funciones autorizadas.",
-    permisos: crearPermisosVacios(),
-    protegido: false,
-  },
-  {
-    id: 5,
-    nombre: "Auditor",
-    descripcion: "Consulta de información para auditoría.",
-    permisos: crearPermisosVacios(),
-    protegido: false,
-  },
-];
-
 function Home({ usuario, onLogout }) {
   // Controla qué pantalla se muestra.
   const [vista, setVista] = useState("inicio");
@@ -118,8 +44,8 @@ function Home({ usuario, onLogout }) {
   // Estado centralizado de los registros de auditoría.
   const [registrosAuditoria, setRegistrosAuditoria] = useState([]);
 
-  // Estado centralizado de roles y permisos.
-  const [roles, setRoles] = useState(rolesIniciales);
+  // El sistema comienza sin roles registrados.
+const [roles, setRoles] = useState([]);
 
   // Los departamentos se conectarán posteriormente con su catálogo.
   const [departamentos] = useState([]);

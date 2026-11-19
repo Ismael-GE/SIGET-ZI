@@ -22,6 +22,7 @@
   margin: 0;
   color: #718096;
   font-size: 14px;
+  line-height: 1.5;
 }
 
 .usuarios-total {
@@ -60,15 +61,13 @@
 
 .usuarios-barra input:focus,
 .usuarios-campo input:focus,
-.usuarios-campo select:focus,
-.usuarios-crear-rol input:focus {
+.usuarios-campo select:focus {
   border-color: #3867e8;
   box-shadow: 0 0 0 3px rgba(56, 103, 232, 0.1);
 }
 
 .usuarios-btn-crear,
-.usuarios-btn-guardar,
-.usuarios-crear-rol button {
+.usuarios-btn-guardar {
   padding: 11px 18px;
   color: white;
   background: #3867e8;
@@ -76,11 +75,11 @@
   border-radius: 9px;
   cursor: pointer;
   font-weight: 600;
+  transition: background 0.2s ease;
 }
 
 .usuarios-btn-crear:hover,
-.usuarios-btn-guardar:hover,
-.usuarios-crear-rol button:hover {
+.usuarios-btn-guardar:hover {
   background: #2853c7;
 }
 
@@ -141,6 +140,11 @@
   border: none;
   border-radius: 7px;
   cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.usuarios-btn-estado:hover {
+  background: #e2e8f0;
 }
 
 .usuarios-vacio {
@@ -202,6 +206,11 @@
   border-radius: 50%;
   font-size: 25px;
   cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.usuarios-modal-cerrar:hover {
+  background: #e2e8f0;
 }
 
 .usuarios-modal form {
@@ -233,16 +242,14 @@
   gap: 7px;
 }
 
-.usuarios-campo label,
-.usuarios-crear-rol label {
+.usuarios-campo label {
   color: #475569;
   font-size: 13px;
   font-weight: 600;
 }
 
 .usuarios-campo input,
-.usuarios-campo select,
-.usuarios-crear-rol input {
+.usuarios-campo select {
   width: 100%;
   box-sizing: border-box;
   padding: 11px 12px;
@@ -259,19 +266,7 @@
   background: #e9edf3;
 }
 
-.usuarios-crear-rol {
-  margin-top: 18px;
-}
-
-.usuarios-crear-rol-campos {
-  display: flex;
-  gap: 10px;
-  margin-top: 9px;
-}
-
-.usuarios-crear-rol-campos input {
-  flex: 1;
-}
+/* VISTA PREVIA DE PERMISOS */
 
 .usuarios-permisos {
   display: flex;
@@ -306,7 +301,7 @@
   gap: 6px;
   color: #64748b;
   font-size: 12px;
-  cursor: pointer;
+  cursor: default;
 }
 
 .usuarios-permiso-acciones input {
@@ -329,11 +324,14 @@
   border: 1px solid #dce3ed;
   border-radius: 9px;
   cursor: pointer;
+  transition: background 0.2s ease;
 }
 
 .usuarios-btn-cancelar:hover {
   background: #f1f5f9;
 }
+
+/* DISEÑO RESPONSIVO */
 
 @media (max-width: 650px) {
   .usuarios-encabezado {
@@ -367,9 +365,5 @@
   .usuarios-modal-pie {
     padding-left: 17px;
     padding-right: 17px;
-  }
-
-  .usuarios-crear-rol-campos {
-    flex-direction: column;
   }
 }

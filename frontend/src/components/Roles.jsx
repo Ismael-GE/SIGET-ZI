@@ -1,13 +1,14 @@
-
 import { useState } from "react";
 import "./Roles.css";
 
+// Catálogo de módulos que ya utiliza SIGET-ZI en Home.jsx
 const modulos = [
   "Inventario",
   "Componentes",
   "Categorías",
   "Asignaciones",
   "Software y licencias",
+  "Instalaciones de software",
   "Kardex",
   "Mantenimiento",
   "Gastos",
@@ -17,73 +18,115 @@ const modulos = [
   "Ubicaciones",
   "Reportes",
   "Configuración",
+  "Garantías",
+  "Configuración de red",
 ];
 
 const acciones = ["Consultar", "Registrar", "Editar", "Eliminar"];
 
-const crearPermisosVacios = () =>
-  Object.fromEntries(modulos.map((modulo) => [modulo, []]));
+// Crea una estructura de permisos vacía
+const crearPermisosVacios = () => {
+  return modulos.reduce((resultado, modulo) => {
+    resultado[modulo] = [];
+    return resultado;
+  }, {});
+};
 
-function Roles({ roles = [], setRoles, usuarios = [], setUsuarios }) {
+// Garantiza que los roles antiguos tengan todos los módulos disponibles
+const normalizarPermisos = (permisos = {}) => {
+  const resultado = crearPermisosVacios();
+
+  modulos.forEach((modulo) => {
+    resultado[modulo] = Array.isArray(permisos[modulo])
+      ? permisos[modulo].filter((accion) => acciones.includes(accion))
+      : [];
+  });
+
+  return resultado;
+};
+
+function Roles({
+  roles = [],
+  setRoles,
+  usuarios = [],
+  setUsuarios,
+}) {
   const [rolSeleccionado, setRolSeleccionado] = useState(null);
   const [nombre, setNombre] = useState("");
   const [descripcion, setDescripcion] = useState("");
   const [permisos, setPermisos] = useState(crearPermisosVacios());
   const [busqueda, setBusqueda] = useState("");
+  const [modoEdicion, setModoEdicion] = useState(false);
 
-  const rolActual = roles.find((rol) => rol.id === rolSeleccionado);
+  // Identifica el rol seleccionado
+  const rolActual = roles.find(
+    (rol) => String(rol.id) === String(rolSeleccionado)
+  );
+
+  // El Administrador protegido no puede cambiar nombre ni permisos
   const esProtegido = rolActual?.protegido === true;
 
-  const limpiarFormulario = () => {
+  // Los roles sin la propiedad habilitado se consideran habilitados
+  const rolHabilitado = (rol) => rol.habilitado !== false;
+
+  // Seleccionar un rol para consultar o editar
+  const seleccionarRol = (rol) => {
+    setRolSeleccionado(rol.id);
+    setNombre(rol.nombre || "");
+    setDescripcion(rol.descripcion || "");
+    setPermisos(normalizarPermisos(rol.permisos));
+    setModoEdicion(true);
+  };
+
+  // Limpiar el formulario para crear un nuevo rol
+  const nuevoRol = () => {
     setRolSeleccionado(null);
     setNombre("");
     setDescripcion("");
     setPermisos(crearPermisosVacios());
+    setModoEdicion(false);
   };
 
-  const seleccionarRol = (rol) => {
-    setRolSeleccionado(rol.id);
-    setNombre(rol.nombre);
-    setDescripcion(rol.descripcion || "");
-
-    setPermisos(
-      Object.fromEntries(
-        modulos.map((modulo) => [
-          modulo,
-          [...(rol.permisos?.[modulo] || [])],
-        ])
-      )
-    );
-  };
-
-  const cambiarPermiso = (modulo, accion) => {
+  // Cambiar un permiso de un módulo
+  const cambiarPermiso = (modulo, accion, marcado) => {
     if (esProtegido) return;
 
-    setPermisos((anteriores) => {
-      const actuales = anteriores[modulo] || [];
+    setPermisos((permisosActuales) => {
+      const permisosModulo = permisosActuales[modulo] || [];
 
-      const nuevasAcciones = actuales.includes(accion)
-        ? actuales.filter((item) => item !== accion)
-        : [...actuales, accion];
+      const nuevosPermisos = marcado
+        ? [...permisosModulo, accion]
+        : permisosModulo.filter((permiso) => permiso !== accion);
 
       return {
-        ...anteriores,
-        [modulo]: nuevasAcciones,
+        ...permisosActuales,
+        [modulo]: nuevosPermisos,
       };
     });
   };
 
-  const crearRol = (e) => {
-    e.preventDefault();
+  // Seleccionar o quitar todas las acciones de un módulo
+  const cambiarTodosLosPermisos = (modulo, marcado) => {
+    if (esProtegido) return;
 
-    if (!nombre.trim()) {
-      alert("Escribe el nombre del rol.");
+    setPermisos((permisosActuales) => ({
+      ...permisosActuales,
+      [modulo]: marcado ? [...acciones] : [],
+    }));
+  };
+
+  // Crear un nuevo rol
+  const crearRol = () => {
+    const nombreLimpio = nombre.trim();
+
+    if (!nombreLimpio) {
+      alert("Ingresa el nombre del rol.");
       return;
     }
 
     const existe = roles.some(
       (rol) =>
-        rol.nombre.toLowerCase() === nombre.trim().toLowerCase()
+        rol.nombre.toLowerCase() === nombreLimpio.toLowerCase()
     );
 
     if (existe) {
@@ -92,312 +135,432 @@ function Roles({ roles = [], setRoles, usuarios = [], setUsuarios }) {
     }
 
     const nuevo = {
-      id: crypto.randomUUID(),
-      nombre: nombre.trim(),
+      id:
+        typeof crypto !== "undefined" && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `rol-${Date.now()}`,
+      nombre: nombreLimpio,
       descripcion: descripcion.trim(),
-      permisos: Object.fromEntries(
-        modulos.map((modulo) => [
-          modulo,
-          [...(permisos[modulo] || [])],
-        ])
-      ),
+      permisos: normalizarPermisos(permisos),
+      habilitado: true,
       protegido: false,
     };
 
-    setRoles((anteriores) => [...anteriores, nuevo]);
+    setRoles((rolesActuales) => [...rolesActuales, nuevo]);
 
-    limpiarFormulario();
-    alert("Rol creado correctamente.");
+    alert("El rol se creó correctamente.");
+    nuevoRol();
   };
 
-const guardarCambios = (e) => {
-  e.preventDefault();
+  // Guardar los cambios de un rol existente
+  const guardarCambios = () => {
+    if (!rolActual) {
+      alert("Selecciona un rol para modificarlo.");
+      return;
+    }
 
-  if (!nombre.trim()) {
-    alert("El nombre del rol es obligatorio.");
-    return;
-  }
+    const nombreLimpio = nombre.trim();
 
-  const rolAEditar = roles.find(
-    (rol) => String(rol.id) === String(rolSeleccionado)
-  );
+    if (!nombreLimpio) {
+      alert("Ingresa el nombre del rol.");
+      return;
+    }
 
-  if (!rolAEditar) {
-    alert("No se encontró el rol seleccionado.");
-    return;
-  }
-
-  const existe = roles.some(
-    (rol) =>
-      String(rol.id) !== String(rolSeleccionado) &&
-      rol.nombre.toLowerCase() === nombre.trim().toLowerCase()
-  );
-
-  if (existe) {
-    alert("Ya existe otro rol con ese nombre.");
-    return;
-  }
-
-  const nuevoNombre = rolAEditar.protegido
-    ? rolAEditar.nombre
-    : nombre.trim();
-
-  const nuevosPermisos = rolAEditar.protegido
-    ? rolAEditar.permisos
-    : Object.fromEntries(
-        modulos.map((modulo) => [
-          modulo,
-          [...(permisos[modulo] || [])],
-        ])
+    if (!esProtegido) {
+      const nombreDuplicado = roles.some(
+        (rol) =>
+          String(rol.id) !== String(rolSeleccionado) &&
+          rol.nombre.toLowerCase() === nombreLimpio.toLowerCase()
       );
 
-  setRoles((anteriores) =>
-    anteriores.map((rol) =>
-      String(rol.id) === String(rolSeleccionado)
-        ? {
-            ...rol,
-            nombre: nuevoNombre,
-            descripcion: descripcion.trim(),
-            permisos: nuevosPermisos,
-          }
-        : rol
-    )
-  );
+      if (nombreDuplicado) {
+        alert("Ya existe otro rol con ese nombre.");
+        return;
+      }
+    }
 
-  setUsuarios((anteriores) =>
-    anteriores.map((usuario) =>
-      String(usuario.rolId) === String(rolSeleccionado)
-        ? { ...usuario, rol: nuevoNombre }
-        : usuario
-    )
-  );
+    const nombreAnterior = rolActual.nombre;
 
-  limpiarFormulario();
-  alert("Cambios del rol guardados correctamente.");
-};
+    const nombreFinal = esProtegido
+      ? nombreAnterior
+      : nombreLimpio;
 
-const eliminarRol = (rol) => {
-  if (rol.protegido) {
-    alert("No se puede eliminar el rol Administrador.");
-    return;
-  }
+    setRoles((rolesActuales) =>
+      rolesActuales.map((rol) => {
+        if (String(rol.id) !== String(rolSeleccionado)) {
+          return rol;
+        }
 
-  const usuariosAsignados = usuarios.filter(
-    (usuario) => String(usuario.rolId) === String(rol.id)
-  );
-
-  if (usuariosAsignados.length > 0) {
-    alert(
-      `No se puede eliminar este rol porque tiene ${usuariosAsignados.length} usuario(s) asignado(s).`
+        return {
+          ...rol,
+          nombre: nombreFinal,
+          descripcion: descripcion.trim(),
+          permisos: esProtegido
+            ? rol.permisos
+            : normalizarPermisos(permisos),
+          habilitado: rol.habilitado !== false,
+        };
+      })
     );
-    return;
-  }
 
-  const confirmar = window.confirm(
-    `¿Estás seguro de eliminar el rol "${rol.nombre}"?`
-  );
+    // Si cambia el nombre del rol, actualiza el nombre visible
+    // en los usuarios que tengan asignado ese mismo rol.
+    if (!esProtegido && nombreAnterior !== nombreFinal && setUsuarios) {
+      setUsuarios((usuariosActuales) =>
+        usuariosActuales.map((usuario) => {
+          if (
+            String(usuario.rolId) === String(rolSeleccionado)
+          ) {
+            return {
+              ...usuario,
+              rol: nombreFinal,
+            };
+          }
 
-  if (!confirmar) return;
+          return usuario;
+        })
+      );
+    }
 
-  setRoles((anteriores) =>
-    anteriores.filter((item) => String(item.id) !== String(rol.id))
-  );
+    alert("Los cambios se guardaron correctamente.");
+  };
 
-  if (String(rolSeleccionado) === String(rol.id)) {
-    limpiarFormulario();
-  }
+  // Habilitar o deshabilitar un rol sin eliminarlo
+  const cambiarEstadoRol = (rol) => {
+    if (rol.protegido) {
+      alert("El rol Administrador está protegido.");
+      return;
+    }
 
-  alert("Rol eliminado correctamente.");
-};
+    const nuevoEstado = !rolHabilitado(rol);
 
+    if (!nuevoEstado) {
+      const usuariosAsignados = usuarios.filter(
+        (usuario) =>
+          String(usuario.rolId) === String(rol.id)
+      ).length;
+
+      const mensaje =
+        usuariosAsignados > 0
+          ? `Este rol está asignado a ${usuariosAsignados} usuario(s). Si lo deshabilitas, no aparecerá disponible para nuevas asignaciones. Los usuarios que ya lo tienen asignado conservarán su relación. ¿Deseas continuar?`
+          : "¿Deseas deshabilitar este rol?";
+
+      if (!window.confirm(mensaje)) return;
+    }
+
+    setRoles((rolesActuales) =>
+      rolesActuales.map((rolActualizado) =>
+        String(rolActualizado.id) === String(rol.id)
+          ? {
+              ...rolActualizado,
+              habilitado: nuevoEstado,
+            }
+          : rolActualizado
+      )
+    );
+
+    if (String(rolSeleccionado) === String(rol.id)) {
+      // El formulario permanece abierto para consultar el rol
+      // y permitir volver a habilitarlo.
+    }
+  };
+
+  // Filtrar roles por nombre
   const rolesFiltrados = roles.filter((rol) =>
     rol.nombre.toLowerCase().includes(busqueda.toLowerCase())
   );
 
+  const totalHabilitados = roles.filter(rolHabilitado).length;
+  const totalDeshabilitados = roles.length - totalHabilitados;
+
   return (
-    <section className="roles-container">
-      <header className="roles-encabezado">
+    <div className="roles-container">
+      <div className="roles-encabezado">
         <div>
           <h2>Administración de roles y permisos</h2>
           <p>
-            Define los perfiles de acceso y las acciones permitidas
-            en cada módulo de SIGET-ZI.
+            Crea roles y define qué acciones pueden realizar
+            dentro de SIGET-ZI.
           </p>
         </div>
 
-        <div className="roles-total">
-          <span>Roles registrados</span>
-          <strong>{roles.length}</strong>
+        <div className="roles-resumen">
+          <div className="roles-total">
+            <span>Total de roles</span>
+            <strong>{roles.length}</strong>
+          </div>
+
+          <div className="roles-total roles-total-activos">
+            <span>Habilitados</span>
+            <strong>{totalHabilitados}</strong>
+          </div>
+
+          <div className="roles-total roles-total-inactivos">
+            <span>Deshabilitados</span>
+            <strong>{totalDeshabilitados}</strong>
+          </div>
         </div>
-      </header>
+      </div>
 
       <div className="roles-contenido">
         {/* LISTADO DE ROLES */}
-        <aside className="roles-listado">
+        <section className="roles-listado">
           <div className="roles-listado-encabezado">
-            <h3>Roles existentes</h3>
+            <div>
+              <h3>Roles registrados</h3>
+              <p>Selecciona un rol para consultar sus permisos.</p>
+            </div>
 
-            <button type="button" onClick={limpiarFormulario}>
-              + Nuevo
+            <button
+              type="button"
+              className="roles-btn-nuevo"
+              onClick={nuevoRol}
+            >
+              + Nuevo rol
             </button>
           </div>
 
-          <input
-            type="search"
-            value={busqueda}
-            onChange={(e) => setBusqueda(e.target.value)}
-            placeholder="Buscar rol..."
-            aria-label="Buscar rol"
-          />
+          <div className="roles-busqueda">
+            <input
+              type="text"
+              placeholder="Buscar rol..."
+              value={busqueda}
+              onChange={(e) => setBusqueda(e.target.value)}
+            />
+          </div>
 
           <div className="roles-lista">
-           
-{rolesFiltrados.map((rol) => (
-  <div
-    key={rol.id}
-    className={`roles-elemento ${
-      rolSeleccionado === rol.id ? "seleccionado" : ""
-    }`}
-  >
-    <button
-      type="button"
-      className="roles-elemento-info"
-      onClick={() => seleccionarRol(rol)}
-    >
-      <strong>{rol.nombre}</strong>
-
-      <span>
-        {rol.protegido ? "Rol protegido" : "Rol configurable"}
-      </span>
-    </button>
-
-    {!rol.protegido && (
-      <button
-        type="button"
-        className="roles-btn-eliminar"
-        onClick={() => eliminarRol(rol)}
-      >
-        Eliminar
-      </button>
-    )}
-  </div>
-))}
- 
-
-            {rolesFiltrados.length === 0 && (
-              <p className="roles-vacio">
+            {rolesFiltrados.length === 0 ? (
+              <div className="roles-lista-vacia">
                 No se encontraron roles.
-              </p>
+              </div>
+            ) : (
+              rolesFiltrados.map((rol) => (
+                <div
+                  key={rol.id}
+                  className={`roles-elemento ${
+                    String(rolSeleccionado) === String(rol.id)
+                      ? "roles-elemento-seleccionado"
+                      : ""
+                  }`}
+                >
+                  <button
+                    type="button"
+                    className="roles-elemento-seleccionar"
+                    onClick={() => seleccionarRol(rol)}
+                  >
+                    <div className="roles-elemento-info">
+                      <strong>{rol.nombre}</strong>
+
+                      <span>
+                        {rol.protegido
+                          ? "Rol protegido"
+                          : rol.descripcion || "Sin descripción"}
+                      </span>
+                    </div>
+
+                    <span
+                      className={`roles-estado ${
+                        rolHabilitado(rol)
+                          ? "roles-estado-activo"
+                          : "roles-estado-inactivo"
+                      }`}
+                    >
+                      {rolHabilitado(rol)
+                        ? "Habilitado"
+                        : "Deshabilitado"}
+                    </span>
+                  </button>
+
+                  {!rol.protegido && (
+                    <button
+                      type="button"
+                      className={`roles-btn-estado ${
+                        rolHabilitado(rol)
+                          ? "roles-btn-deshabilitar"
+                          : "roles-btn-habilitar"
+                      }`}
+                      onClick={() => cambiarEstadoRol(rol)}
+                    >
+                      {rolHabilitado(rol)
+                        ? "Deshabilitar"
+                        : "Habilitar"}
+                    </button>
+                  )}
+                </div>
+              ))
             )}
           </div>
-        </aside>
+        </section>
 
-        {/* FORMULARIO DE ROLES */}
-        <div className="roles-editor">
-          <form onSubmit={rolSeleccionado ? guardarCambios : crearRol}>
-            <div className="roles-editor-encabezado">
-              <div>
-                <h3>
-                  {rolSeleccionado
-                    ? "Editar configuración del rol"
-                    : "Crear nuevo rol"}
-                </h3>
+        {/* EDITOR DEL ROL */}
+        <section className="roles-editor">
+          <div className="roles-editor-encabezado">
+            <div>
+              <h3>
+                {modoEdicion ? "Editar rol" : "Crear nuevo rol"}
+              </h3>
 
-                <p>
-                  Configura la información y los permisos del perfil.
-                </p>
-              </div>
-            </div>
-
-            <div className="roles-campos">
-              <div className="roles-campo">
-                <label htmlFor="rol-nombre">
-                  Nombre del rol *
-                </label>
-
-                <input
-                  id="rol-nombre"
-                  value={nombre}
-                  onChange={(e) => setNombre(e.target.value)}
-                  placeholder="Ej. Responsable de inventario"
-                  disabled={esProtegido}
-                  required
-                />
-              </div>
-
-              <div className="roles-campo">
-                <label htmlFor="rol-descripcion">
-                  Descripción
-                </label>
-
-                <textarea
-                  id="rol-descripcion"
-                  value={descripcion}
-                  onChange={(e) => setDescripcion(e.target.value)}
-                  placeholder="Describe las responsabilidades de este rol."
-                  rows="2"
-                />
-              </div>
-            </div>
-
-            {esProtegido && (
-              <p className="roles-vacio">
-                El rol Administrador está protegido. Sus permisos no
-                pueden modificarse desde esta pantalla.
+              <p>
+                {modoEdicion
+                  ? "Consulta o modifica la información del rol."
+                  : "Registra un rol y configura sus permisos."}
               </p>
-            )}
+            </div>
+          </div>
 
-            <div className="roles-permisos-encabezado">
-              <h3>Permisos por módulo</h3>
-              <span>{modulos.length} módulos disponibles</span>
+          <div className="roles-campos">
+            <div className="roles-campo">
+              <label htmlFor="rol-nombre">Nombre del rol</label>
+              <input
+                id="rol-nombre"
+                type="text"
+                value={nombre}
+                onChange={(e) => setNombre(e.target.value)}
+                placeholder="Ej. Técnico de soporte"
+                disabled={esProtegido}
+              />
             </div>
 
-            <div className="roles-permisos-lista">
-              {modulos.map((modulo) => (
-                <div className="roles-permiso-fila" key={modulo}>
-                  <strong>{modulo}</strong>
+            <div className="roles-campo">
+              <label htmlFor="rol-descripcion">Descripción</label>
+              <textarea
+                id="rol-descripcion"
+                value={descripcion}
+                onChange={(e) => setDescripcion(e.target.value)}
+                placeholder="Describe las responsabilidades de este rol..."
+                rows="3"
+              />
+            </div>
+          </div>
 
-                  <div className="roles-acciones">
-                    {acciones.map((accion) => (
-                      <label key={accion}>
-                        <input
-                          type="checkbox"
-                          checked={
-                            permisos[modulo]?.includes(accion) || false
-                          }
-                          onChange={() => cambiarPermiso(modulo, accion)}
-                          disabled={esProtegido}
-                        />
+          {modoEdicion && rolActual && (
+            <div className="roles-informacion">
+              <span>
+                Estado:{" "}
+                <strong>
+                  {rolHabilitado(rolActual)
+                    ? "Habilitado"
+                    : "Deshabilitado"}
+                </strong>
+              </span>
 
-                        {accion}
-                      </label>
-                    ))}
-                  </div>
-                </div>
+              {esProtegido && (
+                <p>
+                  El Administrador está protegido. Su nombre y sus
+                  permisos no pueden modificarse desde este módulo.
+                </p>
+              )}
+
+              {!rolHabilitado(rolActual) && (
+                <p>
+                  Este rol está deshabilitado. Puedes consultar su
+                  información o habilitarlo nuevamente desde el listado.
+                </p>
+              )}
+            </div>
+          )}
+
+          <div className="roles-permisos-encabezado">
+            <div>
+              <h3>Permisos por módulo</h3>
+              <p>
+                Marca las acciones que podrá realizar este rol.
+              </p>
+            </div>
+          </div>
+
+          <div className="roles-permisos-lista">
+            <div className="roles-permisos-titulos">
+              <span>Módulo</span>
+              {acciones.map((accion) => (
+                <span key={accion}>{accion}</span>
               ))}
             </div>
 
-            <div className="roles-botones">
+            {modulos.map((modulo) => {
+              const permisosModulo = permisos[modulo] || [];
+              const todosSeleccionados =
+                acciones.every((accion) =>
+                  permisosModulo.includes(accion)
+                );
+
+              return (
+                <div className="roles-permiso-fila" key={modulo}>
+                  <div className="roles-modulo-nombre">
+                    <strong>{modulo}</strong>
+
+                    <label className="roles-seleccionar-todos">
+                      <input
+                        type="checkbox"
+                        checked={todosSeleccionados}
+                        disabled={esProtegido}
+                        onChange={(e) =>
+                          cambiarTodosLosPermisos(
+                            modulo,
+                            e.target.checked
+                          )
+                        }
+                      />
+                      <span>Todos</span>
+                    </label>
+                  </div>
+
+                  {acciones.map((accion) => (
+                    <label
+                      className="roles-permiso-checkbox"
+                      key={`${modulo}-${accion}`}
+                      title={`${accion} en ${modulo}`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={permisosModulo.includes(accion)}
+                        disabled={esProtegido}
+                        onChange={(e) =>
+                          cambiarPermiso(
+                            modulo,
+                            accion,
+                            e.target.checked
+                          )
+                        }
+                      />
+                    </label>
+                  ))}
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="roles-botones">
+            <button
+              type="button"
+              className="roles-btn-limpiar"
+              onClick={nuevoRol}
+            >
+              {modoEdicion ? "Nuevo rol" : "Limpiar"}
+            </button>
+
+            {modoEdicion ? (
               <button
                 type="button"
-                className="roles-btn-cancelar"
-                onClick={limpiarFormulario}
-              >
-                Limpiar
-              </button>
-
-              <button
-                type="submit"
                 className="roles-btn-guardar"
-                disabled={esProtegido}
+                onClick={guardarCambios}
               >
-                {rolSeleccionado ? "Guardar cambios" : "Crear rol"}
+                Guardar cambios
               </button>
-            </div>
-          </form>
-        </div>
+            ) : (
+              <button
+                type="button"
+                className="roles-btn-guardar"
+                onClick={crearRol}
+              >
+                Crear rol
+              </button>
+            )}
+          </div>
+        </section>
       </div>
-    </section>
+    </div>
   );
 }
 

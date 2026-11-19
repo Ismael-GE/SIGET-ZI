@@ -2,28 +2,6 @@
 import { useState } from "react";
 import "./Usuarios.css";
 
-const modulos = [
-  "Inventario",
-  "Componentes",
-  "Categorías",
-  "Asignaciones",
-  "Software y licencias",
-  "Kardex",
-  "Mantenimiento",
-  "Gastos",
-  "Incidencias",
-  "Proveedores",
-  "Colaboradores",
-  "Ubicaciones",
-  "Reportes",
-  "Configuración",
-];
-
-const acciones = ["Consultar", "Registrar", "Editar", "Eliminar"];
-
-const permisosVacios = () =>
-  Object.fromEntries(modulos.map((modulo) => [modulo, []]));
-
 const formularioInicial = {
   nombre: "",
   usuario: "",
@@ -38,29 +16,13 @@ function Usuarios({ usuarios = [], setUsuarios, roles = [] }) {
   const [usuarioEditando, setUsuarioEditando] = useState(null);
   const [formulario, setFormulario] = useState(formularioInicial);
   const [busqueda, setBusqueda] = useState("");
-  const [permisos, setPermisos] = useState(permisosVacios());
 
-  // Busca el rol usando su identificador.
+  // Busca el rol seleccionado por su identificador.
   const rolSeleccionado = roles.find(
     (rol) => String(rol.id) === String(formulario.rolId)
   );
 
-  // Obtiene los permisos del rol seleccionado.
-  const obtenerPermisosRol = (rolId) => {
-    const rol = roles.find(
-      (item) => String(item.id) === String(rolId)
-    );
-
-    return rol?.permisos
-      ? Object.fromEntries(
-          modulos.map((modulo) => [
-            modulo,
-            [...(rol.permisos[modulo] || [])],
-          ])
-        )
-      : permisosVacios();
-  };
-
+  // Actualiza los campos del formulario.
   const manejarCambio = (e) => {
     const { name, value } = e.target;
 
@@ -68,12 +30,9 @@ function Usuarios({ usuarios = [], setUsuarios, roles = [] }) {
       ...anterior,
       [name]: value,
     }));
-
-    if (name === "rolId") {
-      setPermisos(obtenerPermisosRol(value));
-    }
   };
 
+  // Abre el formulario para crear un usuario.
   const abrirModal = () => {
     const rolPredeterminado =
       roles.find((rol) => rol.nombre === "Empleado") || roles[0];
@@ -86,22 +45,16 @@ function Usuarios({ usuarios = [], setUsuarios, roles = [] }) {
       rolId: rolPredeterminado ? String(rolPredeterminado.id) : "",
     });
 
-    setPermisos(
-      rolPredeterminado
-        ? obtenerPermisosRol(rolPredeterminado.id)
-        : permisosVacios()
-    );
-
     setModalAbierto(true);
   };
 
+  // Abre el formulario para editar un usuario.
   const abrirEdicion = (usuario) => {
-    // Compatibilidad con usuarios anteriores que solo guardaban el nombre.
+    // Compatibilidad con usuarios anteriores que guardaban solamente el nombre del rol.
     const rolActual =
       roles.find(
         (rol) => String(rol.id) === String(usuario.rolId)
-      ) ||
-      roles.find((rol) => rol.nombre === usuario.rol);
+      ) || roles.find((rol) => rol.nombre === usuario.rol);
 
     setModoEdicion(true);
     setUsuarioEditando(usuario.id);
@@ -114,23 +67,18 @@ function Usuarios({ usuarios = [], setUsuarios, roles = [] }) {
       rolId: rolActual ? String(rolActual.id) : "",
     });
 
-    setPermisos(
-      rolActual
-        ? obtenerPermisosRol(rolActual.id)
-        : permisosVacios()
-    );
-
     setModalAbierto(true);
   };
 
+  // Cierra y limpia el formulario.
   const cerrarModal = () => {
     setModalAbierto(false);
     setModoEdicion(false);
     setUsuarioEditando(null);
     setFormulario(formularioInicial);
-    setPermisos(permisosVacios());
   };
 
+  // Registra un usuario nuevo o actualiza uno existente.
   const registrarUsuario = (e) => {
     e.preventDefault();
 
@@ -166,7 +114,6 @@ function Usuarios({ usuarios = [], setUsuarios, roles = [] }) {
       correo: formulario.correo.trim(),
       departamento: formulario.departamento.trim(),
       rolId: rolSeleccionado.id,
-      // Se conserva el nombre para mostrarlo fácilmente en la tabla.
       rol: rolSeleccionado.nombre,
     };
 
@@ -196,6 +143,7 @@ function Usuarios({ usuarios = [], setUsuarios, roles = [] }) {
     cerrarModal();
   };
 
+  // Activa o desactiva una cuenta.
   const cambiarEstado = (id) => {
     setUsuarios((anteriores) =>
       anteriores.map((item) =>
@@ -209,10 +157,10 @@ function Usuarios({ usuarios = [], setUsuarios, roles = [] }) {
     );
   };
 
+  // Filtra usuarios por sus datos y por el nombre de su rol.
   const usuariosFiltrados = usuarios.filter((item) => {
     const texto = busqueda.toLowerCase();
 
-    // Obtiene el nombre actualizado del rol mediante su ID.
     const rolUsuario = roles.find(
       (rol) => String(rol.id) === String(item.rolId)
     );
@@ -289,6 +237,7 @@ function Usuarios({ usuarios = [], setUsuarios, roles = [] }) {
                       <td>{item.correo}</td>
                       <td>{item.departamento || "Sin asignar"}</td>
                       <td>{rolUsuario?.nombre || item.rol || "Sin rol"}</td>
+
                       <td>
                         <span
                           className={`usuarios-estado ${
@@ -298,6 +247,7 @@ function Usuarios({ usuarios = [], setUsuarios, roles = [] }) {
                           {item.estado}
                         </span>
                       </td>
+
                       <td>
                         <button
                           type="button"
@@ -306,6 +256,7 @@ function Usuarios({ usuarios = [], setUsuarios, roles = [] }) {
                         >
                           Editar
                         </button>{" "}
+
                         <button
                           type="button"
                           className="usuarios-btn-estado"
@@ -347,6 +298,7 @@ function Usuarios({ usuarios = [], setUsuarios, roles = [] }) {
                 <h2 id="usuarios-modal-titulo">
                   {modoEdicion ? "Editar usuario" : "Crear usuario"}
                 </h2>
+
                 <p>
                   {modoEdicion
                     ? "Modifica los datos de la cuenta."
@@ -370,7 +322,10 @@ function Usuarios({ usuarios = [], setUsuarios, roles = [] }) {
 
                 <div className="usuarios-grid">
                   <div className="usuarios-campo">
-                    <label htmlFor="usuario-nombre">Nombre completo *</label>
+                    <label htmlFor="usuario-nombre">
+                      Nombre completo *
+                    </label>
+
                     <input
                       id="usuario-nombre"
                       name="nombre"
@@ -385,6 +340,7 @@ function Usuarios({ usuarios = [], setUsuarios, roles = [] }) {
                     <label htmlFor="usuario-nombre-cuenta">
                       Nombre de usuario *
                     </label>
+
                     <input
                       id="usuario-nombre-cuenta"
                       name="usuario"
@@ -399,6 +355,7 @@ function Usuarios({ usuarios = [], setUsuarios, roles = [] }) {
                     <label htmlFor="usuario-correo">
                       Correo electrónico *
                     </label>
+
                     <input
                       id="usuario-correo"
                       name="correo"
@@ -414,6 +371,7 @@ function Usuarios({ usuarios = [], setUsuarios, roles = [] }) {
                     <label htmlFor="usuario-departamento">
                       Departamento
                     </label>
+
                     <input
                       id="usuario-departamento"
                       name="departamento"
@@ -426,10 +384,12 @@ function Usuarios({ usuarios = [], setUsuarios, roles = [] }) {
 
                 <div className="usuarios-separador" />
 
-                <h3>Rol del usuario</h3>
+                <h3>Asignación de rol</h3>
 
                 <div className="usuarios-campo">
-                  <label htmlFor="usuario-rol">Seleccionar rol</label>
+                  <label htmlFor="usuario-rol">
+                    Seleccionar rol *
+                  </label>
 
                   <select
                     id="usuario-rol"
@@ -440,52 +400,21 @@ function Usuarios({ usuarios = [], setUsuarios, roles = [] }) {
                   >
                     <option value="">Selecciona un rol</option>
 
-                    {roles.map((rol) => (
-                      <option key={rol.id} value={String(rol.id)}>
-                        {rol.nombre}
-                      </option>
-                    ))}
+                    {roles
+                      .filter((rol) => rol.habilitado !== false)
+                      .map((rol) => (
+                        <option key={rol.id} value={String(rol.id)}>
+                          {rol.nombre}
+                        </option>
+                      ))}
                   </select>
-                </div>
 
-                <div className="usuarios-separador" />
-
-                <h3>Permisos del rol</h3>
-                <p className="usuarios-ayuda">
-                  Estos permisos son una vista previa. Para modificarlos,
-                  ingresa a Administración de roles.
-                </p>
-
-                <div className="usuarios-permisos">
-                  {modulos.map((modulo) => (
-                    <div className="usuarios-permiso-fila" key={modulo}>
-                      <strong>{modulo}</strong>
-
-                      <div className="usuarios-permiso-acciones">
-                        {acciones.map((accion) => (
-                          <label key={accion}>
-                            <input
-                              type="checkbox"
-                              checked={
-                                permisos[modulo]?.includes(accion) || false
-                              }
-                              disabled
-                              readOnly
-                            />
-                            {accion}
-                          </label>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                {rolSeleccionado?.protegido && (
                   <p className="usuarios-ayuda">
-                    El rol Administrador está protegido y no puede modificarse
-                    desde esta pantalla.
+                    El rol determina los permisos y accesos que tendrá este
+                    usuario dentro de SIGET-ZI. Para modificar esos permisos,
+                    utiliza Administración de roles.
                   </p>
-                )}
+                </div>
               </div>
 
               <footer className="usuarios-modal-pie">
