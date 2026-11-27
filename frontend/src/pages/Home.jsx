@@ -1,5 +1,4 @@
-
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import "./Home.css";
 import Activos from "../components/Activos";
 import Categorias from "../components/Categorias";
@@ -21,6 +20,10 @@ import InstalacionesSoftware from "../components/InstalacionesSoftware";
 import Auditoria from "../components/Auditoria";
 import Reportes from "../components/Reportes";
 import Configuracion from "../components/Configuracion";
+import {
+  obtenerActivos,
+  obtenerCatalogosActivos,
+} from "../services/activosService";
 
 function Home({ usuario, onLogout }) {
   // Controla qué pantalla se muestra.
@@ -28,6 +31,36 @@ function Home({ usuario, onLogout }) {
 
   // Estados generales del sistema.
   const [equipos, setEquipos] = useState([]);
+  const [estadosActivos, setEstadosActivos] = useState([]);
+  // Cargar activos y catálogos desde SQL Server al iniciar.
+useEffect(() => {
+  const cargarDatos = async () => {
+    try {
+      const [datosActivos, catalogos] = await Promise.all([
+        obtenerActivos(),
+        obtenerCatalogosActivos(),
+      ]);
+
+      // Adaptar el identificador de SQL Server al que usa React.
+      const activosAdaptados = datosActivos.map((activo) => ({
+        ...activo,
+        id: activo.id_activo,
+      }));
+
+      setEquipos(activosAdaptados);
+      setCategorias(catalogos.tipos);
+      setEstadosActivos(catalogos.estados);
+
+      console.log("Activos cargados:", activosAdaptados.length);
+      console.log("Tipos de activos cargados:", catalogos.tipos.length);
+      console.log("Estados de activos cargados:", catalogos.estados.length);
+    } catch (error) {
+      console.error("Error al cargar datos de activos:", error);
+    }
+  };
+
+  cargarDatos();
+}, []);
   const [asignaciones, setAsignaciones] = useState([]);
   const [asignacionesSoftware, setAsignacionesSoftware] = useState([]);
   const [instalacionesSoftware, setInstalacionesSoftware] = useState([]);
@@ -403,6 +436,7 @@ const categoriasIniciales = [
             equipos={equipos}
             setEquipos={setEquipos}
             categorias={categorias}
+            estados={estadosActivos}
             asignacionesSoftware={asignacionesSoftware}
           />
         ) : vista === "componentes" ? (

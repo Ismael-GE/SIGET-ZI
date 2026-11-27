@@ -3,12 +3,14 @@ const cors = require("cors");
 require("dotenv").config();
 
 const { connectDB } = require("./config/database");
-
+const tablasRoutes = require("./routes/tablas.routes");
+const activosRoutes = require("./routes/activos.routes");
 const app = express();
 
 app.use(cors());
 app.use(express.json());
-
+app.use("/api/tablas", tablasRoutes);
+app.use("/api/activos", activosRoutes);
 // Ruta principal de prueba
 app.get("/", (req, res) => {
     res.send("Backend de SIGET-ZI funcionando correctamente");
