@@ -1,6 +1,25 @@
-
 import { useState } from "react";
+import { registrarActivo } from "../services/activosService";
+import { registrarProveedor } from "../services/proveedoresService";
 import "./Activos.css";
+
+const marcasDisponibles = [
+  "3COM", "AASTRA", "ACER", "ADATA", "ALHUA", "ALIENWARE",
+  "AMAZON", "APPLE", "ARUBA", "ASTRON", "ASUS", "AUDIOCODES",
+  "BENQ", "BROTHER", "CDP", "CISCO", "CITIZEN", "CREALITY",
+  "D-LINK", "DARKTRACE", "DELL", "DYMO", "EATON", "ECI",
+  "ECOM", "ECOSYS", "EPCOM", "EPSON", "FANVIL", "FIBERHOME",
+  "FORTINET", "GENIUS", "HIKVISION", "HP", "HUAWEI",
+  "INDUSTRONIC", "KYOCERA", "LENOVO", "LG", "LINKSYS",
+  "LOGITECH", "MERIVA", "MICROSOFT", "MITEL", "NEC",
+  "NEXSTAR", "OKI", "ONKYO", "PHILIPS", "PLANTRONICS",
+  "POLYCOM", "RADIOSHACK", "RAISECOM", "SAMSUNG", "SCHMID",
+  "SEAGATE", "SHURE", "SICAR", "SMARTBITT", "SOLA BASIC",
+  "SONY", "STAR", "STEREN", "SUN", "SUPRAPAD", "SYMBOL",
+  "TENDA", "TOSHIBA", "TP-LINK", "TRIPP-LITE", "UNIFI",
+  "VAPEL", "VIVO", "VIZIO", "WACOM", "WAVLINK", "YEALINK",
+  "ZEBRA", "ZHONE", "ZKT ECO", "ZKTECO"
+];
 
 const formularioInicial = {
   numero_inventario: "",
@@ -10,6 +29,7 @@ const formularioInicial = {
   id_proveedor_adquisicion: "",
   numero_serie: "",
   marca: "",
+  marca_personalizada: "",
   modelo: "",
 
   // Computadoras y tablets
@@ -76,15 +96,38 @@ const formularioInicial = {
   id_departamento: "",
   id_ubicacion: "",
 };
-
+// Datos iniciales del proveedor.
+const proveedorInicial = {
+  razon_social: "",
+  rfc: "",
+  contacto: "",
+  telefono: "",
+  correo: "",
+  direccion: "",
+};
 function Activos({
   equipos = [],
   setEquipos,
   categorias = [],
   estadosActivos = [],
   asignacionesSoftware = [],
+  direccionesInventario = [],
+  departamentosInventario = [],
+  sedesInventario = [],
+  ubicacionesInventario = [],
+  usuario,
+  proveedores = [],
+  setProveedores,
 }) {
   const [formulario, setFormulario] = useState(formularioInicial);
+  const [formularioProveedor, setFormularioProveedor] =
+  useState(proveedorInicial);
+  console.log(
+    "ID del usuario que registra activos:",
+    usuario?.id_usuario
+  );
+  const [mostrarModalProveedor, setMostrarModalProveedor] = useState(false);
+
   const [mostrarModal, setMostrarModal] = useState(false);
   const [mostrarAviso, setMostrarAviso] = useState(false);
   const [mensaje, setMensaje] = useState("");
@@ -94,10 +137,23 @@ function Activos({
   const [busqueda, setBusqueda] = useState("");
   const [siguienteNumero, setSiguienteNumero] = useState(1);
 
+  const [busquedaTipoActivo, setBusquedaTipoActivo] = useState("");
+  const [mostrarListaTipos, setMostrarListaTipos] = useState(false);
+
+  const [busquedaDepartamento, setBusquedaDepartamento] = useState("");
+  const [mostrarListaDepartamentos, setMostrarListaDepartamentos] =
+    useState(false);
+
+  const [busquedaUbicacion, setBusquedaUbicacion] = useState("");
+  const [mostrarListaUbicaciones, setMostrarListaUbicaciones] =
+    useState(false);
+
   // Generar número de inventario automáticamente.
   const generarNumeroInventario = () => {
     const numerosExistentes = equipos.map((activo) => {
-      const coincidencia = activo.numero_inventario?.match(/^ZI-(\d+)$/i);
+      const coincidencia =
+        activo.numero_inventario?.match(/^ZI-(\d+)$/i);
+
       return coincidencia ? Number(coincidencia[1]) : 0;
     });
 
@@ -116,15 +172,79 @@ function Activos({
     setTipoMensaje(tipo);
     setMostrarAviso(true);
   };
+  // Registrar proveedor desde el formulario de activos.
+const guardarProveedorDesdeActivo = async (e) => {
+  e.preventDefault();
+
+  if (!formularioProveedor.razon_social.trim()) {
+    mostrarMensaje("Debes indicar la razón social del proveedor.");
+    return;
+  }
+
+  try {
+    const datosProveedor = {
+      razon_social: formularioProveedor.razon_social.trim(),
+      rfc: formularioProveedor.rfc.trim() || null,
+      contacto: formularioProveedor.contacto.trim() || null,
+      telefono: formularioProveedor.telefono.trim() || null,
+      correo: formularioProveedor.correo.trim() || null,
+      direccion: formularioProveedor.direccion.trim() || null,
+    };
+
+    const respuesta = await registrarProveedor(datosProveedor);
+
+    if (!respuesta.id_proveedor) {
+      throw new Error("No se recibió el ID del proveedor registrado.");
+    }
+
+    const nuevoProveedor = {
+      ...datosProveedor,
+      id_proveedor: respuesta.id_proveedor,
+      estado_proveedor: "Activo",
+    };
+
+    setProveedores((anteriores) => [
+      ...anteriores,
+      nuevoProveedor,
+    ]);
+
+    setFormulario((anterior) => ({
+      ...anterior,
+      id_proveedor_adquisicion: String(respuesta.id_proveedor),
+    }));
+
+    setFormularioProveedor(proveedorInicial);
+    setMostrarModalProveedor(false);
+
+    mostrarMensaje(
+      "Proveedor registrado y seleccionado correctamente.",
+      "exito"
+    );
+
+  } catch (error) {
+    mostrarMensaje(
+      error.message || "No fue posible registrar el proveedor."
+    );
+  }
+};
 
   // Abrir formulario.
   const abrirFormulario = () => {
+    
     const generado = generarNumeroInventario();
 
     setFormulario({
       ...formularioInicial,
       numero_inventario: generado.numero,
     });
+    setFormularioProveedor(proveedorInicial);
+
+    setBusquedaTipoActivo("");
+    setMostrarListaTipos(false);
+    setBusquedaDepartamento("");
+    setMostrarListaDepartamentos(false);
+    setBusquedaUbicacion("");
+    setMostrarListaUbicaciones(false);
 
     setActivoEditando(null);
     setMostrarModal(true);
@@ -134,6 +254,15 @@ function Activos({
   const cerrarFormulario = () => {
     setMostrarModal(false);
     setFormulario({ ...formularioInicial });
+    setFormularioProveedor(proveedorInicial);
+    setBusquedaTipoActivo("");
+    setMostrarListaTipos(false);
+    setBusquedaDepartamento("");
+    setMostrarListaDepartamentos(false);
+    setBusquedaUbicacion("");
+    setMostrarListaUbicaciones(false);
+    setFormularioProveedor(proveedorInicial);
+
     setActivoEditando(null);
   };
 
@@ -141,48 +270,33 @@ function Activos({
   const manejarCambio = (e) => {
     const { name, value } = e.target;
 
-    // Si cambia la categoría, limpiar las características técnicas.
     if (name === "id_tipo_activo") {
       setFormulario((anterior) => ({
         ...anterior,
         id_tipo_activo: value,
         tipo_equipo: "",
-
-        // Computadoras y tablets
         sistema_operativo: "",
         procesador: "",
         memoria_ram: "",
         almacenamiento: "",
         direccion_ip: "",
         direccion_mac: "",
-
-        // Monitores
         tamano_pantalla: "",
         resolucion: "",
-
-        // Lectores de código de barras
         tipo_lectura_codigo: "",
         tipo_conexion: "",
-
-        // Impresoras
         consumible: "",
         tipo_impresion: "",
         color: "",
-
-        // Dispositivos móviles
         imei: "",
         numero_telefonico: "",
         conectividad_movil: "",
-
-        // Equipos de red
         tipo_dispositivo_red: "",
         numero_puertos: "",
         velocidad_puertos: "",
         tipo_conexion_red: "",
         estandar_wifi: "",
         firmware: "",
-
-        // Software y licenciamiento
         tipo_software: "",
         nombre_software: "",
         fabricante_software: "",
@@ -209,7 +323,8 @@ function Activos({
   const obtenerNombreCategoria = (activo) => {
     const categoria = categorias.find(
       (item) =>
-        String(item.id_tipo_activo) === String(activo.id_tipo_activo)
+        String(item.id_tipo_activo) ===
+        String(activo.id_tipo_activo)
     );
 
     return categoria?.categoria || activo.tipo_activo || "Sin categoría";
@@ -229,16 +344,17 @@ function Activos({
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "");
 
-  // Identificar tipos de activos.
   const esComputadora =
     nombreCategoriaNormalizado.includes("computadora") ||
     nombreCategoriaNormalizado.includes("computo");
 
   const esTablet = nombreCategoriaNormalizado.includes("tablet");
 
-  const esImpresora = nombreCategoriaNormalizado.includes("impresora");
+  const esImpresora =
+    nombreCategoriaNormalizado.includes("impresora");
 
-  const esMonitor = nombreCategoriaNormalizado.includes("monitor");
+  const esMonitor =
+    nombreCategoriaNormalizado.includes("monitor");
 
   const esLectorCodigo =
     nombreCategoriaNormalizado.includes("lector") ||
@@ -258,27 +374,29 @@ function Activos({
     nombreCategoriaNormalizado.includes("licencia");
 
   // Guardar activo.
-  const guardarActivo = (e) => {
+  const guardarActivo = async (e) => {
     e.preventDefault();
+
+    const marcaFinal =
+      formulario.marca === "OTRA"
+        ? formulario.marca_personalizada.trim()
+        : formulario.marca.trim();
 
     // Validar campos obligatorios.
     if (
       !formulario.id_tipo_activo ||
       !formulario.id_estado_activo ||
-      !formulario.marca.trim() ||
+      !marcaFinal ||
       !formulario.modelo.trim()
     ) {
       mostrarMensaje(
-        "Completa los campos obligatorios: tipo, estado, marca y modelo."
+        "Completa los campos obligatorios: tipo de activo, estado, marca y modelo."
       );
       return;
     }
 
     // Validar tipo de equipo.
-    if (
-      (esComputadora || esTablet) &&
-      !formulario.tipo_equipo
-    ) {
+    if ((esComputadora || esTablet) && !formulario.tipo_equipo) {
       mostrarMensaje("Selecciona el tipo de equipo.");
       return;
     }
@@ -312,23 +430,14 @@ function Activos({
       }
     }
 
-    // Validar costo.
-    if (
-      formulario.costo_adquisicion !== "" &&
-      (!Number.isFinite(Number(formulario.costo_adquisicion)) ||
-        Number(formulario.costo_adquisicion) < 0)
-    ) {
-      mostrarMensaje("El costo debe ser válido y no puede ser negativo.");
-      return;
-    }
-
     // Validar cantidades de licencias.
     const cantidadLicencias = Number(formulario.cantidad_licencias);
     const licenciasAsignadas = Number(formulario.licencias_asignadas);
 
     if (
       formulario.cantidad_licencias !== "" &&
-      (!Number.isInteger(cantidadLicencias) || cantidadLicencias < 0)
+      (!Number.isInteger(cantidadLicencias) ||
+        cantidadLicencias < 0)
     ) {
       mostrarMensaje(
         "La cantidad de licencias debe ser un número entero válido."
@@ -338,7 +447,8 @@ function Activos({
 
     if (
       formulario.licencias_asignadas !== "" &&
-      (!Number.isInteger(licenciasAsignadas) || licenciasAsignadas < 0)
+      (!Number.isInteger(licenciasAsignadas) ||
+        licenciasAsignadas < 0)
     ) {
       mostrarMensaje(
         "Las licencias asignadas deben ser un número entero válido."
@@ -386,9 +496,14 @@ function Activos({
       ...formulario,
       id_tipo_activo: Number(formulario.id_tipo_activo),
       id_estado_activo: Number(formulario.id_estado_activo),
+      id_proveedor_adquisicion:
+        formulario.id_proveedor_adquisicion === ""
+          ? ""
+          : Number(formulario.id_proveedor_adquisicion),
       numero_inventario: formulario.numero_inventario.trim(),
       numero_serie: formulario.numero_serie.trim(),
-      marca: formulario.marca.trim(),
+      marca: marcaFinal,
+      marca_personalizada: "",
       modelo: formulario.modelo.trim(),
       costo_adquisicion:
         formulario.costo_adquisicion === ""
@@ -399,6 +514,7 @@ function Activos({
     };
 
     // Actualizar un activo existente.
+    // Esta operación todavía es temporal en pantalla.
     if (activoEditando !== null) {
       setEquipos((anteriores) =>
         anteriores.map((activo) =>
@@ -412,43 +528,112 @@ function Activos({
       setFormulario({ ...formularioInicial });
       setActivoEditando(null);
 
-      mostrarMensaje("Cambios aplicados temporalmente en pantalla. Todavía no se actualizan en SQL Server.","exito");
-    } else {
-      // Registrar un nuevo activo.
-      const nuevoActivo = {
-        ...datosActivo,
-        id_activo: Date.now(),
-      };
-
-      setEquipos((anteriores) => [...anteriores, nuevoActivo]);
-
-      const numeroUsado = Number(
-        datosActivo.numero_inventario.replace("ZI-", "")
+      mostrarMensaje(
+        "Cambios aplicados temporalmente en pantalla. Todavía no se actualizan en SQL Server.",
+        "exito"
       );
 
-      setSiguienteNumero((anterior) =>
-        Math.max(anterior, numeroUsado + 1)
+      return;
+    }
+
+    // Verificar usuario que registra.
+    if (!usuario?.id_usuario) {
+      mostrarMensaje(
+        "No se identificó al usuario que registra el activo."
       );
+      return;
+    }
+
+
+    // Registrar activo utilizando el proveedor seleccionado.
+    try {
+      const respuesta = await registrarActivo({
+  id_tipo_activo: datosActivo.id_tipo_activo,
+  id_estado_activo: datosActivo.id_estado_activo,
+
+  id_proveedor_adquisicion:
+    datosActivo.id_proveedor_adquisicion === ""
+      ? null
+      : datosActivo.id_proveedor_adquisicion,
+
+  id_usuario_registro: usuario.id_usuario,
+  numero_inventario: datosActivo.numero_inventario,
+  numero_serie: datosActivo.numero_serie || null,
+  marca: datosActivo.marca,
+  modelo: datosActivo.modelo,
+
+  fecha_adquisicion: datosActivo.fecha_adquisicion || null,
+  costo_adquisicion:
+    datosActivo.costo_adquisicion === ""
+      ? null
+      : datosActivo.costo_adquisicion,
+
+  moneda: datosActivo.moneda || "MXN",
+  numero_factura: datosActivo.numero_factura || null,
+  numero_orden_compra: datosActivo.numero_orden_compra || null,
+  fecha_baja: datosActivo.fecha_baja || null,
+  motivo_baja: datosActivo.motivo_baja || null,
+  observaciones: datosActivo.observaciones || null,
+});
+
+     setEquipos((anteriores) => [
+  {
+    ...datosActivo,
+    id_activo: respuesta.id_activo,
+    proveedor:
+      proveedores.find(
+        (p) =>
+          String(p.id_proveedor) ===
+          String(datosActivo.id_proveedor_adquisicion)
+      )?.razon_social || null,
+  },
+  ...anteriores,
+]);
 
       setMostrarModal(false);
       setFormulario({ ...formularioInicial });
 
-      mostrarMensaje("Activo agregado temporalmente en pantalla. Todavía no se registra en SQL Server.","exito");
+      mostrarMensaje(
+        respuesta.mensaje || "Activo registrado correctamente.",
+        "exito"
+      );
+    } catch (error) {
+      mostrarMensaje(
+        error.message || "No fue posible registrar el activo."
+      );
     }
   };
 
   // Editar activo.
   const editarActivo = (activo) => {
+    const marcaRegistrada = activo.marca || "";
+    const marcaExiste = marcasDisponibles.includes(marcaRegistrada);
+
     setFormulario({
       ...formularioInicial,
       ...activo,
+      marca: marcaExiste ? marcaRegistrada : "OTRA",
+      marca_personalizada: marcaExiste ? "" : marcaRegistrada,
       id_tipo_activo: String(activo.id_tipo_activo ?? ""),
       id_estado_activo: String(activo.id_estado_activo ?? ""),
+      id_proveedor_adquisicion: String(
+        activo.id_proveedor_adquisicion ?? ""
+      ),
+      id_sede: String(activo.id_sede ?? ""),
+      id_departamento: String(activo.id_departamento ?? ""),
+      id_ubicacion: String(activo.id_ubicacion ?? ""),
       costo_adquisicion:
         activo.costo_adquisicion === ""
           ? ""
           : String(activo.costo_adquisicion),
     });
+
+    setBusquedaTipoActivo(obtenerNombreCategoria(activo));
+    setMostrarListaTipos(false);
+    setBusquedaDepartamento("");
+    setMostrarListaDepartamentos(false);
+    setBusquedaUbicacion("");
+    setMostrarListaUbicaciones(false);
 
     setActivoEditando(activo.id_activo);
     setMostrarModal(true);
@@ -463,11 +648,16 @@ function Activos({
     if (!confirmar) return;
 
     setEquipos((anteriores) =>
-      anteriores.filter((activo) => activo.id_activo !== id_activo)
+      anteriores.filter(
+        (activo) => activo.id_activo !== id_activo
+      )
     );
 
     setActivoDetalle(null);
-    mostrarMensaje("El activo se eliminó correctamente.", "exito");
+    mostrarMensaje(
+      "El activo se eliminó correctamente.",
+      "exito"
+    );
   };
 
   // Buscar activos.
@@ -603,38 +793,82 @@ function Activos({
                 <h3>Información general</h3>
 
                 <div className="formulario-grid">
-                  <div className="campo-formulario">
-                    <label>Número de inventario</label>
+                  {/* TIPO DE ACTIVO */}
+                  <div className="campo-formulario selector-tipo-activo">
+                    <label>Tipo de activo *</label>
+
                     <input
                       type="text"
-                      name="numero_inventario"
-                      value={formulario.numero_inventario}
-                      readOnly
-                      className="numero-automatico"
-                    />
-                  </div>
-
-                  <div className="campo-formulario">
-                    <label>Tipo de activo *</label>
-                    <select
-                      name="id_tipo_activo"
-                      value={formulario.id_tipo_activo}
-                      onChange={manejarCambio}
+                      placeholder="Escribe para buscar un tipo..."
+                      value={busquedaTipoActivo}
+                      autoComplete="off"
                       required
-                    >
-                      <option value="">Selecciona un tipo</option>
+                      onFocus={() => setMostrarListaTipos(true)}
+                      onChange={(e) => {
+                        const texto = e.target.value;
 
-                      {categorias
-                        .filter((categoria) => categoria.habilitado)
-                        .map((categoria) => (
-                          <option
-                            key={categoria.id_tipo_activo}
-                            value={categoria.id_tipo_activo}
-                          >
-                            {categoria.categoria}
-                          </option>
-                        ))}
-                    </select>
+                        setBusquedaTipoActivo(texto);
+                        setMostrarListaTipos(true);
+
+                        manejarCambio({
+                          target: {
+                            name: "id_tipo_activo",
+                            value: "",
+                          },
+                        });
+                      }}
+                    />
+
+                    {mostrarListaTipos && (
+                      <div className="lista-tipos-activo">
+                        {categorias
+                          .filter(
+                            (categoria) =>
+                              categoria.habilitado &&
+                              categoria.categoria
+                                .toLowerCase()
+                                .includes(
+                                  busquedaTipoActivo.toLowerCase()
+                                )
+                          )
+                          .map((categoria) => (
+                            <button
+                              type="button"
+                              key={categoria.id_tipo_activo}
+                              onClick={() => {
+                                setBusquedaTipoActivo(
+                                  categoria.categoria
+                                );
+
+                                setMostrarListaTipos(false);
+
+                                manejarCambio({
+                                  target: {
+                                    name: "id_tipo_activo",
+                                    value: String(
+                                      categoria.id_tipo_activo
+                                    ),
+                                  },
+                                });
+                              }}
+                            >
+                              {categoria.categoria}
+                            </button>
+                          ))}
+
+                        {categorias.filter(
+                          (categoria) =>
+                            categoria.habilitado &&
+                            categoria.categoria
+                              .toLowerCase()
+                              .includes(
+                                busquedaTipoActivo.toLowerCase()
+                              )
+                        ).length === 0 && (
+                          <p>No se encontraron tipos de activo.</p>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   {/* TIPO DE EQUIPO */}
@@ -677,8 +911,10 @@ function Activos({
                     </div>
                   )}
 
+                  {/* ESTADO */}
                   <div className="campo-formulario">
                     <label>Estado del activo *</label>
+
                     <select
                       name="id_estado_activo"
                       value={formulario.id_estado_activo}
@@ -699,20 +935,48 @@ function Activos({
                         ))}
                     </select>
                   </div>
+                        {/* PROVEEDOR DE ADQUISICIÓN */}
+<div className="campo-formulario">
+  <label>Proveedor de adquisición</label>
 
-                  <div className="campo-formulario">
-                    <label>Proveedor de adquisición</label>
-                    <input
-                      type="text"
-                      name="id_proveedor_adquisicion"
-                      value={formulario.id_proveedor_adquisicion}
-                      onChange={manejarCambio}
-                      placeholder="Nombre del proveedor"
-                    />
-                  </div>
+  <select
+    name="id_proveedor_adquisicion"
+    value={formulario.id_proveedor_adquisicion}
+    onChange={manejarCambio}
+  >
+    <option value="">Sin proveedor / Selecciona</option>
 
+    {proveedores
+      .filter(
+        (proveedor) =>
+          String(proveedor.estado_proveedor).toLowerCase() === "activo"
+      )
+      .map((proveedor) => (
+        <option
+          key={proveedor.id_proveedor}
+          value={proveedor.id_proveedor}
+        >
+          {proveedor.razon_social}
+        </option>
+      ))}
+  </select>
+
+  <button
+    type="button"
+    className="btn-guardar"
+    onClick={() => {
+      setFormularioProveedor(proveedorInicial);
+      setMostrarModalProveedor(true);
+    }}
+  >
+    + Registrar nuevo proveedor
+  </button>
+</div>
+
+                  {/* NÚMERO DE SERIE */}
                   <div className="campo-formulario">
                     <label>Número de serie</label>
+
                     <input
                       type="text"
                       name="numero_serie"
@@ -722,26 +986,56 @@ function Activos({
                     />
                   </div>
 
+                  {/* MARCA */}
                   <div className="campo-formulario">
                     <label>Marca *</label>
-                    <input
-                      type="text"
+
+                    <select
                       name="marca"
                       value={formulario.marca}
                       onChange={manejarCambio}
-                      placeholder="Ej. Lenovo, HP, Apple"
                       required
-                    />
+                    >
+                      <option value="">Selecciona una marca</option>
+
+                      {marcasDisponibles.map((marca) => (
+                        <option key={marca} value={marca}>
+                          {marca}
+                        </option>
+                      ))}
+
+                      <option value="OTRA">Otra marca</option>
+                    </select>
                   </div>
 
+                  {/* MARCA PERSONALIZADA */}
+                  {formulario.marca === "OTRA" && (
+                    <div className="campo-formulario">
+                      <label>Escribe la marca *</label>
+
+                      <input
+                        type="text"
+                        name="marca_personalizada"
+                        value={formulario.marca_personalizada}
+                        onChange={manejarCambio}
+                        placeholder="Escribe el nombre de la marca"
+                        maxLength={100}
+                        required
+                      />
+                    </div>
+                  )}
+
+                  {/* MODELO */}
                   <div className="campo-formulario">
                     <label>Modelo *</label>
+
                     <input
                       type="text"
                       name="modelo"
                       value={formulario.modelo}
                       onChange={manejarCambio}
-                      placeholder="Ej. ThinkPad E14"
+                      placeholder="Modelo del activo"
+                      maxLength={100}
                       required
                     />
                   </div>
@@ -753,37 +1047,204 @@ function Activos({
                 <h3>Ubicación del activo</h3>
 
                 <div className="formulario-grid">
+                  {/* SEDE */}
                   <div className="campo-formulario">
                     <label>Sede</label>
-                    <input
-                      type="text"
+
+                    <select
                       name="id_sede"
                       value={formulario.id_sede}
-                      onChange={manejarCambio}
-                      placeholder="Ej. Corporativo"
-                    />
+                      onChange={(e) => {
+                        const nuevaSede = e.target.value;
+
+                        setFormulario((prev) => ({
+                          ...prev,
+                          id_sede: nuevaSede,
+                          id_ubicacion: "",
+                        }));
+
+                        setBusquedaUbicacion("");
+                        setMostrarListaUbicaciones(false);
+                      }}
+                    >
+                      <option value="">Selecciona una sede</option>
+
+                      {sedesInventario.map((sede) => (
+                        <option
+                          key={sede.id_sede}
+                          value={sede.id_sede}
+                        >
+                          {sede.nombre}
+                        </option>
+                      ))}
+                    </select>
                   </div>
 
-                  <div className="campo-formulario">
+                  {/* DEPARTAMENTO */}
+                  <div className="campo-formulario selector-tipo-activo">
                     <label>Departamento</label>
+
                     <input
                       type="text"
-                      name="id_departamento"
-                      value={formulario.id_departamento}
-                      onChange={manejarCambio}
-                      placeholder="Ej. Tecnologías de la Información"
+                      placeholder="Escribe para buscar un departamento..."
+                      value={
+                        busquedaDepartamento ||
+                        departamentosInventario.find(
+                          (departamento) =>
+                            String(departamento.id_departamento) ===
+                            String(formulario.id_departamento)
+                        )?.nombre ||
+                        ""
+                      }
+                      autoComplete="off"
+                      onFocus={() =>
+                        setMostrarListaDepartamentos(true)
+                      }
+                      onChange={(e) => {
+                        setBusquedaDepartamento(e.target.value);
+                        setMostrarListaDepartamentos(true);
+
+                        setFormulario((prev) => ({
+                          ...prev,
+                          id_departamento: "",
+                        }));
+                      }}
                     />
+
+                    {mostrarListaDepartamentos && (
+                      <div className="lista-tipos-activo">
+                        {departamentosInventario
+                          .filter((departamento) =>
+                            departamento.nombre
+                              .toLowerCase()
+                              .includes(
+                                busquedaDepartamento.toLowerCase()
+                              )
+                          )
+                          .map((departamento) => (
+                            <button
+                              type="button"
+                              key={departamento.id_departamento}
+                              onClick={() => {
+                                setFormulario((prev) => ({
+                                  ...prev,
+                                  id_departamento: String(
+                                    departamento.id_departamento
+                                  ),
+                                }));
+
+                                setBusquedaDepartamento(
+                                  departamento.nombre
+                                );
+
+                                setMostrarListaDepartamentos(false);
+                              }}
+                            >
+                              {departamento.nombre}
+                            </button>
+                          ))}
+
+                        {departamentosInventario.filter(
+                          (departamento) =>
+                            departamento.nombre
+                              .toLowerCase()
+                              .includes(
+                                busquedaDepartamento.toLowerCase()
+                              )
+                        ).length === 0 && (
+                          <p>No se encontraron departamentos.</p>
+                        )}
+                      </div>
+                    )}
                   </div>
 
-                  <div className="campo-formulario">
+                  {/* UBICACIÓN ESPECÍFICA */}
+                  <div className="campo-formulario selector-tipo-activo">
                     <label>Ubicación específica</label>
+
                     <input
                       type="text"
-                      name="id_ubicacion"
-                      value={formulario.id_ubicacion}
-                      onChange={manejarCambio}
-                      placeholder="Ej. Oficina de soporte técnico"
+                      placeholder={
+                        formulario.id_sede
+                          ? "Escribe para buscar una ubicación..."
+                          : "Primero selecciona una sede"
+                      }
+                      value={
+                        busquedaUbicacion ||
+                        ubicacionesInventario.find(
+                          (ubicacion) =>
+                            String(ubicacion.id_ubicacion) ===
+                            String(formulario.id_ubicacion)
+                        )?.nombre ||
+                        ""
+                      }
+                      autoComplete="off"
+                      disabled={!formulario.id_sede}
+                      onFocus={() =>
+                        setMostrarListaUbicaciones(true)
+                      }
+                      onChange={(e) => {
+                        setBusquedaUbicacion(e.target.value);
+                        setMostrarListaUbicaciones(true);
+
+                        setFormulario((prev) => ({
+                          ...prev,
+                          id_ubicacion: "",
+                        }));
+                      }}
                     />
+
+                    {mostrarListaUbicaciones &&
+                      formulario.id_sede && (
+                        <div className="lista-tipos-activo">
+                          {ubicacionesInventario
+                            .filter(
+                              (ubicacion) =>
+                                String(ubicacion.id_sede) ===
+                                  String(formulario.id_sede) &&
+                                ubicacion.nombre
+                                  .toLowerCase()
+                                  .includes(
+                                    busquedaUbicacion.toLowerCase()
+                                  )
+                            )
+                            .map((ubicacion) => (
+                              <button
+                                type="button"
+                                key={ubicacion.id_ubicacion}
+                                onClick={() => {
+                                  setFormulario((prev) => ({
+                                    ...prev,
+                                    id_ubicacion: String(
+                                      ubicacion.id_ubicacion
+                                    ),
+                                  }));
+
+                                  setBusquedaUbicacion(
+                                    ubicacion.nombre
+                                  );
+
+                                  setMostrarListaUbicaciones(false);
+                                }}
+                              >
+                                {ubicacion.nombre}
+                              </button>
+                            ))}
+
+                          {ubicacionesInventario.filter(
+                            (ubicacion) =>
+                              String(ubicacion.id_sede) ===
+                                String(formulario.id_sede) &&
+                              ubicacion.nombre
+                                .toLowerCase()
+                                .includes(
+                                  busquedaUbicacion.toLowerCase()
+                                )
+                          ).length === 0 && (
+                            <p>No se encontraron ubicaciones.</p>
+                          )}
+                        </div>
+                      )}
                   </div>
                 </div>
               </div>
@@ -1478,6 +1939,144 @@ function Activos({
         </div>
       )}
 
+      {/* MODAL PARA REGISTRAR PROVEEDOR */}
+      {mostrarModalProveedor && (
+        <div
+          className="modal-fondo"
+          onClick={() => setMostrarModalProveedor(false)}
+        >
+          <div
+            className="modal-activo"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="modal-encabezado">
+              <h2>Registrar proveedor</h2>
+
+              <button
+                type="button"
+                className="btn-cerrar-modal"
+                onClick={() => setMostrarModalProveedor(false)}
+              >
+                X
+              </button>
+            </div>
+
+            <form onSubmit={guardarProveedorDesdeActivo}>
+              <div className="formulario-seccion">
+                <h3>Información del proveedor</h3>
+
+                <div className="formulario-grid">
+                  <div className="campo-formulario">
+                    <label>Razón social *</label>
+                    <input
+                      type="text"
+                      value={formularioProveedor.razon_social}
+                      onChange={(e) =>
+                        setFormularioProveedor((anterior) => ({
+                          ...anterior,
+                          razon_social: e.target.value,
+                        }))
+                      }
+                      maxLength="200"
+                      required
+                    />
+                  </div>
+
+                  <div className="campo-formulario">
+                    <label>RFC</label>
+                    <input
+                      type="text"
+                      value={formularioProveedor.rfc}
+                      onChange={(e) =>
+                        setFormularioProveedor((anterior) => ({
+                          ...anterior,
+                          rfc: e.target.value,
+                        }))
+                      }
+                      maxLength="13"
+                    />
+                  </div>
+
+                  <div className="campo-formulario">
+                    <label>Contacto</label>
+                    <input
+                      type="text"
+                      value={formularioProveedor.contacto}
+                      onChange={(e) =>
+                        setFormularioProveedor((anterior) => ({
+                          ...anterior,
+                          contacto: e.target.value,
+                        }))
+                      }
+                      maxLength="150"
+                    />
+                  </div>
+
+                  <div className="campo-formulario">
+                    <label>Teléfono</label>
+                    <input
+                      type="text"
+                      value={formularioProveedor.telefono}
+                      onChange={(e) =>
+                        setFormularioProveedor((anterior) => ({
+                          ...anterior,
+                          telefono: e.target.value,
+                        }))
+                      }
+                      maxLength="30"
+                    />
+                  </div>
+
+                  <div className="campo-formulario">
+                    <label>Correo electrónico</label>
+                    <input
+                      type="email"
+                      value={formularioProveedor.correo}
+                      onChange={(e) =>
+                        setFormularioProveedor((anterior) => ({
+                          ...anterior,
+                          correo: e.target.value,
+                        }))
+                      }
+                      maxLength="254"
+                    />
+                  </div>
+
+                  <div className="campo-formulario">
+                    <label>Dirección</label>
+                    <input
+                      type="text"
+                      value={formularioProveedor.direccion}
+                      onChange={(e) =>
+                        setFormularioProveedor((anterior) => ({
+                          ...anterior,
+                          direccion: e.target.value,
+                        }))
+                      }
+                      maxLength="300"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="modal-acciones">
+                <button
+                  type="button"
+                  className="btn-cancelar"
+                  onClick={() => setMostrarModalProveedor(false)}
+                >
+                  Cancelar
+                </button>
+
+                <button type="submit" className="btn-guardar">
+                  Guardar proveedor
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* DETALLE DEL ACTIVO */}
       {activoDetalle && (
         <div
@@ -1540,7 +2139,7 @@ function Activos({
               </p>
 
               <p>
-                <strong>Proveedor:</strong>{" "}
+                <strong>ID del proveedor:</strong>{" "}
                 {activoDetalle.id_proveedor_adquisicion || "—"}
               </p>
             </div>
@@ -1551,17 +2150,29 @@ function Activos({
 
               <p>
                 <strong>Sede:</strong>{" "}
-                {activoDetalle.id_sede || "—"}
+                {sedesInventario.find(
+                  (sede) =>
+                    String(sede.id_sede) ===
+                    String(activoDetalle.id_sede)
+                )?.nombre || "—"}
               </p>
 
               <p>
                 <strong>Departamento:</strong>{" "}
-                {activoDetalle.id_departamento || "—"}
+                {departamentosInventario.find(
+                  (departamento) =>
+                    String(departamento.id_departamento) ===
+                    String(activoDetalle.id_departamento)
+                )?.nombre || "—"}
               </p>
 
               <p>
                 <strong>Ubicación:</strong>{" "}
-                {activoDetalle.id_ubicacion || "—"}
+                {ubicacionesInventario.find(
+                  (ubicacion) =>
+                    String(ubicacion.id_ubicacion) ===
+                    String(activoDetalle.id_ubicacion)
+                )?.nombre || "—"}
               </p>
             </div>
 

@@ -24,7 +24,16 @@ import {
   obtenerActivos,
   obtenerCatalogosActivos,
 } from "../services/activosService";
-
+import {
+  obtenerProveedores,
+} from "../services/proveedoresService";
+import {
+  obtenerDirecciones,
+  obtenerDepartamentos,
+  obtenerSedes,
+  obtenerUbicaciones,
+  obtenerTiposComponentes,
+} from "../services/catalogosService";
 function Home({ usuario, onLogout }) {
   // Controla qué pantalla se muestra.
   const [vista, setVista] = useState("inicio");
@@ -32,33 +41,65 @@ function Home({ usuario, onLogout }) {
   // Estados generales del sistema.
   const [equipos, setEquipos] = useState([]);
   const [estadosActivos, setEstadosActivos] = useState([]);
+  const [tiposComponentes, setTiposComponentes] = useState([]);
+  // Catálogos de ubicación provenientes de SQL Server.
+const [direccionesInventario, setDireccionesInventario] = useState([]);
+const [departamentosInventario, setDepartamentosInventario] = useState([]);
+const [sedesInventario, setSedesInventario] = useState([]);
+const [ubicacionesInventario, setUbicacionesInventario] = useState([]);
   // Cargar activos y catálogos desde SQL Server al iniciar.
 
   // Cargar activos y catálogos desde SQL Server al iniciar.
-  useEffect(() => {
-    const cargarDatos = async () => {
-      try {
-        const [datosActivos, catalogos] = await Promise.all([
-          obtenerActivos(),
-          obtenerCatalogosActivos(),
-        ]);
 
-        // Conservar los identificadores originales de SQL Server.
-        setEquipos(datosActivos);
-        setCategorias(catalogos.tipos);
-        setEstadosActivos(catalogos.estados);
+useEffect(() => {
+  const cargarDatos = async () => {
+    try {
+      const [
+  datosActivos,
+  catalogos,
+  datosDirecciones,
+  datosDepartamentos,
+  datosSedes,
+  datosUbicaciones,
+  datosProveedores,
+] = await Promise.all([
+  obtenerActivos(),
+  obtenerCatalogosActivos(),
+  obtenerDirecciones(),
+  obtenerDepartamentos(),
+  obtenerSedes(),
+  obtenerUbicaciones(),
+  obtenerProveedores(),
+  obtenerTiposComponentes(),
+]);
+  
+      // Activos y sus catálogos.
+      setEquipos(datosActivos);
+      setCategorias(catalogos.tipos);
+      setEstadosActivos(catalogos.estados);
 
-        console.log("Activos cargados:", datosActivos.length);
-        console.log("Tipos de activos cargados:", catalogos.tipos.length);
-        console.log("Estados de activos cargados:", catalogos.estados.length);
-      } catch (error) {
-        console.error("Error al cargar datos de activos:", error);
-      }
-    };
+      // Catálogos de ubicación.
+      setDireccionesInventario(datosDirecciones);
+      setDepartamentosInventario(datosDepartamentos);
+      setSedesInventario(datosSedes);
+      setUbicacionesInventario(datosUbicaciones);
+      setProveedores(datosProveedores);
+      setTiposComponentes(datosTiposComponentes);
+      console.log("Activos cargados:", datosActivos.length);
+      console.log("Tipos de activos:", catalogos.tipos.length);
+      console.log("Estados de activos:", catalogos.estados.length);
+      console.log("Direcciones:", datosDirecciones.length);
+      console.log("Departamentos:", datosDepartamentos.length);
+      console.log("Sedes:", datosSedes.length);
+      console.log("Ubicaciones:", datosUbicaciones.length);
 
-    cargarDatos();
-  }, []);
+    } catch (error) {
+      console.error("Error al cargar datos desde SQL Server:", error);
+    }
+  };
 
+  cargarDatos();
+}, []);
   const [asignaciones, setAsignaciones] = useState([]);
   const [asignacionesSoftware, setAsignacionesSoftware] = useState([]);
   const [instalacionesSoftware, setInstalacionesSoftware] = useState([]);
@@ -419,11 +460,11 @@ const categoriasIniciales = [
 
           <div className="home-user">
             <span className="user-avatar">
-              {usuario.charAt(0).toUpperCase()}
+            {(usuario?.nombre_usuario || "").charAt(0).toUpperCase()}
             </span>
 
             <div>
-              <strong>{usuario}</strong>
+              <strong>{usuario?.nombre_usuario}</strong>
               <small>Usuario del sistema</small>
             </div>
           </div>
@@ -431,12 +472,19 @@ const categoriasIniciales = [
 
         {vista === "inventario" ? (
           <Activos
-            equipos={equipos}
-            setEquipos={setEquipos}
-            categorias={categorias}
-            estadosActivos={estadosActivos}
-            asignacionesSoftware={asignacionesSoftware}
-          />
+          equipos={equipos}
+         setEquipos={setEquipos}
+          categorias={categorias}
+          estadosActivos={estadosActivos}
+         asignacionesSoftware={asignacionesSoftware}
+         usuario={usuario}
+         direccionesInventario={direccionesInventario}
+         departamentosInventario={departamentosInventario}
+         sedesInventario={sedesInventario}
+         ubicacionesInventario={ubicacionesInventario}
+         proveedores={proveedores}
+         setProveedores={setProveedores}
+        />
         ) : vista === "componentes" ? (
           <ComponentesActivos
             equipos={equipos}
@@ -553,7 +601,7 @@ const categoriasIniciales = [
                 ZERMAT INTERNACIONAL · TECNOLOGÍAS DE LA INFORMACIÓN
               </span>
 
-              <h2>¡Bienvenido, {usuario}!</h2>
+              <h2>¡Bienvenido, {usuario?.nombre || usuario?.nombre_usuario}!</h2>
 
               <p>
                 Administra y consulta la información de los equipos

@@ -1,6 +1,7 @@
 
 import { useState } from "react";
 import "./Proveedores.css";
+import { registrarProveedor } from "../services/proveedoresService";
 
 function Proveedores({ proveedores = [], setProveedores }) {
   const formularioInicial = {
@@ -35,14 +36,15 @@ function Proveedores({ proveedores = [], setProveedores }) {
     setMostrarFormulario(false);
   };
 
-  const guardarProveedor = (e) => {
-    e.preventDefault();
+  const guardarProveedor = async (e) => {
+  e.preventDefault();
 
-    if (!formulario.razon_social.trim() || !formulario.rfc.trim()) {
-      alert("La razón social y el RFC son obligatorios.");
-      return;
-    }
+  if (!formulario.razon_social.trim() || !formulario.rfc.trim()) {
+    alert("La razón social y el RFC son obligatorios.");
+    return;
+  }
 
+  try {
     if (modoEdicion) {
       setProveedores((anteriores) =>
         anteriores.map((proveedor) =>
@@ -52,20 +54,34 @@ function Proveedores({ proveedores = [], setProveedores }) {
         )
       );
 
-      alert("Proveedor actualizado correctamente.");
+      alert("Proveedor actualizado en la lista. La edición en SQL Server está pendiente.");
     } else {
+      const respuesta = await registrarProveedor(formulario);
+
+      if (!respuesta.id_proveedor) {
+        throw new Error("El servidor no devolvió el ID del proveedor.");
+      }
+
       const nuevoProveedor = {
         ...formulario,
-        id_proveedor: Date.now(),
+        id_proveedor: respuesta.id_proveedor,
       };
 
-      setProveedores((anteriores) => [...anteriores, nuevoProveedor]);
+      setProveedores((anteriores) => [
+        ...anteriores,
+        nuevoProveedor,
+      ]);
 
-      alert("Proveedor registrado correctamente.");
+      alert("Proveedor registrado correctamente en SQL Server.");
     }
 
     limpiarFormulario();
-  };
+
+  } catch (error) {
+    console.error("Error al guardar proveedor:", error);
+    alert(error.message || "No fue posible guardar el proveedor.");
+  }
+};
 
   const editarProveedor = (proveedor) => {
     setFormulario({

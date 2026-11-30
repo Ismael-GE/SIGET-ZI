@@ -45,6 +45,8 @@ router.get("/catalogos", async (req, res) => {
 });
 
 // CONSULTAR ACTIVOS
+
+// CONSULTAR ACTIVOS
 router.get("/", async (req, res) => {
     try {
         const pool = await sql.connect();
@@ -84,7 +86,6 @@ router.get("/", async (req, res) => {
 
         res.json({
             mensaje: "Activos consultados correctamente",
-            total: resultado.recordset.length,
             activos: resultado.recordset
         });
 
@@ -93,6 +94,152 @@ router.get("/", async (req, res) => {
 
         res.status(500).json({
             mensaje: "Error al consultar los activos"
+        });
+    }
+});
+
+// REGISTRAR UN NUEVO ACTIVO
+router.post("/", async (req, res) => {
+    try {
+        const {
+            id_tipo_activo,
+            id_estado_activo,
+            id_proveedor_adquisicion,
+            id_usuario_registro,
+            numero_inventario,
+            numero_serie,
+            marca,
+            modelo,
+            fecha_adquisicion,
+            numero_factura,
+            numero_orden_compra,
+            fecha_baja,
+            observaciones,
+            costo_adquisicion,
+            moneda,
+            motivo_baja
+        } = req.body;
+
+        // Validar campos obligatorios
+        if (
+            !id_tipo_activo ||
+            !id_estado_activo ||
+            !id_usuario_registro ||
+            !numero_inventario?.trim()
+        ) {
+            return res.status(400).json({
+                mensaje: "Completa los campos obligatorios del activo."
+            });
+        }
+
+        const idTipo = Number(id_tipo_activo);
+        const idEstado = Number(id_estado_activo);
+        const idUsuario = Number(id_usuario_registro);
+        const idProveedor = id_proveedor_adquisicion
+            ? Number(id_proveedor_adquisicion)
+            : null;
+
+        if (
+            !Number.isSafeInteger(idTipo) || idTipo <= 0 ||
+            !Number.isSafeInteger(idEstado) || idEstado <= 0 ||
+            !Number.isSafeInteger(idUsuario) || idUsuario <= 0 ||
+            (idProveedor !== null &&
+                (!Number.isSafeInteger(idProveedor) || idProveedor <= 0))
+        ) {
+            return res.status(400).json({
+                mensaje: "Los identificadores proporcionados no son válidos."
+            });
+        }
+
+        const pool = await sql.connect();
+
+        // Comprobar que el usuario existe y está activo
+        const usuario = await pool.request()
+            .input("id_usuario", sql.BigInt, idUsuario)
+            .query(`
+                SELECT id_usuario
+                FROM dbo.SIS_USUARIO
+                WHERE id_usuario = @id_usuario
+                  AND estado_usuario = 'Activo';
+            `);
+
+        if (usuario.recordset.length === 0) {
+            return res.status(400).json({
+                mensaje: "El usuario que registra el activo no existe o está inactivo."
+            });
+        }
+
+        // Insertar el activo
+        const resultado = await pool.request()
+            .input("id_tipo_activo", sql.BigInt, idTipo)
+            .input("id_estado_activo", sql.BigInt, idEstado)
+            .input("id_proveedor_adquisicion", sql.BigInt, idProveedor)
+            .input("id_usuario_registro", sql.BigInt, idUsuario)
+            .input("numero_inventario", sql.NVarChar(100), numero_inventario.trim())
+            .input("numero_serie", sql.NVarChar(200), numero_serie?.trim() || null)
+            .input("marca", sql.NVarChar(200), marca?.trim() || null)
+            .input("modelo", sql.NVarChar(200), modelo?.trim() || null)
+            .input("fecha_adquisicion", sql.Date, fecha_adquisicion || null)
+            .input("numero_factura", sql.NVarChar(200), numero_factura?.trim() || null)
+            .input("numero_orden_compra", sql.NVarChar(200), numero_orden_compra?.trim() || null)
+            .input("fecha_baja", sql.Date, fecha_baja || null)
+            .input("observaciones", sql.NVarChar(2000), observaciones?.trim() || null)
+            .input("costo_adquisicion", sql.Decimal(18, 2),
+                costo_adquisicion === "" || costo_adquisicion == null
+                    ? null
+                    : Number(costo_adquisicion))
+            .input("moneda", sql.Char(3), moneda?.trim() || null)
+            .input("motivo_baja", sql.NVarChar(1000), motivo_baja?.trim() || null)
+            .query(`
+                INSERT INTO dbo.SIS_ACTIVO (
+                    id_tipo_activo,
+                    id_estado_activo,
+                    id_proveedor_adquisicion,
+                    id_usuario_registro,
+                    numero_inventario,
+                    numero_serie,
+                    marca,
+                    modelo,
+                    fecha_adquisicion,
+                    numero_factura,
+                    numero_orden_compra,
+                    fecha_baja,
+                    observaciones,
+                    costo_adquisicion,
+                    moneda,
+                    motivo_baja
+                )
+                OUTPUT INSERTED.id_activo
+                VALUES (
+                    @id_tipo_activo,
+                    @id_estado_activo,
+                    @id_proveedor_adquisicion,
+                    @id_usuario_registro,
+                    @numero_inventario,
+                    @numero_serie,
+                    @marca,
+                    @modelo,
+                    @fecha_adquisicion,
+                    @numero_factura,
+                    @numero_orden_compra,
+                    @fecha_baja,
+                    @observaciones,
+                    @costo_adquisicion,
+                    @moneda,
+                    @motivo_baja
+                );
+            `);
+
+        res.status(201).json({
+            mensaje: "Activo registrado correctamente.",
+            id_activo: resultado.recordset[0].id_activo
+        });
+
+    } catch (error) {
+        console.error("Error al registrar activo:", error.message);
+
+        res.status(500).json({
+            mensaje: "Error al registrar el activo en SQL Server."
         });
     }
 });

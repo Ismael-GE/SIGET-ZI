@@ -1,4 +1,5 @@
-﻿const API_URL = "http://localhost:3000/api/activos";
+﻿
+const API_URL = "http://localhost:3000/api/activos";
 
 // Consultar los activos registrados en SQL Server
 export const obtenerActivos = async () => {
@@ -11,6 +12,7 @@ export const obtenerActivos = async () => {
 
     const datos = await respuesta.json();
     return datos.activos;
+
   } catch (error) {
     console.error("Error al consultar los activos:", error);
     throw error;
@@ -27,8 +29,33 @@ export const obtenerCatalogosActivos = async () => {
     }
 
     return await respuesta.json();
+
   } catch (error) {
     console.error("Error al consultar los catálogos:", error);
+    throw error;
+  }
+};
+// Registrar un activo en SQL Server
+export const registrarActivo = async (activo) => {
+  try {
+    const respuesta = await fetch(API_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(activo),
+    });
+
+    const datos = await respuesta.json();
+
+    if (!respuesta.ok) {
+      throw new Error(datos.mensaje || "No fue posible registrar el activo");
+    }
+
+    return datos;
+
+  } catch (error) {
+    console.error("Error al registrar el activo:", error);
     throw error;
   }
 };

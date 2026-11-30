@@ -566,3 +566,54 @@
 .modal-activo .modal-acciones .btn-cancelar:hover {
   background-color: #19427f;
 }
+/* SELECTOR PERSONALIZADO DE TIPO DE ACTIVO */
+
+.selector-tipo-activo {
+  position: relative;
+}
+
+.selector-tipo-activo input {
+  background-color: #ffffff;
+  color: #344054;
+}
+
+.lista-tipos-activo {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 0;
+  width: 100%;
+  max-height: 220px;
+  overflow-y: auto;
+  background: #ffffff;
+  border: 1px solid #dce2ea;
+  border-radius: 8px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
+  z-index: 2000;
+  padding: 5px;
+  box-sizing: border-box;
+}
+
+.lista-tipos-activo button {
+  display: block;
+  width: 100%;
+  padding: 11px 12px;
+  border: none;
+  border-radius: 5px;
+  background: #ffffff;
+  color: #344054;
+  text-align: left;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.lista-tipos-activo button:hover {
+  background: #eaf1fb;
+  color: #173b70;
+}
+
+.lista-tipos-activo p {
+  margin: 0;
+  padding: 12px;
+  color: #718096;
+  font-size: 13px;
+}

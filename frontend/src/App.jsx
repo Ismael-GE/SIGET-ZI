@@ -1,10 +1,8 @@
-/*Importamos las bibliotecas, useState sirve para guardar información y modificarla durante el dessarroll.*/
+
 import { useState } from "react";
 import "./App.css";
 import Home from "./pages/Home";
-//Declaramos Usuario y Contraseña 
-const USUARIO_PRUEBA = "admin";
-const CONTRASENA_PRUEBA = "Zermat2026";
+
 function App() {
   const [usuario, setUsuario] = useState("");
   const [contrasena, setContrasena] = useState("");
@@ -12,39 +10,72 @@ function App() {
   const [recordarSesion, setRecordarSesion] = useState(false);
   const [mensaje, setMensaje] = useState("");
   const [mostrarInicio, setMostrarInicio] = useState(false);
-//Metodo para controlar el envió.
-  const manejarInicioSesion = (e) => {
+  const [usuarioAutenticado, setUsuarioAutenticado] = useState(null);
+  const [cargando, setCargando] = useState(false);
+
+  // Validar las credenciales contra el backend.
+  const manejarInicioSesion = async (e) => {
     e.preventDefault();
     setMensaje("");
 
-    if(
-      usuario.trim()== USUARIO_PRUEBA &&
-      contrasena == CONTRASENA_PRUEBA
-    ){
-    setMensaje("")
-    setMostrarInicio(true);
-    }else{
-      setMensaje("Usuario o Contraseña Incorrectos");
+    if (cargando) return;
+
+    setCargando(true);
+
+    try {
+      const respuesta = await fetch(
+        "http://localhost:3000/api/auth/login",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            nombre_usuario: usuario.trim(),
+            contrasena: contrasena,
+          }),
+        }
+      );
+
+      const datos = await respuesta.json();
+
+      if (!respuesta.ok) {
+        setMensaje(datos.mensaje || "Usuario o contraseña incorrectos.");
+        return;
+      }
+
+      setUsuarioAutenticado(datos.usuario);
+      setMostrarInicio(true);
+      setContrasena("");
+      setMensaje("");
+
+    } catch (error) {
+      console.error("Error de inicio de sesión:", error);
+      setMensaje(
+        "No fue posible conectar con el servidor. Intenta nuevamente."
+      );
+    } finally {
+      setCargando(false);
     }
-    
   };
 
   const recuperarContrasena = () => {
     setMensaje("Contacta al administrador.");
   };
 
-  // Mostrar la página principal después de ingresar
+  // Mostrar la página principal después de ingresar.
   if (mostrarInicio) {
     return (
       <Home
-        usuario={usuario.trim()}
-        onLogout={() => {
+      usuario={usuarioAutenticado}
+       onLogout={() => {
           setMostrarInicio(false);
           setUsuario("");
           setContrasena("");
           setMensaje("");
           setRecordarSesion(false);
           setMostrarContrasena(false);
+          setUsuarioAutenticado(null);
         }}
       />
     );
@@ -93,6 +124,7 @@ function App() {
                   onChange={(e) => setUsuario(e.target.value)}
                   autoComplete="username"
                   required
+                  disabled={cargando}
                 />
               </div>
 
@@ -109,6 +141,7 @@ function App() {
                     onChange={(e) => setContrasena(e.target.value)}
                     autoComplete="current-password"
                     required
+                    disabled={cargando}
                   />
 
                   <button
@@ -180,8 +213,12 @@ function App() {
                 </div>
               )}
 
-              <button type="submit" className="login-button">
-                <span>Ingresar</span>
+              <button
+                type="submit"
+                className="login-button"
+                disabled={cargando}
+              >
+                <span>{cargando ? "Validando..." : "Ingresar"}</span>
 
                 <svg
                   viewBox="0 0 24 24"
