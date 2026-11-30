@@ -81,6 +81,7 @@ function Activos({
   equipos = [],
   setEquipos,
   categorias = [],
+  estadosActivos = [],
   asignacionesSoftware = [],
 }) {
   const [formulario, setFormulario] = useState(formularioInicial);
@@ -224,53 +225,43 @@ function Activos({
   const nombreCategoriaSeleccionada =
     categoriaSeleccionada?.categoria?.toLowerCase() || "";
 
-  const nombreCategoriaNormalizado =
-    nombreCategoriaSeleccionada
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "");
+  const nombreCategoriaNormalizado = nombreCategoriaSeleccionada
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
 
-  // Identificar computadoras.
+  // Identificar tipos de activos.
   const esComputadora =
     nombreCategoriaNormalizado.includes("computadora") ||
     nombreCategoriaNormalizado.includes("computo");
 
-  // Identificar tablets.
-  const esTablet =
-    nombreCategoriaNormalizado.includes("tablet");
+  const esTablet = nombreCategoriaNormalizado.includes("tablet");
 
-  // Identificar impresoras.
-  const esImpresora =
-    nombreCategoriaNormalizado.includes("impresora");
+  const esImpresora = nombreCategoriaNormalizado.includes("impresora");
 
-  // Identificar monitores.
-  const esMonitor =
-    nombreCategoriaNormalizado.includes("monitor");
+  const esMonitor = nombreCategoriaNormalizado.includes("monitor");
 
-  // Identificar lectores de código de barras.
   const esLectorCodigo =
     nombreCategoriaNormalizado.includes("lector") ||
     nombreCategoriaNormalizado.includes("codigo de barras");
 
-  // Identificar dispositivos móviles.
   const esDispositivoMovil =
     nombreCategoriaNormalizado.includes("movil") ||
     nombreCategoriaNormalizado.includes("celular") ||
     nombreCategoriaNormalizado.includes("smartphone");
 
-  // Identificar equipos de red.
   const esEquipoRed =
     nombreCategoriaNormalizado.includes("red") ||
     nombreCategoriaNormalizado.includes("network");
 
-  // Identificar software y licenciamiento.
   const esSoftware =
     nombreCategoriaNormalizado.includes("software") ||
     nombreCategoriaNormalizado.includes("licencia");
 
-  // Registrar o actualizar activo.
+  // Guardar activo.
   const guardarActivo = (e) => {
     e.preventDefault();
 
+    // Validar campos obligatorios.
     if (
       !formulario.id_tipo_activo ||
       !formulario.id_estado_activo ||
@@ -297,7 +288,7 @@ function Activos({
       (activo) =>
         activo.numero_inventario?.toLowerCase() ===
           formulario.numero_inventario.trim().toLowerCase() &&
-        activo.id !== activoEditando
+        activo.id_activo !== activoEditando
     );
 
     if (inventarioDuplicado) {
@@ -312,7 +303,7 @@ function Activos({
           activo.numero_serie &&
           activo.numero_serie.trim().toLowerCase() ===
             formulario.numero_serie.trim().toLowerCase() &&
-          activo.id !== activoEditando
+          activo.id_activo !== activoEditando
       );
 
       if (serieDuplicada) {
@@ -378,10 +369,23 @@ function Activos({
       return;
     }
 
+    // Buscar estado seleccionado.
+    const estadoActual = estadosActivos.find(
+      (estado) =>
+        String(estado.id_estado_activo) ===
+        String(formulario.id_estado_activo)
+    );
+
+    if (!estadoActual || !estadoActual.habilitado) {
+      mostrarMensaje("Selecciona un estado habilitado.");
+      return;
+    }
+
     // Preparar información del activo.
     const datosActivo = {
       ...formulario,
       id_tipo_activo: Number(formulario.id_tipo_activo),
+      id_estado_activo: Number(formulario.id_estado_activo),
       numero_inventario: formulario.numero_inventario.trim(),
       numero_serie: formulario.numero_serie.trim(),
       marca: formulario.marca.trim(),
@@ -391,14 +395,14 @@ function Activos({
           ? ""
           : Number(formulario.costo_adquisicion),
       tipo_activo: categoriaActual.categoria,
-      estado_activo: formulario.id_estado_activo,
+      estado_activo: estadoActual.nombre,
     };
 
+    // Actualizar un activo existente.
     if (activoEditando !== null) {
-      // Actualizar registro existente.
       setEquipos((anteriores) =>
         anteriores.map((activo) =>
-          activo.id === activoEditando
+          activo.id_activo === activoEditando
             ? { ...activo, ...datosActivo }
             : activo
         )
@@ -408,12 +412,12 @@ function Activos({
       setFormulario({ ...formularioInicial });
       setActivoEditando(null);
 
-      mostrarMensaje("El activo se actualizó correctamente.", "exito");
+      mostrarMensaje("Cambios aplicados temporalmente en pantalla. Todavía no se actualizan en SQL Server.","exito");
     } else {
-      // Registrar nuevo activo.
+      // Registrar un nuevo activo.
       const nuevoActivo = {
         ...datosActivo,
-        id: Date.now(),
+        id_activo: Date.now(),
       };
 
       setEquipos((anteriores) => [...anteriores, nuevoActivo]);
@@ -429,7 +433,7 @@ function Activos({
       setMostrarModal(false);
       setFormulario({ ...formularioInicial });
 
-      mostrarMensaje("El activo se registró correctamente.", "exito");
+      mostrarMensaje("Activo agregado temporalmente en pantalla. Todavía no se registra en SQL Server.","exito");
     }
   };
 
@@ -446,12 +450,12 @@ function Activos({
           : String(activo.costo_adquisicion),
     });
 
-    setActivoEditando(activo.id);
+    setActivoEditando(activo.id_activo);
     setMostrarModal(true);
   };
 
   // Eliminar activo.
-  const eliminarActivo = (id) => {
+  const eliminarActivo = (id_activo) => {
     const confirmar = window.confirm(
       "¿Estás seguro de que deseas eliminar este activo?"
     );
@@ -459,7 +463,7 @@ function Activos({
     if (!confirmar) return;
 
     setEquipos((anteriores) =>
-      anteriores.filter((activo) => activo.id !== id)
+      anteriores.filter((activo) => activo.id_activo !== id_activo)
     );
 
     setActivoDetalle(null);
@@ -525,7 +529,7 @@ function Activos({
           <tbody>
             {activosFiltrados.length > 0 ? (
               activosFiltrados.map((activo) => (
-                <tr key={activo.id}>
+                <tr key={activo.id_activo}>
                   <td>{activo.numero_inventario}</td>
                   <td>
                     {obtenerNombreCategoria(activo)}
@@ -553,7 +557,7 @@ function Activos({
 
                     <button
                       type="button"
-                      onClick={() => eliminarActivo(activo.id)}
+                      onClick={() => eliminarActivo(activo.id_activo)}
                     >
                       Eliminar
                     </button>
@@ -682,13 +686,17 @@ function Activos({
                       required
                     >
                       <option value="">Selecciona un estado</option>
-                      <option value="Activo">Activo</option>
-                      <option value="Disponible">Disponible</option>
-                      <option value="Asignado">Asignado</option>
-                      <option value="En mantenimiento">
-                        En mantenimiento
-                      </option>
-                      <option value="Baja">Baja</option>
+
+                      {estadosActivos
+                        .filter((estado) => estado.habilitado)
+                        .map((estado) => (
+                          <option
+                            key={estado.id_estado_activo}
+                            value={estado.id_estado_activo}
+                          >
+                            {estado.nombre}
+                          </option>
+                        ))}
                     </select>
                   </div>
 
@@ -1631,7 +1639,7 @@ function Activos({
                   (asignacion) =>
                     asignacion.destino === "Equipo" &&
                     String(asignacion.equipoId) ===
-                      String(activoDetalle.id) &&
+                      String(activoDetalle.id_activo) &&
                     asignacion.estado === "Asignada"
                 );
 

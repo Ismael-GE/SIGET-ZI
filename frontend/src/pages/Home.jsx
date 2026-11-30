@@ -33,34 +33,32 @@ function Home({ usuario, onLogout }) {
   const [equipos, setEquipos] = useState([]);
   const [estadosActivos, setEstadosActivos] = useState([]);
   // Cargar activos y catálogos desde SQL Server al iniciar.
-useEffect(() => {
-  const cargarDatos = async () => {
-    try {
-      const [datosActivos, catalogos] = await Promise.all([
-        obtenerActivos(),
-        obtenerCatalogosActivos(),
-      ]);
 
-      // Adaptar el identificador de SQL Server al que usa React.
-      const activosAdaptados = datosActivos.map((activo) => ({
-        ...activo,
-        id: activo.id_activo,
-      }));
+  // Cargar activos y catálogos desde SQL Server al iniciar.
+  useEffect(() => {
+    const cargarDatos = async () => {
+      try {
+        const [datosActivos, catalogos] = await Promise.all([
+          obtenerActivos(),
+          obtenerCatalogosActivos(),
+        ]);
 
-      setEquipos(activosAdaptados);
-      setCategorias(catalogos.tipos);
-      setEstadosActivos(catalogos.estados);
+        // Conservar los identificadores originales de SQL Server.
+        setEquipos(datosActivos);
+        setCategorias(catalogos.tipos);
+        setEstadosActivos(catalogos.estados);
 
-      console.log("Activos cargados:", activosAdaptados.length);
-      console.log("Tipos de activos cargados:", catalogos.tipos.length);
-      console.log("Estados de activos cargados:", catalogos.estados.length);
-    } catch (error) {
-      console.error("Error al cargar datos de activos:", error);
-    }
-  };
+        console.log("Activos cargados:", datosActivos.length);
+        console.log("Tipos de activos cargados:", catalogos.tipos.length);
+        console.log("Estados de activos cargados:", catalogos.estados.length);
+      } catch (error) {
+        console.error("Error al cargar datos de activos:", error);
+      }
+    };
 
-  cargarDatos();
-}, []);
+    cargarDatos();
+  }, []);
+
   const [asignaciones, setAsignaciones] = useState([]);
   const [asignacionesSoftware, setAsignacionesSoftware] = useState([]);
   const [instalacionesSoftware, setInstalacionesSoftware] = useState([]);
@@ -99,7 +97,7 @@ const categoriasIniciales = [
 ];
 
 
-  const [categorias, setCategorias] = useState(categoriasIniciales);
+  const [categorias, setCategorias] = useState([]);
 
   // Indicadores del inventario.
   const totalEquipos = equipos.length;
@@ -436,7 +434,7 @@ const categoriasIniciales = [
             equipos={equipos}
             setEquipos={setEquipos}
             categorias={categorias}
-            estados={estadosActivos}
+            estadosActivos={estadosActivos}
             asignacionesSoftware={asignacionesSoftware}
           />
         ) : vista === "componentes" ? (
