@@ -28,11 +28,16 @@ import {
   obtenerProveedores,
 } from "../services/proveedoresService";
 import {
+  obtenerRoles,
+  obtenerPermisosPorRol,
+} from "../services/rolesService";
+import {
   obtenerDirecciones,
   obtenerDepartamentos,
   obtenerSedes,
   obtenerUbicaciones,
   obtenerTiposComponentes,
+  obtenerColaboradores,
 } from "../services/catalogosService";
 function Home({ usuario, onLogout }) {
   // Controla qué pantalla se muestra.
@@ -55,23 +60,34 @@ useEffect(() => {
   const cargarDatos = async () => {
     try {
       const [
-  datosActivos,
-  catalogos,
-  datosDirecciones,
-  datosDepartamentos,
-  datosSedes,
-  datosUbicaciones,
-  datosProveedores,
-] = await Promise.all([
-  obtenerActivos(),
-  obtenerCatalogosActivos(),
-  obtenerDirecciones(),
-  obtenerDepartamentos(),
-  obtenerSedes(),
-  obtenerUbicaciones(),
-  obtenerProveedores(),
-  obtenerTiposComponentes(),
-]);
+        datosActivos,
+        catalogos,
+        datosDirecciones,
+        datosDepartamentos,
+        datosSedes,
+        datosUbicaciones,
+        datosProveedores,
+        datosTiposComponentes,
+        datosColaboradores,
+        datosRoles,
+      ] = await Promise.all([
+        obtenerActivos(),
+        obtenerCatalogosActivos(),
+        obtenerDirecciones(),
+        obtenerDepartamentos(),
+        obtenerSedes(),
+        obtenerUbicaciones(),
+        obtenerProveedores(),
+        obtenerTiposComponentes(),
+        obtenerColaboradores(),
+        obtenerRoles(),
+      ]);
+
+      // Continúa aquí el resto de tu código:
+      // setEquipos(datosActivos);
+      // setCategorias(catalogos.tipos);
+      // etc.
+
   
       // Activos y sus catálogos.
       setEquipos(datosActivos);
@@ -85,6 +101,57 @@ useEffect(() => {
       setUbicacionesInventario(datosUbicaciones);
       setProveedores(datosProveedores);
       setTiposComponentes(datosTiposComponentes);
+      setColaboradores(datosColaboradores);
+
+    const rolesConPermisos = await Promise.all(
+   datosRoles.map(async (rol) => {
+    const permisosSQL = await obtenerPermisosPorRol(rol.id_rol);
+
+    const permisosAgrupados = {};
+
+    permisosSQL.forEach((permiso) => {
+      const partes = permiso.codigo.split("_");
+      const accion = partes.pop();
+
+      const codigoModulo = partes.join("_");
+
+      const equivalencias = {
+        CATEGORIAS: "Categorías",
+        AUDITORIA: "Auditoría",
+        CONFIGURACION: "Configuración",
+        GARANTIAS: "Garantías",
+        CONFIGURACION_DE_RED: "Configuración de red",
+      };
+
+      const modulo = equivalencias[codigoModulo] ||
+        permiso.modulo;
+
+      if (!permisosAgrupados[modulo]) {
+        permisosAgrupados[modulo] = [];
+      }
+
+      if (permiso.autorizado && !permisosAgrupados[modulo].includes(
+        accion.charAt(0) + accion.slice(1).toLowerCase()
+      )) {
+        permisosAgrupados[modulo].push(
+          accion.charAt(0) + accion.slice(1).toLowerCase()
+        );
+      }
+    });
+
+    return {
+      id: rol.id_rol,
+      nombre: rol.nombre,
+      descripcion: rol.descripcion,
+      habilitado: rol.habilitado,
+      protegido: rol.nombre.toLowerCase() === "administrador",
+      permisos: permisosAgrupados,
+    };
+  })
+);
+
+    setRoles(rolesConPermisos);
+
       console.log("Activos cargados:", datosActivos.length);
       console.log("Tipos de activos:", catalogos.tipos.length);
       console.log("Estados de activos:", catalogos.estados.length);
@@ -501,9 +568,13 @@ const categoriasIniciales = [
             equipos={equipos}
             setEquipos={setEquipos}
             asignaciones={asignaciones}
-            setAsignaciones={setAsignaciones}
-            movimientosKardex={movimientosKardex}
-            setMovimientosKardex={setMovimientosKardex}
+           setAsignaciones={setAsignaciones}
+           movimientosKardex={movimientosKardex}
+           setMovimientosKardex={setMovimientosKardex}
+           departamentosInventario={departamentosInventario}
+           ubicacionesInventario={ubicacionesInventario}
+           colaboradores={colaboradores}
+           usuario={usuario}
           />
         ) : vista === "softwareLicencias" ? (
           <SoftwareLicencias

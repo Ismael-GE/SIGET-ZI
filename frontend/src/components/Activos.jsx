@@ -1,5 +1,8 @@
 import { useState } from "react";
-import { registrarActivo } from "../services/activosService";
+import {
+  registrarActivo,
+  actualizarActivo
+} from "../services/activosService";
 import { registrarProveedor } from "../services/proveedoresService";
 import "./Activos.css";
 
@@ -84,7 +87,6 @@ const formularioInicial = {
   costo_adquisicion: "",
   moneda: "MXN",
   numero_factura: "",
-  numero_orden_compra: "",
 
   // Baja
   fecha_baja: "",
@@ -135,7 +137,6 @@ function Activos({
   const [activoEditando, setActivoEditando] = useState(null);
   const [activoDetalle, setActivoDetalle] = useState(null);
   const [busqueda, setBusqueda] = useState("");
-  const [siguienteNumero, setSiguienteNumero] = useState(1);
 
   const [busquedaTipoActivo, setBusquedaTipoActivo] = useState("");
   const [mostrarListaTipos, setMostrarListaTipos] = useState(false);
@@ -148,7 +149,8 @@ function Activos({
   const [mostrarListaUbicaciones, setMostrarListaUbicaciones] =
     useState(false);
 
-  // Generar número de inventario automáticamente.
+  
+  // Generar número consecutivo de inventario.
   const generarNumeroInventario = () => {
     const numerosExistentes = equipos.map((activo) => {
       const coincidencia =
@@ -158,13 +160,11 @@ function Activos({
     });
 
     const numeroMayor = Math.max(0, ...numerosExistentes);
-    const numero = Math.max(siguienteNumero, numeroMayor + 1);
+    const siguiente = numeroMayor + 1;
 
-    return {
-      numero: `ZI-${String(numero).padStart(4, "0")}`,
-      siguiente: numero + 1,
-    };
+    return `ZI-${String(siguiente).padStart(4, "0")}`;
   };
+
 
   // Mostrar avisos.
   const mostrarMensaje = (texto, tipo = "error") => {
@@ -230,41 +230,34 @@ const guardarProveedorDesdeActivo = async (e) => {
 
   // Abrir formulario.
   const abrirFormulario = () => {
-    
-    const generado = generarNumeroInventario();
+  const generado = generarNumeroInventario();
 
-    setFormulario({
-      ...formularioInicial,
-      numero_inventario: generado.numero,
-    });
-    setFormularioProveedor(proveedorInicial);
+  setFormulario({
+    ...formularioInicial,
+    numero_inventario: generado,
+  });
 
-    setBusquedaTipoActivo("");
-    setMostrarListaTipos(false);
-    setBusquedaDepartamento("");
-    setMostrarListaDepartamentos(false);
-    setBusquedaUbicacion("");
-    setMostrarListaUbicaciones(false);
-
-    setActivoEditando(null);
-    setMostrarModal(true);
+  setMostrarModal(true);
   };
 
   // Cerrar formulario.
   const cerrarFormulario = () => {
     setMostrarModal(false);
     setFormulario({ ...formularioInicial });
-    setFormularioProveedor(proveedorInicial);
+    setFormularioProveedor({ ...proveedorInicial });
+
     setBusquedaTipoActivo("");
     setMostrarListaTipos(false);
+
     setBusquedaDepartamento("");
     setMostrarListaDepartamentos(false);
+
     setBusquedaUbicacion("");
     setMostrarListaUbicaciones(false);
-    setFormularioProveedor(proveedorInicial);
 
     setActivoEditando(null);
   };
+
 
   // Capturar cambios del formulario.
   const manejarCambio = (e) => {
@@ -318,6 +311,7 @@ const guardarProveedorDesdeActivo = async (e) => {
       [name]: value,
     }));
   };
+
 
   // Obtener el nombre de una categoría.
   const obtenerNombreCategoria = (activo) => {
@@ -513,28 +507,72 @@ const guardarProveedorDesdeActivo = async (e) => {
       estado_activo: estadoActual.nombre,
     };
 
-    // Actualizar un activo existente.
-    // Esta operación todavía es temporal en pantalla.
+
+    // Actualizar un activo existente en SQL Server.
     if (activoEditando !== null) {
-      setEquipos((anteriores) =>
-        anteriores.map((activo) =>
-          activo.id_activo === activoEditando
-            ? { ...activo, ...datosActivo }
-            : activo
-        )
-      );
+      try {
+        const respuesta = await actualizarActivo(activoEditando, {
+          id_tipo_activo: datosActivo.id_tipo_activo,
+          id_estado_activo: datosActivo.id_estado_activo,
 
-      setMostrarModal(false);
-      setFormulario({ ...formularioInicial });
-      setActivoEditando(null);
+          id_proveedor_adquisicion:
+            datosActivo.id_proveedor_adquisicion === ""
+              ? null
+              : datosActivo.id_proveedor_adquisicion,
 
-      mostrarMensaje(
-        "Cambios aplicados temporalmente en pantalla. Todavía no se actualizan en SQL Server.",
-        "exito"
-      );
+          numero_inventario: datosActivo.numero_inventario,
+          numero_serie: datosActivo.numero_serie || null,
+          marca: datosActivo.marca,
+          modelo: datosActivo.modelo,
+          fecha_adquisicion: datosActivo.fecha_adquisicion || null,
+
+          costo_adquisicion:
+            datosActivo.costo_adquisicion === ""
+              ? null
+              : datosActivo.costo_adquisicion,
+
+          moneda: datosActivo.moneda || "MXN",
+          numero_factura: datosActivo.numero_factura || null,
+          fecha_baja: datosActivo.fecha_baja || null,
+          motivo_baja: datosActivo.motivo_baja || null,
+          observaciones: datosActivo.observaciones || null,
+        });
+
+        setEquipos((anteriores) =>
+          anteriores.map((activo) =>
+            String(activo.id_activo) === String(activoEditando)
+              ? {
+                  ...activo,
+                  ...datosActivo,
+                  proveedor:
+                    proveedores.find(
+                      (p) =>
+                        String(p.id_proveedor) ===
+                        String(datosActivo.id_proveedor_adquisicion)
+                    )?.razon_social || null,
+                }
+              : activo
+          )
+        );
+
+        setMostrarModal(false);
+        setFormulario({ ...formularioInicial });
+        setActivoEditando(null);
+
+        mostrarMensaje(
+          respuesta.mensaje || "Activo actualizado correctamente.",
+          "exito"
+        );
+
+      } catch (error) {
+        mostrarMensaje(
+          error.message || "No fue posible actualizar el activo."
+        );
+      }
 
       return;
     }
+
 
     // Verificar usuario que registra.
     if (!usuario?.id_usuario) {
@@ -570,7 +608,6 @@ const guardarProveedorDesdeActivo = async (e) => {
 
   moneda: datosActivo.moneda || "MXN",
   numero_factura: datosActivo.numero_factura || null,
-  numero_orden_compra: datosActivo.numero_orden_compra || null,
   fecha_baja: datosActivo.fecha_baja || null,
   motivo_baja: datosActivo.motivo_baja || null,
   observaciones: datosActivo.observaciones || null,
@@ -639,26 +676,94 @@ const guardarProveedorDesdeActivo = async (e) => {
     setMostrarModal(true);
   };
 
-  // Eliminar activo.
-  const eliminarActivo = (id_activo) => {
-    const confirmar = window.confirm(
-      "¿Estás seguro de que deseas eliminar este activo?"
-    );
+// Dar de baja un activo sin eliminarlo de SQL Server.
+const eliminarActivo = async (id_activo) => {
+  const activo = equipos.find(
+    (item) => String(item.id_activo) === String(id_activo)
+  );
 
-    if (!confirmar) return;
+  if (!activo) {
+    mostrarMensaje("No se encontró el activo.");
+    return;
+  }
+
+  if (Number(activo.id_estado_activo) === 13) {
+    mostrarMensaje("Este activo ya se encuentra dado de baja.");
+    return;
+  }
+
+  const motivo = window.prompt(
+    "Escribe el motivo por el que se dará de baja este activo:"
+  );
+
+  if (motivo === null) return;
+
+  if (!motivo.trim()) {
+    mostrarMensaje("Debes indicar el motivo de la baja.");
+    return;
+  }
+
+  const confirmar = window.confirm(
+    `¿Confirmas la baja del activo ${activo.numero_inventario}?`
+  );
+
+  if (!confirmar) return;
+
+  const hoy = new Date();
+  const fechaBaja = [
+    hoy.getFullYear(),
+    String(hoy.getMonth() + 1).padStart(2, "0"),
+    String(hoy.getDate()).padStart(2, "0"),
+  ].join("-");
+
+  try {
+    const respuesta = await actualizarActivo(id_activo, {
+      id_tipo_activo: activo.id_tipo_activo,
+      id_estado_activo: 13,
+      id_proveedor_adquisicion:
+        activo.id_proveedor_adquisicion || null,
+      numero_inventario: activo.numero_inventario,
+      numero_serie: activo.numero_serie || null,
+      marca: activo.marca || null,
+      modelo: activo.modelo || null,
+      fecha_adquisicion: activo.fecha_adquisicion
+        ? String(activo.fecha_adquisicion).slice(0, 10)
+        : null,
+      costo_adquisicion: activo.costo_adquisicion ?? null,
+      moneda: activo.moneda || "MXN",
+      numero_factura: activo.numero_factura || null,
+      fecha_baja: fechaBaja,
+      motivo_baja: motivo.trim(),
+      observaciones: activo.observaciones || null,
+    });
 
     setEquipos((anteriores) =>
-      anteriores.filter(
-        (activo) => activo.id_activo !== id_activo
+      anteriores.map((item) =>
+        String(item.id_activo) === String(id_activo)
+          ? {
+              ...item,
+              id_estado_activo: 13,
+              estado_activo: "Baja",
+              fecha_baja: fechaBaja,
+              motivo_baja: motivo.trim(),
+            }
+          : item
       )
     );
 
     setActivoDetalle(null);
+
     mostrarMensaje(
-      "El activo se eliminó correctamente.",
+      respuesta.mensaje || "Activo dado de baja correctamente.",
       "exito"
     );
-  };
+
+  } catch (error) {
+    mostrarMensaje(
+      error.message || "No fue posible dar de baja el activo."
+    );
+  }
+};
 
   // Buscar activos.
   const activosFiltrados = equipos.filter((activo) => {
@@ -1867,16 +1972,6 @@ const guardarProveedorDesdeActivo = async (e) => {
                       onChange={manejarCambio}
                     />
                   </div>
-
-                  <div className="campo-formulario">
-                    <label>Número de orden de compra</label>
-                    <input
-                      type="text"
-                      name="numero_orden_compra"
-                      value={formulario.numero_orden_compra}
-                      onChange={manejarCambio}
-                    />
-                  </div>
                 </div>
               </div>
 
@@ -2316,13 +2411,7 @@ const guardarProveedorDesdeActivo = async (e) => {
                 <strong>Factura:</strong>{" "}
                 {activoDetalle.numero_factura || "—"}
               </p>
-
-              <p>
-                <strong>Orden de compra:</strong>{" "}
-                {activoDetalle.numero_orden_compra || "—"}
-              </p>
             </div>
-
             {/* BAJA Y OBSERVACIONES */}
             <div className="formulario-seccion">
               <h3>Información de baja</h3>

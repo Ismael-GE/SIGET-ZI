@@ -1,4 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import {
+  obtenerPermisos,
+  registrarRol,
+  actualizarRol,
+  cambiarEstadoRolSQL,
+} from "../services/rolesService";
 import "./Roles.css";
 
 // Catálogo de módulos que ya utiliza SIGET-ZI en Home.jsx
@@ -17,13 +23,15 @@ const modulos = [
   "Colaboradores",
   "Ubicaciones",
   "Reportes",
+  "Auditoría",
+  "Usuarios",
+  "Roles",
   "Configuración",
   "Garantías",
   "Configuración de red",
 ];
 
 const acciones = ["Consultar", "Registrar", "Editar", "Eliminar"];
-
 // Crea una estructura de permisos vacía
 const crearPermisosVacios = () => {
   return modulos.reduce((resultado, modulo) => {
@@ -57,6 +65,21 @@ function Roles({
   const [permisos, setPermisos] = useState(crearPermisosVacios());
   const [busqueda, setBusqueda] = useState("");
   const [modoEdicion, setModoEdicion] = useState(false);
+  const [catalogoPermisos, setCatalogoPermisos] = useState([]);
+
+useEffect(() => {
+  const cargarPermisos = async () => {
+    try {
+      const datos = await obtenerPermisos();
+      setCatalogoPermisos(datos);
+    } catch (error) {
+      console.error("Error al cargar permisos:", error);
+      alert("No se pudieron cargar los permisos desde SQL Server.");
+    }
+  };
+
+  cargarPermisos();
+}, []);
 
   // Identifica el rol seleccionado
   const rolActual = roles.find(
@@ -68,7 +91,27 @@ function Roles({
 
   // Los roles sin la propiedad habilitado se consideran habilitados
   const rolHabilitado = (rol) => rol.habilitado !== false;
+  // Convertir los permisos seleccionados a registros de SQL Server
+const prepararPermisosSQL = (permisosSeleccionados) => {
+  const normalizar = (texto) =>
+    texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
+  return catalogoPermisos.map((permiso) => {
+    const moduloUI = modulos.find(
+      (modulo) =>
+        normalizar(modulo) === normalizar(permiso.modulo)
+    );
+
+    const accionesSeleccionadas = moduloUI
+      ? permisosSeleccionados[moduloUI] || []
+      : [];
+
+    return {
+      id_permiso: permiso.id_permiso,
+      autorizado: accionesSeleccionadas.includes(permiso.nombre),
+    };
+  });
+};
   // Seleccionar un rol para consultar o editar
   const seleccionarRol = (rol) => {
     setRolSeleccionado(rol.id);
@@ -106,21 +149,37 @@ function Roles({
   };
 
   // Seleccionar o quitar todas las acciones de un módulo
-  const cambiarTodosLosPermisos = (modulo, marcado) => {
+const cambiarTodosLosPermisos = (modulo, marcado) => {
     if (esProtegido) return;
+
+    const normalizar = (texto) =>
+      texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+    const accionesDisponibles = catalogoPermisos
+      .filter(
+        (permiso) =>
+          normalizar(permiso.modulo) === normalizar(modulo)
+      )
+      .map((permiso) => permiso.nombre);
 
     setPermisos((permisosActuales) => ({
       ...permisosActuales,
-      [modulo]: marcado ? [...acciones] : [],
+      [modulo]: marcado ? accionesDisponibles : [],
     }));
   };
 
   // Crear un nuevo rol
-  const crearRol = () => {
+  
+const crearRol = async () => {
     const nombreLimpio = nombre.trim();
 
     if (!nombreLimpio) {
       alert("Ingresa el nombre del rol.");
+      return;
+    }
+
+    if (catalogoPermisos.length === 0) {
+      alert("El catálogo de permisos todavía no está disponible.");
       return;
     }
 
@@ -134,28 +193,43 @@ function Roles({
       return;
     }
 
-    const nuevo = {
-      id:
-        typeof crypto !== "undefined" && crypto.randomUUID
-          ? crypto.randomUUID()
-          : `rol-${Date.now()}`,
-      nombre: nombreLimpio,
-      descripcion: descripcion.trim(),
-      permisos: normalizarPermisos(permisos),
-      habilitado: true,
-      protegido: false,
-    };
+    try {
+      const resultado = await registrarRol({
+        nombre: nombreLimpio,
+        descripcion: descripcion.trim(),
+        permisos: prepararPermisosSQL(permisos),
+      });
 
-    setRoles((rolesActuales) => [...rolesActuales, nuevo]);
+      const nuevo = {
+        id: resultado.id_rol,
+        nombre: nombreLimpio,
+        descripcion: descripcion.trim(),
+        permisos: normalizarPermisos(permisos),
+        habilitado: true,
+        protegido: false,
+      };
 
-    alert("El rol se creó correctamente.");
-    nuevoRol();
+      setRoles((rolesActuales) => [...rolesActuales, nuevo]);
+
+      alert("El rol se registró correctamente en SQL Server.");
+      nuevoRol();
+
+    } catch (error) {
+      console.error("Error al registrar el rol:", error);
+      alert(error.message || "No se pudo registrar el rol.");
+    }
   };
 
   // Guardar los cambios de un rol existente
-  const guardarCambios = () => {
+
+const guardarCambios = async () => {
     if (!rolActual) {
       alert("Selecciona un rol para modificarlo.");
+      return;
+    }
+
+    if (esProtegido) {
+      alert("El rol Administrador está protegido y no puede modificarse.");
       return;
     }
 
@@ -166,67 +240,65 @@ function Roles({
       return;
     }
 
-    if (!esProtegido) {
-      const nombreDuplicado = roles.some(
-        (rol) =>
-          String(rol.id) !== String(rolSeleccionado) &&
-          rol.nombre.toLowerCase() === nombreLimpio.toLowerCase()
-      );
-
-      if (nombreDuplicado) {
-        alert("Ya existe otro rol con ese nombre.");
-        return;
-      }
+    if (catalogoPermisos.length === 0) {
+      alert("El catálogo de permisos todavía no está disponible.");
+      return;
     }
 
-    const nombreAnterior = rolActual.nombre;
-
-    const nombreFinal = esProtegido
-      ? nombreAnterior
-      : nombreLimpio;
-
-    setRoles((rolesActuales) =>
-      rolesActuales.map((rol) => {
-        if (String(rol.id) !== String(rolSeleccionado)) {
-          return rol;
-        }
-
-        return {
-          ...rol,
-          nombre: nombreFinal,
-          descripcion: descripcion.trim(),
-          permisos: esProtegido
-            ? rol.permisos
-            : normalizarPermisos(permisos),
-          habilitado: rol.habilitado !== false,
-        };
-      })
+    const nombreDuplicado = roles.some(
+      (rol) =>
+        String(rol.id) !== String(rolSeleccionado) &&
+        rol.nombre.toLowerCase() === nombreLimpio.toLowerCase()
     );
 
-    // Si cambia el nombre del rol, actualiza el nombre visible
-    // en los usuarios que tengan asignado ese mismo rol.
-    if (!esProtegido && nombreAnterior !== nombreFinal && setUsuarios) {
-      setUsuarios((usuariosActuales) =>
-        usuariosActuales.map((usuario) => {
-          if (
-            String(usuario.rolId) === String(rolSeleccionado)
-          ) {
-            return {
-              ...usuario,
-              rol: nombreFinal,
-            };
-          }
-
-          return usuario;
-        })
-      );
+    if (nombreDuplicado) {
+      alert("Ya existe otro rol con ese nombre.");
+      return;
     }
 
-    alert("Los cambios se guardaron correctamente.");
+    try {
+      await actualizarRol(rolSeleccionado, {
+        nombre: nombreLimpio,
+        descripcion: descripcion.trim(),
+        permisos: prepararPermisosSQL(permisos),
+      });
+
+      const nombreAnterior = rolActual.nombre;
+
+      setRoles((rolesActuales) =>
+        rolesActuales.map((rol) =>
+          String(rol.id) === String(rolSeleccionado)
+            ? {
+                ...rol,
+                nombre: nombreLimpio,
+                descripcion: descripcion.trim(),
+                permisos: normalizarPermisos(permisos),
+              }
+            : rol
+        )
+      );
+
+      if (nombreAnterior !== nombreLimpio && setUsuarios) {
+        setUsuarios((usuariosActuales) =>
+          usuariosActuales.map((usuario) =>
+            String(usuario.rolId) === String(rolSeleccionado)
+              ? { ...usuario, rol: nombreLimpio }
+              : usuario
+          )
+        );
+      }
+
+      alert("Los cambios se guardaron correctamente en SQL Server.");
+
+    } catch (error) {
+      console.error("Error al actualizar el rol:", error);
+      alert(error.message || "No se pudo actualizar el rol.");
+    }
   };
 
   // Habilitar o deshabilitar un rol sin eliminarlo
-  const cambiarEstadoRol = (rol) => {
+
+const cambiarEstadoRol = async (rol) => {
     if (rol.protegido) {
       alert("El rol Administrador está protegido.");
       return;
@@ -242,26 +314,35 @@ function Roles({
 
       const mensaje =
         usuariosAsignados > 0
-          ? `Este rol está asignado a ${usuariosAsignados} usuario(s). Si lo deshabilitas, no aparecerá disponible para nuevas asignaciones. Los usuarios que ya lo tienen asignado conservarán su relación. ¿Deseas continuar?`
+          ? `Este rol está asignado a ${usuariosAsignados} usuario(s). Si lo deshabilitas, no aparecerá disponible para nuevas asignaciones. ¿Deseas continuar?`
           : "¿Deseas deshabilitar este rol?";
 
       if (!window.confirm(mensaje)) return;
     }
 
-    setRoles((rolesActuales) =>
-      rolesActuales.map((rolActualizado) =>
-        String(rolActualizado.id) === String(rol.id)
-          ? {
-              ...rolActualizado,
-              habilitado: nuevoEstado,
-            }
-          : rolActualizado
-      )
-    );
+    try {
+      await cambiarEstadoRolSQL(rol.id, nuevoEstado);
 
-    if (String(rolSeleccionado) === String(rol.id)) {
-      // El formulario permanece abierto para consultar el rol
-      // y permitir volver a habilitarlo.
+      setRoles((rolesActuales) =>
+        rolesActuales.map((rolActualizado) =>
+          String(rolActualizado.id) === String(rol.id)
+            ? {
+                ...rolActualizado,
+                habilitado: nuevoEstado,
+              }
+            : rolActualizado
+        )
+      );
+
+      alert(
+        nuevoEstado
+          ? "El rol se habilitó correctamente."
+          : "El rol se deshabilitó correctamente."
+      );
+
+    } catch (error) {
+      console.error("Error al cambiar el estado del rol:", error);
+      alert(error.message || "No se pudo cambiar el estado del rol.");
     }
   };
 
@@ -480,10 +561,22 @@ function Roles({
 
             {modulos.map((modulo) => {
               const permisosModulo = permisos[modulo] || [];
+
+              const normalizar = (texto) =>
+              texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+              const accionesDisponibles = catalogoPermisos
+              .filter(
+             (permiso) =>
+              normalizar(permiso.modulo) === normalizar(modulo)
+             )
+              .map((permiso) => permiso.nombre);
+
               const todosSeleccionados =
-                acciones.every((accion) =>
-                  permisosModulo.includes(accion)
-                );
+              accionesDisponibles.length > 0 &&
+              accionesDisponibles.every((accion) =>
+              permisosModulo.includes(accion)
+              );
 
               return (
                 <div className="roles-permiso-fila" key={modulo}>
@@ -513,9 +606,11 @@ function Roles({
                       title={`${accion} en ${modulo}`}
                     >
                       <input
-                        type="checkbox"
-                        checked={permisosModulo.includes(accion)}
-                        disabled={esProtegido}
+                      type="checkbox"
+                      checked={permisosModulo.includes(accion)}
+                      disabled={
+                      esProtegido || !accionesDisponibles.includes(accion)
+                      }
                         onChange={(e) =>
                           cambiarPermiso(
                             modulo,

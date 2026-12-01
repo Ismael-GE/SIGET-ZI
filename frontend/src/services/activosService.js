@@ -39,12 +39,12 @@ export const obtenerCatalogosActivos = async () => {
 export const registrarActivo = async (activo) => {
   try {
     const respuesta = await fetch(API_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(activo),
-    });
+  method: "POST",
+  headers: {
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify(activo),
+});
 
     const datos = await respuesta.json();
 
@@ -56,6 +56,31 @@ export const registrarActivo = async (activo) => {
 
   } catch (error) {
     console.error("Error al registrar el activo:", error);
+    throw error;
+  }
+};
+
+// Actualizar un activo en SQL Server
+export const actualizarActivo = async (id_activo, activo) => {
+  try {
+    const respuesta = await fetch(`${API_URL}/${id_activo}`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(activo),
+    });
+
+    const datos = await respuesta.json();
+
+    if (!respuesta.ok) {
+      throw new Error(datos.mensaje || "No fue posible actualizar el activo");
+    }
+
+    return datos;
+
+  } catch (error) {
+    console.error("Error al actualizar el activo:", error);
     throw error;
   }
 };

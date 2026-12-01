@@ -215,4 +215,33 @@ router.get("/ubicaciones", async (req, res) => {
     }
 });
 
+// Consultar colaboradores activos
+router.get("/colaboradores", async (req, res) => {
+    try {
+        const pool = await sql.connect();
+
+        const resultado = await pool.request().query(`
+            SELECT
+                id_colaborador,
+                nombre,
+                apellidos,
+                id_departamento,
+                estado_colaborador
+            FROM dbo.SIS_COLABORADOR
+            WHERE estado_colaborador = 'Activo'
+            ORDER BY nombre, apellidos;
+        `);
+
+        res.json(resultado.recordset);
+
+    } catch (error) {
+        console.error("Error al consultar colaboradores:", error.message);
+
+        res.status(500).json({
+            mensaje: "Error al consultar colaboradores"
+        });
+    }
+});
+
+
 module.exports = router;

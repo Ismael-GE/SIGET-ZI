@@ -9,16 +9,18 @@ function Asignaciones({
   setAsignaciones,
   movimientosKardex = [],
   setMovimientosKardex,
+  departamentosInventario = [],
+  ubicacionesInventario = [],
+  colaboradores = [],
+  usuario = null,
 }) {
   const [busqueda, setBusqueda] = useState("");
   const [mostrarFormulario, setMostrarFormulario] = useState(false);
   const [mensaje, setMensaje] = useState("");
 
-  // Control del formulario de finalización.
   const [mostrarFinalizacion, setMostrarFinalizacion] = useState(false);
   const [asignacionSeleccionada, setAsignacionSeleccionada] = useState(null);
 
-  // Datos del formulario de finalización.
   const [formularioFinalizacion, setFormularioFinalizacion] = useState({
     fechaFinalizacion: new Date().toISOString().split("T")[0],
     tipoFinalizacion: "",
@@ -29,12 +31,14 @@ function Asignaciones({
     condicionRecepcion: "",
   });
 
-  // Datos iniciales de una nueva asignación.
   const formularioInicial = {
     numeroInventario: "",
     colaborador: "",
+    idColaborador: "",
     departamento: "",
+    idDepartamento: "",
     ubicacion: "",
+    idUbicacion: "",
     usuarioEntrega: "",
     usuarioRecepcion: "",
     fechaAsignacion: "",
@@ -44,7 +48,17 @@ function Asignaciones({
 
   const [formulario, setFormulario] = useState(formularioInicial);
 
-  // Crear eventos compatibles con la estructura de MOV_EVENTO_ACTIVO.
+  // Actualizar los campos del formulario.
+  const actualizarCampo = (e) => {
+    const { name, value } = e.target;
+
+    setFormulario((actual) => ({
+      ...actual,
+      [name]: value,
+    }));
+  };
+
+  // Crear eventos para el Kardex.
   const crearEventoKardex = ({
     equipo,
     tipoEvento,
@@ -59,20 +73,18 @@ function Asignaciones({
     responsableNuevo = "",
     usuarioEntrega = "",
     usuarioRecepcion = "",
+    idUsuario = null,
     motivo = "",
     condicionRecepcion = "",
   }) => {
     const idEvento = Date.now();
 
     return {
-      // Identificador temporal del evento.
       id: idEvento,
       id_evento: idEvento,
-
-      // Campos del modelo oficial MOV_EVENTO_ACTIVO.
-      id_activo: equipo.id,
+      id_activo: equipo.id_activo ?? equipo.id,
       id_tipo_evento: null,
-      id_usuario: null,
+      id_usuario: idUsuario,
       fecha_evento: fecha,
       descripcion,
       estado_anterior: estadoAnterior,
@@ -80,8 +92,6 @@ function Asignaciones({
       valor_anterior: valorAnterior,
       valor_nuevo: valorNuevo,
       observaciones,
-
-      // Campos que utiliza actualmente el Kardex.
       numeroInventario: equipo.numero_inventario,
       tipoMovimiento: tipoEvento,
       fechaMovimiento: fecha,
@@ -94,22 +104,14 @@ function Asignaciones({
     };
   };
 
-  // Mostrar únicamente los equipos disponibles.
+  // Mostrar únicamente equipos disponibles.
   const equiposDisponibles = equipos.filter(
-    (equipo) => equipo.estado_activo === "Disponible"
+    (equipo) =>
+      equipo.estado_activo === "Disponible" &&
+      Number(equipo.id_estado_activo) !== 13
   );
 
-  // Actualizar los campos de nueva asignación.
-  const actualizarCampo = (e) => {
-    const { name, value } = e.target;
-
-    setFormulario((actual) => ({
-      ...actual,
-      [name]: value,
-    }));
-  };
-
-  // Abrir el formulario de nueva asignación.
+  // Abrir formulario.
   const abrirFormulario = () => {
     setFormulario({
       ...formularioInicial,
@@ -120,14 +122,14 @@ function Asignaciones({
     setMostrarFormulario(true);
   };
 
-  // Cerrar el formulario de nueva asignación.
+  // Cerrar formulario.
   const cerrarFormulario = () => {
     setMostrarFormulario(false);
     setFormulario(formularioInicial);
     setMensaje("");
   };
 
-  // Abrir el formulario de finalización.
+  // Abrir formulario de finalización.
   const abrirFinalizacion = (asignacion) => {
     setAsignacionSeleccionada(asignacion);
 
@@ -145,7 +147,7 @@ function Asignaciones({
     setMostrarFinalizacion(true);
   };
 
-  // Actualizar los campos de finalización.
+  // Actualizar campos de finalización.
   const actualizarCampoFinalizacion = (e) => {
     const { name, value } = e.target;
 
@@ -155,11 +157,59 @@ function Asignaciones({
     }));
   };
 
-  // Cerrar el formulario de finalización.
+  // Cerrar formulario de finalización.
   const cerrarFinalizacion = () => {
     setMostrarFinalizacion(false);
     setAsignacionSeleccionada(null);
     setMensaje("");
+  };
+
+  // Seleccionar colaborador y obtener su departamento automáticamente.
+  const seleccionarColaborador = (e) => {
+    const idSeleccionado = e.target.value;
+
+    const seleccionado = colaboradores.find(
+      (colaborador) =>
+        String(colaborador.id_colaborador) === idSeleccionado
+    );
+
+    const departamento = seleccionado
+      ? departamentosInventario.find(
+          (elemento) =>
+            String(elemento.id_departamento) ===
+            String(seleccionado.id_departamento)
+        )
+      : null;
+
+    setFormulario((actual) => ({
+      ...actual,
+      idColaborador: idSeleccionado,
+      colaborador: seleccionado
+        ? `${seleccionado.nombre} ${seleccionado.apellidos}`
+        : "",
+      idDepartamento: departamento
+        ? String(departamento.id_departamento)
+        : "",
+      departamento: departamento ? departamento.nombre : "",
+    }));
+  };
+
+  // Seleccionar ubicación conservando su identificador real.
+  const seleccionarUbicacion = (e) => {
+    const idSeleccionado = e.target.value;
+
+    const ubicacionSeleccionada = ubicacionesInventario.find(
+      (ubicacion) =>
+        String(ubicacion.id_ubicacion) === idSeleccionado
+    );
+
+    setFormulario((actual) => ({
+      ...actual,
+      idUbicacion: idSeleccionado,
+      ubicacion: ubicacionSeleccionada
+        ? ubicacionSeleccionada.nombre
+        : "",
+    }));
   };
 
   // Registrar una nueva asignación.
@@ -168,29 +218,58 @@ function Asignaciones({
 
     if (
       !formulario.numeroInventario ||
-      !formulario.colaborador.trim() ||
+      !formulario.idColaborador ||
+      !formulario.idDepartamento ||
+      !formulario.idUbicacion ||
       !formulario.fechaAsignacion
     ) {
-      setMensaje("Completa los campos obligatorios.");
+      setMensaje(
+        "Completa los campos obligatorios. Verifica que el colaborador tenga un departamento registrado."
+      );
       return;
     }
 
-    // Comprobar que el equipo siga disponible.
+    if (!usuario?.id_usuario) {
+      setMensaje(
+        "No se pudo identificar al usuario que entrega el equipo. Cierra sesión e inicia nuevamente."
+      );
+      return;
+    }
+
     const equipoSeleccionado = equipos.find(
       (equipo) =>
         equipo.numero_inventario === formulario.numeroInventario &&
-        equipo.estado_activo === "Disponible"
+        equipo.estado_activo === "Disponible" &&
+        Number(equipo.id_estado_activo) !== 13
     );
 
     if (!equipoSeleccionado) {
-      setMensaje("El equipo seleccionado ya no está disponible.");
+      setMensaje("El equipo ya no está disponible para asignación.");
       return;
     }
 
-    // Crear el registro de asignación.
+    if (!equipoSeleccionado.id_activo) {
+      setMensaje("No se encontró el identificador del activo en SQL Server.");
+      return;
+    }
+
+    const nombreUsuarioEntrega =
+      `${usuario.nombre} ${usuario.apellidos}`.trim();
+
     const nuevaAsignacion = {
       id: Date.now(),
+
       ...formulario,
+
+      idActivo: equipoSeleccionado.id_activo,
+      idColaborador: Number(formulario.idColaborador),
+      idDepartamento: Number(formulario.idDepartamento),
+      idUbicacion: Number(formulario.idUbicacion),
+
+      idUsuarioEntrega: Number(usuario.id_usuario),
+      nombreUsuarioEntrega,
+      usuarioEntrega: nombreUsuarioEntrega,
+
       colaborador: formulario.colaborador.trim(),
       estadoAsignacion: "Activa",
       marca: equipoSeleccionado.marca,
@@ -204,7 +283,6 @@ function Asignaciones({
       nuevaAsignacion,
     ]);
 
-    // Crear evento de asignación inicial para el Kardex.
     const nuevoMovimiento = crearEventoKardex({
       equipo: equipoSeleccionado,
       tipoEvento: "Asignación",
@@ -216,8 +294,9 @@ function Asignaciones({
       valorNuevo: formulario.colaborador.trim(),
       responsableAnterior: "",
       responsableNuevo: formulario.colaborador.trim(),
-      usuarioEntrega: formulario.usuarioEntrega,
+      usuarioEntrega: nombreUsuarioEntrega,
       usuarioRecepcion: formulario.usuarioRecepcion,
+      idUsuario: usuario.id_usuario,
       motivo: "Asignación inicial",
       observaciones: formulario.observaciones,
     });
@@ -227,13 +306,13 @@ function Asignaciones({
       nuevoMovimiento,
     ]);
 
-    // Cambiar el estado del equipo.
     setEquipos((actuales) =>
       actuales.map((equipo) =>
         equipo.numero_inventario === formulario.numeroInventario
           ? {
               ...equipo,
               estado_activo: "Asignado",
+              id_estado_activo: 8,
             }
           : equipo
       )
@@ -242,7 +321,7 @@ function Asignaciones({
     cerrarFormulario();
   };
 
-  // Guardar la finalización de una asignación.
+  // Finalizar una asignación.
   const guardarFinalizacion = () => {
     if (!asignacionSeleccionada) {
       setMensaje("No se encontró la asignación que deseas finalizar.");
@@ -259,7 +338,6 @@ function Asignaciones({
       condicionRecepcion,
     } = formularioFinalizacion;
 
-    // Validaciones generales.
     if (
       !fechaFinalizacion ||
       !tipoFinalizacion ||
@@ -269,7 +347,6 @@ function Asignaciones({
       return;
     }
 
-    // Validar los datos de reasignación directa.
     if (
       tipoFinalizacion === "Reasignación directa" &&
       !nuevoColaborador.trim()
@@ -278,7 +355,6 @@ function Asignaciones({
       return;
     }
 
-    // Validar los datos de recepción física por TI.
     if (
       tipoFinalizacion === "Recepción física por TI" &&
       (!usuarioRecepcionFinalizacion.trim() || !condicionRecepcion)
@@ -287,7 +363,6 @@ function Asignaciones({
       return;
     }
 
-    // Validar que la fecha no sea anterior a la asignación.
     if (fechaFinalizacion < asignacionSeleccionada.fechaAsignacion) {
       setMensaje(
         "La fecha de finalización no puede ser anterior a la asignación."
@@ -295,7 +370,6 @@ function Asignaciones({
       return;
     }
 
-    // Comprobar que la asignación siga activa.
     const asignacionActual = asignaciones.find(
       (elemento) =>
         elemento.id === asignacionSeleccionada.id &&
@@ -307,7 +381,6 @@ function Asignaciones({
       return;
     }
 
-    // Buscar el equipo relacionado con la asignación.
     const equipo = equipos.find(
       (elemento) =>
         elemento.numero_inventario ===
@@ -321,7 +394,6 @@ function Asignaciones({
 
     const momento = Date.now();
 
-    // Preparar el registro de finalización.
     const asignacionFinalizada = {
       ...asignacionActual,
       estadoAsignacion: "Finalizada",
@@ -331,16 +403,23 @@ function Asignaciones({
       observacionesFinalizacion: observacionesFinalizacion.trim(),
     };
 
-    // Caso 1: reasignación directa a otro colaborador.
+    // Reasignación directa a otro colaborador.
     if (tipoFinalizacion === "Reasignación directa") {
       const nuevaAsignacion = {
         id: momento + 1,
         numeroInventario: asignacionActual.numeroInventario,
+        idActivo: asignacionActual.idActivo,
         colaborador: nuevoColaborador.trim(),
         departamento: asignacionActual.departamento,
+        idDepartamento: asignacionActual.idDepartamento,
         ubicacion: asignacionActual.ubicacion,
+        idUbicacion: asignacionActual.idUbicacion,
         usuarioEntrega: "",
         usuarioRecepcion: "",
+        idUsuarioEntrega: usuario?.id_usuario ?? null,
+        nombreUsuarioEntrega: usuario
+          ? `${usuario.nombre} ${usuario.apellidos}`.trim()
+          : "",
         fechaAsignacion: fechaFinalizacion,
         condicionEntrega: "",
         observaciones: observacionesFinalizacion.trim(),
@@ -351,7 +430,6 @@ function Asignaciones({
         tipoFinalizacion: "",
       };
 
-      // Conservar la asignación anterior y agregar la nueva.
       setAsignaciones((actuales) => [
         ...actuales.map((elemento) =>
           elemento.id === asignacionActual.id
@@ -361,7 +439,6 @@ function Asignaciones({
         nuevaAsignacion,
       ]);
 
-      // Registrar evento de reasignación en el Kardex.
       const nuevoMovimiento = crearEventoKardex({
         equipo,
         tipoEvento: "Reasignación",
@@ -373,6 +450,7 @@ function Asignaciones({
         valorNuevo: nuevoColaborador.trim(),
         responsableAnterior: asignacionActual.colaborador,
         responsableNuevo: nuevoColaborador.trim(),
+        idUsuario: usuario?.id_usuario ?? null,
         motivo: motivoFinalizacion.trim(),
         observaciones: observacionesFinalizacion.trim(),
       });
@@ -381,19 +459,15 @@ function Asignaciones({
         ...actuales,
         nuevoMovimiento,
       ]);
-
-      // El equipo permanece asignado.
     }
 
-    // Caso 2: recepción física por el área de TI.
+    // Recepción física por TI.
     if (tipoFinalizacion === "Recepción física por TI") {
-      // Determinar el nuevo estado del equipo.
       const nuevoEstado =
         condicionRecepcion === "Dañado"
           ? "En mantenimiento"
           : "Disponible";
 
-      // Finalizar la asignación anterior.
       setAsignaciones((actuales) =>
         actuales.map((elemento) =>
           elemento.id === asignacionActual.id
@@ -402,7 +476,6 @@ function Asignaciones({
         )
       );
 
-      // Actualizar el estado del equipo en el inventario.
       setEquipos((actuales) =>
         actuales.map((elemento) =>
           elemento.numero_inventario ===
@@ -410,12 +483,13 @@ function Asignaciones({
             ? {
                 ...elemento,
                 estado_activo: nuevoEstado,
+                id_estado_activo:
+                  nuevoEstado === "Disponible" ? 7 : 9,
               }
             : elemento
         )
       );
 
-      // Registrar evento de recepción física por TI.
       const nuevoMovimiento = crearEventoKardex({
         equipo,
         tipoEvento: "Recepción física por TI",
@@ -428,6 +502,7 @@ function Asignaciones({
         responsableAnterior: asignacionActual.colaborador,
         responsableNuevo: "Área de TI",
         usuarioRecepcion: usuarioRecepcionFinalizacion.trim(),
+        idUsuario: usuario?.id_usuario ?? null,
         motivo: motivoFinalizacion.trim(),
         condicionRecepcion,
         observaciones: observacionesFinalizacion.trim(),
@@ -439,11 +514,10 @@ function Asignaciones({
       ]);
     }
 
-    // Cerrar el formulario después de guardar.
     cerrarFinalizacion();
   };
 
-  // Filtrar las asignaciones.
+  // Filtrar asignaciones.
   const asignacionesFiltradas = asignaciones.filter((asignacion) => {
     const termino = busqueda.toLowerCase();
 
@@ -454,7 +528,6 @@ function Asignaciones({
     );
   });
 
-  // Indicadores.
   const activas = asignaciones.filter(
     (asignacion) => asignacion.estadoAsignacion === "Activa"
   ).length;
@@ -479,7 +552,6 @@ function Asignaciones({
         </button>
       </div>
 
-      {/* Indicadores */}
       <div className="asignaciones-resumen">
         <article className="asignacion-indicador">
           <span>Total de asignaciones</span>
@@ -502,7 +574,6 @@ function Asignaciones({
         </article>
       </div>
 
-      {/* Tabla de asignaciones */}
       <div className="asignaciones-tabla-contenedor">
         <div className="asignaciones-busqueda">
           <input
@@ -624,33 +695,67 @@ function Asignaciones({
 
                 <div>
                   <label>Colaborador *</label>
-                  <input
-                    name="colaborador"
-                    value={formulario.colaborador}
-                    onChange={actualizarCampo}
-                    placeholder="Nombre del colaborador"
+
+                  <select
+                    name="idColaborador"
+                    value={formulario.idColaborador}
+                    onChange={seleccionarColaborador}
                     required
-                  />
+                  >
+                    <option value="">Selecciona un colaborador</option>
+
+                    {colaboradores.map((colaborador) => (
+                      <option
+                        key={colaborador.id_colaborador}
+                        value={colaborador.id_colaborador}
+                      >
+                        {colaborador.nombre} {colaborador.apellidos}
+                      </option>
+                    ))}
+                  </select>
                 </div>
 
                 <div>
-                  <label>Departamento</label>
+                  <label>Departamento *</label>
+
                   <input
-                    name="departamento"
-                    value={formulario.departamento}
-                    onChange={actualizarCampo}
-                    placeholder="Departamento"
+                    type="text"
+                    value={
+                      formulario.departamento ||
+                      "Se asigna automáticamente según el colaborador"
+                    }
+                    disabled
                   />
+
+                  {!formulario.idDepartamento &&
+                    formulario.idColaborador && (
+                      <small>
+                        El colaborador seleccionado no tiene un departamento
+                        registrado. No se puede continuar con la asignación.
+                      </small>
+                    )}
                 </div>
 
                 <div>
-                  <label>Ubicación</label>
-                  <input
-                    name="ubicacion"
-                    value={formulario.ubicacion}
-                    onChange={actualizarCampo}
-                    placeholder="Ubicación del equipo"
-                  />
+                  <label>Ubicación *</label>
+
+                  <select
+                    name="idUbicacion"
+                    value={formulario.idUbicacion}
+                    onChange={seleccionarUbicacion}
+                    required
+                  >
+                    <option value="">Selecciona una ubicación</option>
+
+                    {ubicacionesInventario.map((ubicacion) => (
+                      <option
+                        key={ubicacion.id_ubicacion}
+                        value={ubicacion.id_ubicacion}
+                      >
+                        {ubicacion.nombre}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
 
@@ -659,16 +764,21 @@ function Asignaciones({
               <div className="asignaciones-form-grid">
                 <div>
                   <label>Usuario que entrega</label>
+
                   <input
-                    name="usuarioEntrega"
-                    value={formulario.usuarioEntrega}
-                    onChange={actualizarCampo}
-                    placeholder="Responsable de la entrega"
+                    type="text"
+                    value={
+                      usuario
+                        ? `${usuario.nombre} ${usuario.apellidos} (${usuario.nombre_usuario})`
+                        : "No hay usuario identificado"
+                    }
+                    disabled
                   />
                 </div>
 
                 <div>
                   <label>Usuario que recibe</label>
+
                   <input
                     name="usuarioRecepcion"
                     value={formulario.usuarioRecepcion}
@@ -679,6 +789,7 @@ function Asignaciones({
 
                 <div>
                   <label>Fecha de asignación *</label>
+
                   <input
                     type="date"
                     name="fechaAsignacion"
@@ -690,6 +801,7 @@ function Asignaciones({
 
                 <div>
                   <label>Condición de entrega</label>
+
                   <select
                     name="condicionEntrega"
                     value={formulario.condicionEntrega}
@@ -705,6 +817,7 @@ function Asignaciones({
 
               <div className="asignaciones-campo-completo">
                 <label>Observaciones</label>
+
                 <textarea
                   name="observaciones"
                   value={formulario.observaciones}
@@ -732,7 +845,7 @@ function Asignaciones({
         </div>
       )}
 
-      {/* Formulario de finalización de asignación */}
+      {/* Formulario de finalización */}
       {mostrarFinalizacion && asignacionSeleccionada && (
         <div className="asignaciones-modal-fondo">
           <div className="asignaciones-modal">
@@ -765,6 +878,7 @@ function Asignaciones({
               <div className="asignaciones-form-grid">
                 <div>
                   <label>Fecha de finalización *</label>
+
                   <input
                     type="date"
                     name="fechaFinalizacion"
@@ -776,6 +890,7 @@ function Asignaciones({
 
                 <div>
                   <label>Tipo de finalización *</label>
+
                   <select
                     name="tipoFinalizacion"
                     value={formularioFinalizacion.tipoFinalizacion}
@@ -783,9 +898,11 @@ function Asignaciones({
                     required
                   >
                     <option value="">Selecciona una opción</option>
+
                     <option value="Reasignación directa">
                       Reasignación directa a otro colaborador
                     </option>
+
                     <option value="Recepción física por TI">
                       Recepción física por el área de TI
                     </option>
@@ -793,7 +910,6 @@ function Asignaciones({
                 </div>
               </div>
 
-              {/* Campos para reasignación directa */}
               {formularioFinalizacion.tipoFinalizacion ===
                 "Reasignación directa" && (
                 <div className="asignaciones-campo-completo">
@@ -810,7 +926,6 @@ function Asignaciones({
                 </div>
               )}
 
-              {/* Campos para recepción física por TI */}
               {formularioFinalizacion.tipoFinalizacion ===
                 "Recepción física por TI" && (
                 <div className="asignaciones-form-grid">
@@ -872,7 +987,6 @@ function Asignaciones({
                 />
               </div>
 
-              {/* Mostrar mensajes de validación */}
               {mensaje && (
                 <p className="mensaje-asignacion">{mensaje}</p>
               )}

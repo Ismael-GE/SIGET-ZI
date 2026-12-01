@@ -54,3 +54,13 @@ export const obtenerTiposComponentes = async () => {
 
     return await respuesta.json();
 };
+// Consultar colaboradores activos
+export const obtenerColaboradores = async () => {
+    const respuesta = await fetch(`${API_URL}/colaboradores`);
+
+    if (!respuesta.ok) {
+        throw new Error("Error al consultar los colaboradores");
+    }
+
+    return await respuesta.json();
+};

@@ -1,4 +1,3 @@
-
 const express = require("express");
 const router = express.Router();
 
@@ -244,4 +243,123 @@ router.post("/", async (req, res) => {
     }
 });
 
+// ACTUALIZAR UN ACTIVO EXISTENTE
+router.put("/:id", async (req, res) => {
+    try {
+        const idActivo = Number(req.params.id);
+
+        if (!Number.isSafeInteger(idActivo) || idActivo <= 0) {
+            return res.status(400).json({
+                mensaje: "El identificador del activo no es válido."
+            });
+        }
+
+        const {
+            id_tipo_activo,
+            id_estado_activo,
+            id_proveedor_adquisicion,
+            numero_inventario,
+            numero_serie,
+            marca,
+            modelo,
+            fecha_adquisicion,
+            costo_adquisicion,
+            moneda,
+            numero_factura,
+            fecha_baja,
+            motivo_baja,
+            observaciones
+        } = req.body;
+
+        if (
+            !id_tipo_activo ||
+            !id_estado_activo ||
+            !numero_inventario?.trim()
+        ) {
+            return res.status(400).json({
+                mensaje: "Completa los campos obligatorios del activo."
+            });
+        }
+
+        const idTipo = Number(id_tipo_activo);
+        const idEstado = Number(id_estado_activo);
+        const idProveedor = id_proveedor_adquisicion
+            ? Number(id_proveedor_adquisicion)
+            : null;
+
+        if (
+            !Number.isSafeInteger(idTipo) || idTipo <= 0 ||
+            !Number.isSafeInteger(idEstado) || idEstado <= 0 ||
+            (idProveedor !== null &&
+                (!Number.isSafeInteger(idProveedor) || idProveedor <= 0))
+        ) {
+            return res.status(400).json({
+                mensaje: "Los identificadores proporcionados no son válidos."
+            });
+        }
+
+        const pool = await sql.connect();
+
+        const resultado = await pool.request()
+            .input("id_activo", sql.BigInt, idActivo)
+            .input("id_tipo_activo", sql.BigInt, idTipo)
+            .input("id_estado_activo", sql.BigInt, idEstado)
+            .input("id_proveedor_adquisicion", sql.BigInt, idProveedor)
+            .input("numero_inventario", sql.NVarChar(100), numero_inventario.trim())
+            .input("numero_serie", sql.NVarChar(200), numero_serie?.trim() || null)
+            .input("marca", sql.NVarChar(200), marca?.trim() || null)
+            .input("modelo", sql.NVarChar(200), modelo?.trim() || null)
+            .input("fecha_adquisicion", sql.Date, fecha_adquisicion || null)
+            .input("costo_adquisicion", sql.Decimal(18, 2),
+                costo_adquisicion === "" || costo_adquisicion == null
+                    ? null
+                    : Number(costo_adquisicion))
+            .input("moneda", sql.Char(3), moneda?.trim() || null)
+            .input("numero_factura", sql.NVarChar(200), numero_factura?.trim() || null)
+            .input("fecha_baja", sql.Date, fecha_baja || null)
+            .input("motivo_baja", sql.NVarChar(1000), motivo_baja?.trim() || null)
+            .input("observaciones", sql.NVarChar(2000), observaciones?.trim() || null)
+            .query(`
+                UPDATE dbo.SIS_ACTIVO
+                SET
+                    id_tipo_activo = @id_tipo_activo,
+                    id_estado_activo = @id_estado_activo,
+                    id_proveedor_adquisicion = @id_proveedor_adquisicion,
+                    numero_inventario = @numero_inventario,
+                    numero_serie = @numero_serie,
+                    marca = @marca,
+                    modelo = @modelo,
+                    fecha_adquisicion = @fecha_adquisicion,
+                    costo_adquisicion = @costo_adquisicion,
+                    moneda = @moneda,
+                    numero_factura = @numero_factura,
+                    fecha_baja = @fecha_baja,
+                    motivo_baja = @motivo_baja,
+                    observaciones = @observaciones,
+                    fecha_actualizacion = GETDATE()
+                WHERE id_activo = @id_activo;
+
+                SELECT @@ROWCOUNT AS filasAfectadas;
+            `);
+
+        if (resultado.recordset[0].filasAfectadas === 0) {
+            return res.status(404).json({
+                mensaje: "No se encontró el activo que deseas actualizar."
+            });
+        }
+
+        res.json({
+            mensaje: "Activo actualizado correctamente en SQL Server."
+        });
+
+    } catch (error) {
+        console.error("Error al actualizar activo:", error.message);
+
+        res.status(500).json({
+            mensaje: "Error al actualizar el activo en SQL Server."
+        });
+    }
+});
+
 module.exports = router;
+
