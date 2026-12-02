@@ -2,6 +2,7 @@ import { useState } from "react";
 import "./Mantenimiento.css";
 
 function Mantenimiento({
+  usuario,
   equipos = [],
   incidencias = [],
   setEquipos,
@@ -11,9 +12,8 @@ function Mantenimiento({
   setGastosMantenimiento,
   setMovimientosKardex,
 }) {
-  // ==========================================
+
   // FECHAS Y ESTADOS
-  // ==========================================
 
   const obtenerFechaActual = () =>
     new Date().toISOString().split("T")[0];

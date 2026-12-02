@@ -28,6 +28,10 @@ import {
   obtenerProveedores,
 } from "../services/proveedoresService";
 import {
+  obtenerGarantias,
+} from "../services/garantiasService";
+
+import {
   obtenerRoles,
   obtenerPermisosPorRol,
 } from "../services/rolesService";
@@ -67,6 +71,7 @@ useEffect(() => {
         datosSedes,
         datosUbicaciones,
         datosProveedores,
+        datosGarantias,
         datosTiposComponentes,
         datosColaboradores,
         datosRoles,
@@ -78,6 +83,7 @@ useEffect(() => {
         obtenerSedes(),
         obtenerUbicaciones(),
         obtenerProveedores(),
+        obtenerGarantias(),
         obtenerTiposComponentes(),
         obtenerColaboradores(),
         obtenerRoles(),
@@ -100,6 +106,7 @@ useEffect(() => {
       setSedesInventario(datosSedes);
       setUbicacionesInventario(datosUbicaciones);
       setProveedores(datosProveedores);
+      setGarantias(datosGarantias);
       setTiposComponentes(datosTiposComponentes);
       setColaboradores(datosColaboradores);
 
@@ -176,6 +183,7 @@ useEffect(() => {
   const [incidencias, setIncidencias] = useState([]);
   const [componentes, setComponentes] = useState([]);
   const [proveedores, setProveedores] = useState([]);
+  const [garantias, setGarantias] = useState([]);
   const [colaboradores, setColaboradores] = useState([]);
   const [ubicaciones, setUbicaciones] = useState([]);
   const [usuarios, setUsuarios] = useState([]);
@@ -610,6 +618,7 @@ const categoriasIniciales = [
             setMovimientosKardex={setMovimientosKardex}
             gastosMantenimiento={gastosMantenimiento}
             setGastosMantenimiento={setGastosMantenimiento}
+            usuario={usuario}
           />
         ) : vista === "gastos" ? (
           <Gastos
@@ -631,8 +640,10 @@ const categoriasIniciales = [
           />
         ) : vista === "garantias" ? (
           <Garantias
-            equipos={equipos}
-            proveedores={proveedores}
+           equipos={equipos}
+           proveedores={proveedores}
+           garantias={garantias}
+           setGarantias={setGarantias}
           />
         ) : vista === "configuracionRed" ? (
           <ConfiguracionRed equipos={equipos} />

@@ -92,9 +92,12 @@ useEffect(() => {
   // Los roles sin la propiedad habilitado se consideran habilitados
   const rolHabilitado = (rol) => rol.habilitado !== false;
   // Convertir los permisos seleccionados a registros de SQL Server
-const prepararPermisosSQL = (permisosSeleccionados) => {
+  const prepararPermisosSQL = (permisosSeleccionados) => {
   const normalizar = (texto) =>
     texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+ 
+
 
   return catalogoPermisos.map((permiso) => {
     const moduloUI = modulos.find(
@@ -255,7 +258,6 @@ const guardarCambios = async () => {
       alert("Ya existe otro rol con ese nombre.");
       return;
     }
-
     try {
       await actualizarRol(rolSeleccionado, {
         nombre: nombreLimpio,

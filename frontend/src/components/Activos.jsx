@@ -3,7 +3,6 @@ import {
   registrarActivo,
   actualizarActivo
 } from "../services/activosService";
-import { registrarProveedor } from "../services/proveedoresService";
 import "./Activos.css";
 
 const marcasDisponibles = [
@@ -94,19 +93,12 @@ const formularioInicial = {
   observaciones: "",
 
   // Ubicación
+  
   id_sede: "",
   id_departamento: "",
   id_ubicacion: "",
 };
-// Datos iniciales del proveedor.
-const proveedorInicial = {
-  razon_social: "",
-  rfc: "",
-  contacto: "",
-  telefono: "",
-  correo: "",
-  direccion: "",
-};
+
 function Activos({
   equipos = [],
   setEquipos,
@@ -119,16 +111,8 @@ function Activos({
   ubicacionesInventario = [],
   usuario,
   proveedores = [],
-  setProveedores,
 }) {
   const [formulario, setFormulario] = useState(formularioInicial);
-  const [formularioProveedor, setFormularioProveedor] =
-  useState(proveedorInicial);
-  console.log(
-    "ID del usuario que registra activos:",
-    usuario?.id_usuario
-  );
-  const [mostrarModalProveedor, setMostrarModalProveedor] = useState(false);
 
   const [mostrarModal, setMostrarModal] = useState(false);
   const [mostrarAviso, setMostrarAviso] = useState(false);
@@ -149,7 +133,6 @@ function Activos({
   const [mostrarListaUbicaciones, setMostrarListaUbicaciones] =
     useState(false);
 
-  
   // Generar número consecutivo de inventario.
   const generarNumeroInventario = () => {
     const numerosExistentes = equipos.map((activo) => {
@@ -165,69 +148,12 @@ function Activos({
     return `ZI-${String(siguiente).padStart(4, "0")}`;
   };
 
-
   // Mostrar avisos.
   const mostrarMensaje = (texto, tipo = "error") => {
     setMensaje(texto);
     setTipoMensaje(tipo);
     setMostrarAviso(true);
   };
-  // Registrar proveedor desde el formulario de activos.
-const guardarProveedorDesdeActivo = async (e) => {
-  e.preventDefault();
-
-  if (!formularioProveedor.razon_social.trim()) {
-    mostrarMensaje("Debes indicar la razón social del proveedor.");
-    return;
-  }
-
-  try {
-    const datosProveedor = {
-      razon_social: formularioProveedor.razon_social.trim(),
-      rfc: formularioProveedor.rfc.trim() || null,
-      contacto: formularioProveedor.contacto.trim() || null,
-      telefono: formularioProveedor.telefono.trim() || null,
-      correo: formularioProveedor.correo.trim() || null,
-      direccion: formularioProveedor.direccion.trim() || null,
-    };
-
-    const respuesta = await registrarProveedor(datosProveedor);
-
-    if (!respuesta.id_proveedor) {
-      throw new Error("No se recibió el ID del proveedor registrado.");
-    }
-
-    const nuevoProveedor = {
-      ...datosProveedor,
-      id_proveedor: respuesta.id_proveedor,
-      estado_proveedor: "Activo",
-    };
-
-    setProveedores((anteriores) => [
-      ...anteriores,
-      nuevoProveedor,
-    ]);
-
-    setFormulario((anterior) => ({
-      ...anterior,
-      id_proveedor_adquisicion: String(respuesta.id_proveedor),
-    }));
-
-    setFormularioProveedor(proveedorInicial);
-    setMostrarModalProveedor(false);
-
-    mostrarMensaje(
-      "Proveedor registrado y seleccionado correctamente.",
-      "exito"
-    );
-
-  } catch (error) {
-    mostrarMensaje(
-      error.message || "No fue posible registrar el proveedor."
-    );
-  }
-};
-
   // Abrir formulario.
   const abrirFormulario = () => {
   const generado = generarNumeroInventario();
@@ -244,7 +170,7 @@ const guardarProveedorDesdeActivo = async (e) => {
   const cerrarFormulario = () => {
     setMostrarModal(false);
     setFormulario({ ...formularioInicial });
-    setFormularioProveedor({ ...proveedorInicial });
+    
 
     setBusquedaTipoActivo("");
     setMostrarListaTipos(false);
@@ -1065,17 +991,6 @@ const eliminarActivo = async (id_activo) => {
         </option>
       ))}
   </select>
-
-  <button
-    type="button"
-    className="btn-guardar"
-    onClick={() => {
-      setFormularioProveedor(proveedorInicial);
-      setMostrarModalProveedor(true);
-    }}
-  >
-    + Registrar nuevo proveedor
-  </button>
 </div>
 
                   {/* NÚMERO DE SERIE */}
@@ -2034,144 +1949,6 @@ const eliminarActivo = async (id_activo) => {
         </div>
       )}
 
-      {/* MODAL PARA REGISTRAR PROVEEDOR */}
-      {mostrarModalProveedor && (
-        <div
-          className="modal-fondo"
-          onClick={() => setMostrarModalProveedor(false)}
-        >
-          <div
-            className="modal-activo"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="modal-encabezado">
-              <h2>Registrar proveedor</h2>
-
-              <button
-                type="button"
-                className="btn-cerrar-modal"
-                onClick={() => setMostrarModalProveedor(false)}
-              >
-                X
-              </button>
-            </div>
-
-            <form onSubmit={guardarProveedorDesdeActivo}>
-              <div className="formulario-seccion">
-                <h3>Información del proveedor</h3>
-
-                <div className="formulario-grid">
-                  <div className="campo-formulario">
-                    <label>Razón social *</label>
-                    <input
-                      type="text"
-                      value={formularioProveedor.razon_social}
-                      onChange={(e) =>
-                        setFormularioProveedor((anterior) => ({
-                          ...anterior,
-                          razon_social: e.target.value,
-                        }))
-                      }
-                      maxLength="200"
-                      required
-                    />
-                  </div>
-
-                  <div className="campo-formulario">
-                    <label>RFC</label>
-                    <input
-                      type="text"
-                      value={formularioProveedor.rfc}
-                      onChange={(e) =>
-                        setFormularioProveedor((anterior) => ({
-                          ...anterior,
-                          rfc: e.target.value,
-                        }))
-                      }
-                      maxLength="13"
-                    />
-                  </div>
-
-                  <div className="campo-formulario">
-                    <label>Contacto</label>
-                    <input
-                      type="text"
-                      value={formularioProveedor.contacto}
-                      onChange={(e) =>
-                        setFormularioProveedor((anterior) => ({
-                          ...anterior,
-                          contacto: e.target.value,
-                        }))
-                      }
-                      maxLength="150"
-                    />
-                  </div>
-
-                  <div className="campo-formulario">
-                    <label>Teléfono</label>
-                    <input
-                      type="text"
-                      value={formularioProveedor.telefono}
-                      onChange={(e) =>
-                        setFormularioProveedor((anterior) => ({
-                          ...anterior,
-                          telefono: e.target.value,
-                        }))
-                      }
-                      maxLength="30"
-                    />
-                  </div>
-
-                  <div className="campo-formulario">
-                    <label>Correo electrónico</label>
-                    <input
-                      type="email"
-                      value={formularioProveedor.correo}
-                      onChange={(e) =>
-                        setFormularioProveedor((anterior) => ({
-                          ...anterior,
-                          correo: e.target.value,
-                        }))
-                      }
-                      maxLength="254"
-                    />
-                  </div>
-
-                  <div className="campo-formulario">
-                    <label>Dirección</label>
-                    <input
-                      type="text"
-                      value={formularioProveedor.direccion}
-                      onChange={(e) =>
-                        setFormularioProveedor((anterior) => ({
-                          ...anterior,
-                          direccion: e.target.value,
-                        }))
-                      }
-                      maxLength="300"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div className="modal-acciones">
-                <button
-                  type="button"
-                  className="btn-cancelar"
-                  onClick={() => setMostrarModalProveedor(false)}
-                >
-                  Cancelar
-                </button>
-
-                <button type="submit" className="btn-guardar">
-                  Guardar proveedor
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
       {/* DETALLE DEL ACTIVO */}
       {activoDetalle && (
         <div
@@ -2232,10 +2009,12 @@ const eliminarActivo = async (id_activo) => {
                 <strong>Serie:</strong>{" "}
                 {activoDetalle.numero_serie || "—"}
               </p>
-
               <p>
-                <strong>ID del proveedor:</strong>{" "}
-                {activoDetalle.id_proveedor_adquisicion || "—"}
+                <strong>Proveedor de adquisición:</strong>{" "}
+                {proveedores.find(
+                (proveedor) =>
+                String(proveedor.id_proveedor) ===String(activoDetalle.id_proveedor_adquisicion)
+                )?.razon_social || "Sin proveedor"}
               </p>
             </div>
 

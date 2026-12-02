@@ -1,7 +1,11 @@
 
 import { useState } from "react";
 import "./Proveedores.css";
-import { registrarProveedor } from "../services/proveedoresService";
+import {
+  registrarProveedor,
+  actualizarProveedor,
+  cambiarEstadoProveedor,
+} from "../services/proveedoresService";
 
 function Proveedores({ proveedores = [], setProveedores }) {
   const formularioInicial = {
@@ -36,53 +40,69 @@ function Proveedores({ proveedores = [], setProveedores }) {
     setMostrarFormulario(false);
   };
 
+  // Registrar o actualizar proveedor en SQL Server
   const guardarProveedor = async (e) => {
-  e.preventDefault();
+    e.preventDefault();
 
-  if (!formulario.razon_social.trim() || !formulario.rfc.trim()) {
-    alert("La razón social y el RFC son obligatorios.");
-    return;
-  }
-
-  try {
-    if (modoEdicion) {
-      setProveedores((anteriores) =>
-        anteriores.map((proveedor) =>
-          proveedor.id_proveedor === proveedorEditando
-            ? { ...formulario, id_proveedor: proveedorEditando }
-            : proveedor
-        )
-      );
-
-      alert("Proveedor actualizado en la lista. La edición en SQL Server está pendiente.");
-    } else {
-      const respuesta = await registrarProveedor(formulario);
-
-      if (!respuesta.id_proveedor) {
-        throw new Error("El servidor no devolvió el ID del proveedor.");
-      }
-
-      const nuevoProveedor = {
-        ...formulario,
-        id_proveedor: respuesta.id_proveedor,
-      };
-
-      setProveedores((anteriores) => [
-        ...anteriores,
-        nuevoProveedor,
-      ]);
-
-      alert("Proveedor registrado correctamente en SQL Server.");
+    if (!formulario.razon_social.trim() || !formulario.rfc.trim()) {
+      alert("La razón social y el RFC son obligatorios.");
+      return;
     }
 
-    limpiarFormulario();
+    try {
+      const datosProveedor = {
+        razon_social: formulario.razon_social.trim(),
+        rfc: formulario.rfc.trim() || null,
+        contacto: formulario.contacto.trim() || null,
+        telefono: formulario.telefono.trim() || null,
+        correo: formulario.correo.trim() || null,
+        direccion: formulario.direccion.trim() || null,
+      };
 
-  } catch (error) {
-    console.error("Error al guardar proveedor:", error);
-    alert(error.message || "No fue posible guardar el proveedor.");
-  }
-};
+      if (modoEdicion) {
+        await actualizarProveedor(proveedorEditando, datosProveedor);
 
+        setProveedores((anteriores) =>
+          anteriores.map((proveedor) =>
+            String(proveedor.id_proveedor) === String(proveedorEditando)
+              ? {
+                  ...proveedor,
+                  ...datosProveedor,
+                }
+              : proveedor
+          )
+        );
+
+        alert("Proveedor actualizado correctamente en SQL Server.");
+      } else {
+        const respuesta = await registrarProveedor(datosProveedor);
+
+        if (!respuesta.id_proveedor) {
+          throw new Error("El servidor no devolvió el ID del proveedor.");
+        }
+
+        const nuevoProveedor = {
+          ...datosProveedor,
+          id_proveedor: respuesta.id_proveedor,
+          estado_proveedor: "Activo",
+        };
+
+        setProveedores((anteriores) => [
+          ...anteriores,
+          nuevoProveedor,
+        ]);
+
+        alert("Proveedor registrado correctamente en SQL Server.");
+      }
+
+      limpiarFormulario();
+    } catch (error) {
+      console.error("Error al guardar proveedor:", error);
+      alert(error.message || "No fue posible guardar el proveedor.");
+    }
+  };
+
+  // Preparar edición de proveedor
   const editarProveedor = (proveedor) => {
     setFormulario({
       razon_social: proveedor.razon_social || "",
@@ -99,18 +119,45 @@ function Proveedores({ proveedores = [], setProveedores }) {
     setMostrarFormulario(true);
   };
 
-  const eliminarProveedor = (id) => {
-    const confirmar = window.confirm(
-      "¿Estás seguro de que deseas eliminar este proveedor?"
-    );
+  // Eliminación temporal de la lista.
+  // Posteriormente se conectará con la baja lógica en SQL Server.
+  // Activar o desactivar proveedor en SQL Server
+const eliminarProveedor = async (proveedor) => {
+  const nuevoEstado =
+    proveedor.estado_proveedor === "Activo" ? "Inactivo" : "Activo";
 
-    if (!confirmar) return;
+  const confirmar = window.confirm(
+    `¿Deseas cambiar el estado de este proveedor a ${nuevoEstado}?`
+  );
+
+  if (!confirmar) return;
+
+  try {
+    await cambiarEstadoProveedor(
+      proveedor.id_proveedor,
+      nuevoEstado
+    );
 
     setProveedores((anteriores) =>
-      anteriores.filter((proveedor) => proveedor.id_proveedor !== id)
+      anteriores.map((elemento) =>
+        String(elemento.id_proveedor) ===
+        String(proveedor.id_proveedor)
+          ? {
+              ...elemento,
+              estado_proveedor: nuevoEstado,
+            }
+          : elemento
+      )
     );
-  };
 
+    alert(`Proveedor cambiado a ${nuevoEstado} correctamente.`);
+  } catch (error) {
+    console.error("Error al cambiar estado:", error);
+    alert(error.message || "No fue posible cambiar el estado.");
+  }
+};
+
+  // Filtrar proveedores
   const proveedoresFiltrados = proveedores.filter((proveedor) =>
     [
       proveedor.razon_social,
@@ -123,6 +170,7 @@ function Proveedores({ proveedores = [], setProveedores }) {
       .includes(busqueda.toLowerCase())
   );
 
+  // Abrir formulario para nuevo proveedor
   const abrirNuevoProveedor = () => {
     setFormulario(formularioInicial);
     setModoEdicion(false);
@@ -443,15 +491,11 @@ function Proveedores({ proveedores = [], setProveedores }) {
                         >
                           Editar
                         </button>
-
                         <button
-                          type="button"
-                          className="proveedor-btn-eliminar"
-                          onClick={() =>
-                            eliminarProveedor(proveedor.id_proveedor)
-                          }
-                        >
-                          Eliminar
+                          type="button"className="proveedor-btn-eliminar"onClick={() => eliminarProveedor(proveedor)}>
+                          {proveedor.estado_proveedor === "Activo"
+                          ? "Desactivar"
+                          : "Activar"}
                         </button>
                       </div>
                     </td>
