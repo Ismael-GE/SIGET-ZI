@@ -10,7 +10,32 @@ export const obtenerMantenimientos = async () => {
     throw new Error(datos.mensaje || "Error al consultar mantenimientos.");
   }
 
-  return datos;
+  return datos.map((m) => ({
+    ...m,
+    id: m.id_mantenimiento,
+    equipoId: m.id_activo,
+    numeroInventario: m.numero_inventario,
+    tipoMantenimiento: m.tipo_mantenimiento,
+    fechaIngreso: m.fecha_solicitud
+      ? String(m.fecha_solicitud).slice(0, 10)
+      : "",
+    descripcion: m.falla_reportada || "",
+    tecnicoResponsable:
+      [m.nombre_tecnico, m.apellidos_tecnico]
+        .filter(Boolean)
+        .join(" ") || m.proveedor || "",
+    estadoMantenimiento: m.estado_mantenimiento,
+    fechaInicio: m.fecha_inicio
+      ? String(m.fecha_inicio).slice(0, 10)
+      : "",
+    fechaFinalizacion: m.fecha_finalizacion
+      ? String(m.fecha_finalizacion).slice(0, 10)
+      : "",
+    diagnosticoFinal: m.diagnostico || "",
+    trabajoRealizado: m.actividades_realizadas || "",
+    condicionFinal: m.resultado || "",
+    observacionesFinales: m.observaciones || "",
+  }));
 };
 
 // Registrar mantenimiento

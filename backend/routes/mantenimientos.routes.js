@@ -124,6 +124,8 @@ router.post("/", async (req, res) => {
 });
 
 // Actualizar mantenimiento
+
+// Actualizar mantenimiento
 router.put("/:id", async (req, res) => {
   try {
     const { id } = req.params;
@@ -146,18 +148,18 @@ router.put("/:id", async (req, res) => {
     const resultadoActualizacion = await sql.query`
       UPDATE dbo.SIS_MANTENIMIENTO
       SET
-        id_tecnico_interno = ${id_tecnico_interno || null},
-        id_proveedor = ${id_proveedor || null},
-        modalidad = ${modalidad},
-        estado_mantenimiento = ${estado_mantenimiento},
-        fecha_inicio = ${fecha_inicio || null},
-        fecha_finalizacion = ${fecha_finalizacion || null},
-        diagnostico = ${diagnostico || null},
-        actividades_realizadas = ${actividades_realizadas || null},
-        resultado = ${resultado || null},
-        observaciones = ${observaciones || null},
-        numero_orden_servicio = ${numero_orden_servicio || null},
-        numero_factura = ${numero_factura || null}
+        id_tecnico_interno = COALESCE(${id_tecnico_interno ?? null}, id_tecnico_interno),
+        id_proveedor = COALESCE(${id_proveedor ?? null}, id_proveedor),
+        modalidad = COALESCE(${modalidad ?? null}, modalidad),
+        estado_mantenimiento = COALESCE(${estado_mantenimiento ?? null}, estado_mantenimiento),
+        fecha_inicio = COALESCE(${fecha_inicio ?? null}, fecha_inicio),
+        fecha_finalizacion = COALESCE(${fecha_finalizacion ?? null}, fecha_finalizacion),
+        diagnostico = COALESCE(${diagnostico ?? null}, diagnostico),
+        actividades_realizadas = COALESCE(${actividades_realizadas ?? null}, actividades_realizadas),
+        resultado = COALESCE(${resultado ?? null}, resultado),
+        observaciones = COALESCE(${observaciones ?? null}, observaciones),
+        numero_orden_servicio = COALESCE(${numero_orden_servicio ?? null}, numero_orden_servicio),
+        numero_factura = COALESCE(${numero_factura ?? null}, numero_factura)
       WHERE id_mantenimiento = ${id}
     `;
 

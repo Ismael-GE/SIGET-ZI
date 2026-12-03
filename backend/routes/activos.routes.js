@@ -360,6 +360,75 @@ router.put("/:id", async (req, res) => {
         });
     }
 });
+// ACTUALIZAR SOLAMENTE EL ESTADO DE UN ACTIVO
+router.patch("/:id/estado", async (req, res) => {
+    try {
+        const idActivo = Number(req.params.id);
+        const { estado_activo } = req.body;
 
+        if (!Number.isSafeInteger(idActivo) || idActivo <= 0) {
+            return res.status(400).json({
+                mensaje: "El identificador del activo no es válido."
+            });
+        }
+
+        if (!["Disponible", "En mantenimiento"].includes(estado_activo)) {
+            return res.status(400).json({
+                mensaje: "El estado proporcionado no es válido."
+            });
+        }
+
+        const pool = await sql.connect();
+
+        const estado = await pool.request()
+            .input("nombre", sql.NVarChar(100), estado_activo)
+            .query(`
+                SELECT id_estado_activo
+                FROM dbo.CAT_ESTADO_ACTIVO
+                WHERE nombre = @nombre
+                  AND habilitado = 1;
+            `);
+
+        if (estado.recordset.length === 0) {
+            return res.status(404).json({
+                mensaje: "No se encontró el estado solicitado."
+            });
+        }
+
+        const resultado = await pool.request()
+            .input("id_activo", sql.BigInt, idActivo)
+            .input(
+                "id_estado_activo",
+                sql.BigInt,
+                estado.recordset[0].id_estado_activo
+            )
+            .query(`
+                UPDATE dbo.SIS_ACTIVO
+                SET
+                    id_estado_activo = @id_estado_activo,
+                    fecha_actualizacion = GETDATE()
+                WHERE id_activo = @id_activo;
+
+                SELECT @@ROWCOUNT AS filasAfectadas;
+            `);
+
+        if (resultado.recordset[0].filasAfectadas === 0) {
+            return res.status(404).json({
+                mensaje: "No se encontró el activo."
+            });
+        }
+
+        res.json({
+            mensaje: "Estado del activo actualizado correctamente."
+        });
+
+    } catch (error) {
+        console.error("Error al actualizar estado del activo:", error);
+
+        res.status(500).json({
+            mensaje: "Error al actualizar el estado del activo."
+        });
+    }
+});
 module.exports = router;
 

@@ -1,10 +1,15 @@
 import { useState } from "react";
+import {
+  registrarIncidencia as registrarIncidenciaAPI,
+  actualizarIncidencia as actualizarIncidenciaAPI,
+} from "../services/incidenciasService";
 import "./Incidencias.css";
 
 function Incidencias({
   equipos = [],
   incidencias = [],
   setIncidencias,
+  usuario,
 }) {
   const [mostrarModal, setMostrarModal] = useState(false);
 
@@ -39,32 +44,42 @@ function Incidencias({
   };
 
   // Iniciar la atención de una incidencia
-  const iniciarAtencion = (idIncidencia) => {
-    const incidenciaActual = incidencias.find(
-      (incidencia) => incidencia.id_incidencia === idIncidencia
-    );
 
-    if (
-      !incidenciaActual ||
-      incidenciaActual.estado_incidencia !== "Abierta"
-    ) {
-      alert("Esta incidencia no está disponible para iniciar atención.");
-      return;
-    }
+const iniciarAtencion = async (idIncidencia) => {
+  const incidenciaActual = incidencias.find(
+    (incidencia) =>
+      String(incidencia.id_incidencia) === String(idIncidencia)
+  );
+
+  if (
+    !incidenciaActual ||
+    incidenciaActual.estado_incidencia !== "Abierta"
+  ) {
+    alert("Esta incidencia no está disponible para iniciar atención.");
+    return;
+  }
+
+  try {
+    const respuesta = await actualizarIncidenciaAPI(idIncidencia, {
+      estado_incidencia: "En proceso",
+      solucion: incidenciaActual.solucion || "",
+    });
 
     setIncidencias((anteriores) =>
       anteriores.map((incidencia) =>
-        incidencia.id_incidencia === idIncidencia
-          ? {
-              ...incidencia,
-              estado_incidencia: "En proceso",
-            }
+        String(incidencia.id_incidencia) === String(idIncidencia)
+          ? respuesta.incidencia
           : incidencia
       )
     );
 
     alert("La atención de la incidencia ha comenzado.");
-  };
+  } catch (error) {
+    console.error("Error al iniciar atención:", error);
+    alert(error.message || "No se pudo iniciar la atención.");
+  }
+};
+
 
   // Actualizar la solución
   const actualizarSolucion = (idIncidencia, nuevaSolucion) => {
@@ -90,93 +105,108 @@ function Incidencias({
   };
 
   // Cerrar una incidencia
-  const cerrarIncidencia = (idIncidencia) => {
-    const incidenciaActual = incidencias.find(
-      (incidencia) => incidencia.id_incidencia === idIncidencia
-    );
 
-    if (
-      !incidenciaActual ||
-      incidenciaActual.estado_incidencia !== "En proceso"
-    ) {
-      alert("Solo puedes cerrar incidencias que estén en proceso.");
-      return;
-    }
+const cerrarIncidencia = async (idIncidencia) => {
+  const incidenciaActual = incidencias.find(
+    (incidencia) =>
+      String(incidencia.id_incidencia) === String(idIncidencia)
+  );
 
-    if (!incidenciaActual.solucion?.trim()) {
-      alert("Debes registrar la solución antes de cerrar la incidencia.");
-      return;
-    }
+  if (
+    !incidenciaActual ||
+    incidenciaActual.estado_incidencia !== "En proceso"
+  ) {
+    alert("Solo puedes cerrar incidencias que estén en proceso.");
+    return;
+  }
 
-    const confirmar = window.confirm(
-      "¿Estás seguro de que deseas cerrar esta incidencia?"
-    );
+  if (!incidenciaActual.solucion?.trim()) {
+    alert("Debes registrar la solución antes de cerrar la incidencia.");
+    return;
+  }
 
-    if (!confirmar) return;
+  const confirmar = window.confirm(
+    "¿Estás seguro de que deseas cerrar esta incidencia?"
+  );
+
+  if (!confirmar) return;
+
+  try {
+    const respuesta = await actualizarIncidenciaAPI(idIncidencia, {
+      estado_incidencia: "Cerrada",
+      solucion: incidenciaActual.solucion.trim(),
+    });
 
     setIncidencias((anteriores) =>
       anteriores.map((incidencia) =>
-        incidencia.id_incidencia === idIncidencia
-          ? {
-              ...incidencia,
-              estado_incidencia: "Cerrada",
-              fecha_cierre:
-                incidencia.fecha_cierre || new Date().toISOString(),
-            }
+        String(incidencia.id_incidencia) === String(idIncidencia)
+          ? respuesta.incidencia
           : incidencia
       )
     );
 
     alert("La incidencia se cerró correctamente.");
-  };
+  } catch (error) {
+    console.error("Error al cerrar incidencia:", error);
+    alert(error.message || "No se pudo cerrar la incidencia.");
+  }
+};
+
 
   // Registrar una nueva incidencia
-  const registrarIncidencia = (e) => {
-    e.preventDefault();
 
-    if (
-      !formulario.id_activo ||
-      !formulario.titulo.trim() ||
-      !formulario.descripcion.trim()
-    ) {
-      alert("Completa el equipo, título y descripción de la incidencia.");
-      return;
-    }
+const registrarIncidencia = async (e) => {
+  e.preventDefault();
 
-    const equipoSeleccionado = equipos.find(
-      (equipo) => equipo.id === Number(formulario.id_activo)
-    );
+  if (
+    !formulario.id_activo ||
+    !formulario.titulo.trim() ||
+    !formulario.descripcion.trim()
+  ) {
+    alert("Completa el equipo, título y descripción de la incidencia.");
+    return;
+  }
 
-    if (!equipoSeleccionado) {
-      alert("No se encontró el equipo seleccionado.");
-      return;
-    }
+  if (!usuario?.id_usuario) {
+    alert("No se identificó al usuario que registra la incidencia. Cierra sesión e inicia nuevamente.");
+    return;
+  }
 
-    const nuevaIncidencia = {
-      id_incidencia: Date.now(),
-      id_activo: equipoSeleccionado.id,
+  const equipoSeleccionado = equipos.find(
+    (equipo) => String(equipo.id_activo) === String(formulario.id_activo)
+  );
+
+  if (!equipoSeleccionado) {
+    alert("No se encontró el equipo seleccionado.");
+    return;
+  }
+
+  try {
+    const respuesta = await registrarIncidenciaAPI({
+      id_activo: equipoSeleccionado.id_activo,
       id_colaborador_reporta: null,
-      id_usuario_registro: null,
+      id_usuario_registro: Number(usuario.id_usuario),
       titulo: formulario.titulo.trim(),
       descripcion: formulario.descripcion.trim(),
       prioridad: formulario.prioridad,
-      estado_incidencia: "Abierta",
-      fecha_reporte: new Date().toISOString(),
-      fecha_cierre: null,
-      solucion: "",
       observaciones: formulario.observaciones.trim(),
-    };
+    });
 
     setIncidencias((anteriores) => [
+      respuesta.incidencia,
       ...anteriores,
-      nuevaIncidencia,
     ]);
 
     limpiarFormulario();
     cerrarModal();
 
-    alert("Incidencia registrada correctamente.");
-  };
+    alert("Incidencia registrada correctamente en la base de datos.");
+  } catch (error) {
+    console.error("Error al registrar incidencia:", error);
+    alert(error.message || "No se pudo registrar la incidencia.");
+  }
+};
+
 
   return (
     <section className="incidencias-container">
@@ -308,7 +338,7 @@ function Incidencias({
                     <option value="">Selecciona un equipo</option>
 
                     {equipos.map((equipo) => (
-                      <option key={equipo.id} value={equipo.id}>
+                      <option key={equipo.id_activo} value={equipo.id_activo}>
                         {equipo.numero_inventario} - {equipo.marca}{" "}
                         {equipo.modelo}
                       </option>

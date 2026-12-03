@@ -30,7 +30,12 @@ import {
 import {
   obtenerGarantias,
 } from "../services/garantiasService";
-
+import {
+  obtenerMantenimientos,
+} from "../services/mantenimientosService";
+import {
+  obtenerIncidencias,
+} from "../services/incidenciasService";
 import {
   obtenerRoles,
   obtenerPermisosPorRol,
@@ -64,17 +69,19 @@ useEffect(() => {
   const cargarDatos = async () => {
     try {
       const [
-        datosActivos,
-        catalogos,
-        datosDirecciones,
-        datosDepartamentos,
-        datosSedes,
-        datosUbicaciones,
-        datosProveedores,
-        datosGarantias,
-        datosTiposComponentes,
-        datosColaboradores,
-        datosRoles,
+      datosActivos,
+       catalogos,
+       datosDirecciones,
+       datosDepartamentos,
+       datosSedes,
+       datosUbicaciones,
+       datosProveedores,
+       datosGarantias,
+       datosMantenimientos,
+       datosIncidencias,
+       datosTiposComponentes,
+       datosColaboradores,
+       datosRoles,
       ] = await Promise.all([
         obtenerActivos(),
         obtenerCatalogosActivos(),
@@ -84,15 +91,12 @@ useEffect(() => {
         obtenerUbicaciones(),
         obtenerProveedores(),
         obtenerGarantias(),
+        obtenerMantenimientos(),
+        obtenerIncidencias(),
         obtenerTiposComponentes(),
         obtenerColaboradores(),
         obtenerRoles(),
       ]);
-
-      // Continúa aquí el resto de tu código:
-      // setEquipos(datosActivos);
-      // setCategorias(catalogos.tipos);
-      // etc.
 
   
       // Activos y sus catálogos.
@@ -107,6 +111,8 @@ useEffect(() => {
       setUbicacionesInventario(datosUbicaciones);
       setProveedores(datosProveedores);
       setGarantias(datosGarantias);
+      setMantenimientos(datosMantenimientos);
+      setIncidencias(datosIncidencias);
       setTiposComponentes(datosTiposComponentes);
       setColaboradores(datosColaboradores);
 
@@ -211,7 +217,6 @@ const categoriasIniciales = [
   { id_tipo_activo: 10, categoria: "Tablet", habilitado: true },
   
 ];
-
 
   const [categorias, setCategorias] = useState([]);
 
@@ -326,9 +331,7 @@ const categoriasIniciales = [
           </a>
 
           <a
-            href="#asignaciones"
-            className={vista === "asignaciones" ? "active" : ""}
-            onClick={(e) => {
+            href="#asignaciones"className={vista === "asignaciones" ? "active" : ""} onClick={(e) => {
               e.preventDefault();
               setVista("asignaciones");
             }}
@@ -632,6 +635,7 @@ const categoriasIniciales = [
             equipos={equipos}
             incidencias={incidencias}
             setIncidencias={setIncidencias}
+            usuario={usuario}
           />
         ) : vista === "proveedores" ? (
           <Proveedores

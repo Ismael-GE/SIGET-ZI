@@ -12,6 +12,7 @@ const proveedoresRoutes = require("./routes/proveedores.routes");
 const rolesRoutes = require("./routes/roles.routes");
 const garantiasRoutes = require("./routes/garantias.routes");
 const mantenimientosRoutes = require("./routes/mantenimientos.routes");
+const incidenciasRoutes = require("./routes/incidencias.routes");
 const app = express();
 
 // Configuración general
@@ -26,6 +27,7 @@ app.use("/api/proveedores", proveedoresRoutes);
 app.use("/api/roles", rolesRoutes);
 app.use("/api/garantias", garantiasRoutes);
 app.use("/api/mantenimientos", mantenimientosRoutes);
+app.use("/api/incidencias", incidenciasRoutes);
 // Ruta principal de prueba
 app.get("/", (req, res) => {
     res.send("Backend de SIGET-ZI funcionando correctamente");

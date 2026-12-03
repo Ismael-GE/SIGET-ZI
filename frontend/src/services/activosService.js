@@ -84,3 +84,23 @@ export const actualizarActivo = async (id_activo, activo) => {
     throw error;
   }
 };
+// Actualizar solamente el estado de un activo
+export const actualizarEstadoActivo = async (id_activo, estado_activo) => {
+  const respuesta = await fetch(`${API_URL}/${id_activo}/estado`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ estado_activo }),
+  });
+
+  const datos = await respuesta.json();
+
+  if (!respuesta.ok) {
+    throw new Error(
+      datos.mensaje || "No fue posible actualizar el estado del activo."
+    );
+  }
+
+  return datos;
+};

@@ -1,6 +1,12 @@
 import { useState } from "react";
 import "./Mantenimiento.css";
-
+import {
+  registrarMantenimiento,
+  actualizarMantenimiento,
+} from "../services/mantenimientosService";
+import {
+  actualizarEstadoActivo,
+} from "../services/activosService";
 function Mantenimiento({
   usuario,
   equipos = [],
@@ -36,9 +42,7 @@ function Mantenimiento({
   const [gastoMantenimientoSeleccionado, setGastoMantenimientoSeleccionado] =
     useState(null);
 
-  // ==========================================
   // FORMULARIO DE SOLICITUD
-  // ==========================================
 
   const formularioInicial = {
     equipoId: "",
@@ -46,13 +50,12 @@ function Mantenimiento({
     tipoMantenimiento: "Preventivo",
     fechaIngreso: fechaActual,
     descripcion: "",
+    modalidad: ""
   };
 
   const [formulario, setFormulario] = useState(formularioInicial);
 
-  // ==========================================
   // FORMULARIO DE INICIO
-  // ==========================================
 
   const formularioInicioInicial = {
     tecnicoResponsable: "",
@@ -63,9 +66,9 @@ function Mantenimiento({
   const [formularioInicio, setFormularioInicio] =
     useState(formularioInicioInicial);
 
-  // ==========================================
+
   // FORMULARIO DE FINALIZACIÓN
-  // ==========================================
+
 
   const formularioFinalInicial = {
     fechaFinalizacion: fechaActual,
@@ -80,9 +83,9 @@ function Mantenimiento({
   const [formularioFinalizacion, setFormularioFinalizacion] =
     useState(formularioFinalInicial);
 
-  // ==========================================
+
   // FORMULARIO DE GASTOS
-  // ==========================================
+ 
 
   const gastoInicial = {
     tipo_gasto: "DIAGNOSTICO",
@@ -102,9 +105,8 @@ function Mantenimiento({
 
   const [formularioGasto, setFormularioGasto] = useState(gastoInicial);
 
-  // ==========================================
   // ACTUALIZAR FORMULARIOS
-  // ==========================================
+  
 
   const actualizarCampo = (e) => {
     const { name, value } = e.target;
@@ -232,11 +234,10 @@ function Mantenimiento({
     setMensajeError("");
   };
 
-  // ==========================================
   // REGISTRAR SOLICITUD
-  // ==========================================
 
-  const guardarMantenimiento = (e) => {
+
+  const guardarMantenimiento = async (e) => {
     e.preventDefault();
 
     setMensajeError("");
@@ -244,7 +245,7 @@ function Mantenimiento({
 
     const equipoSeleccionado = equipos.find(
       (equipo) =>
-        String(equipo.id) === String(formulario.equipoId)
+        String(equipo.id_activo) === String(formulario.equipoId)
     );
 
     if (!equipoSeleccionado) {
@@ -257,12 +258,14 @@ function Mantenimiento({
       return;
     }
 
-    if (!formulario.fechaIngreso || !formulario.descripcion.trim()) {
+    if (
+      !formulario.fechaIngreso ||
+      !formulario.descripcion.trim() ||
+      !formulario.modalidad
+    ) {
       mostrarError("Completa todos los campos obligatorios.");
       return;
     }
-
-    // Validar la incidencia seleccionada, si existe.
 
     const incidenciaSeleccionada = formulario.id_incidencia
       ? incidencias.find((incidencia) => {
@@ -274,7 +277,7 @@ function Mantenimiento({
             String(incidencia.id_incidencia) ===
               String(formulario.id_incidencia) &&
             String(incidencia.id_activo) ===
-              String(equipoSeleccionado.id) &&
+              String(equipoSeleccionado.id_activo) &&
             estado !== "cerrada" &&
             estado !== "cancelada"
           );
@@ -288,50 +291,85 @@ function Mantenimiento({
       return;
     }
 
-    const nuevoMantenimiento = {
-      id: Date.now(),
-      equipoId: equipoSeleccionado.id,
+    if (!usuario?.id_usuario) {
+      mostrarError("No se pudo identificar al usuario que registra.");
+      return;
+    }
 
-      id_incidencia: incidenciaSeleccionada
-        ? incidenciaSeleccionada.id_incidencia
-        : null,
+    try {
+      const resultado = await registrarMantenimiento({
+        id_activo: equipoSeleccionado.id_activo,
 
-      numeroInventario:
-        equipoSeleccionado.numero_inventario ||
-        equipoSeleccionado.numeroInventario ||
-        "Sin número de inventario",
+        id_incidencia: incidenciaSeleccionada
+          ? incidenciaSeleccionada.id_incidencia
+          : null,
 
-      tipoMantenimiento: formulario.tipoMantenimiento,
-      fechaIngreso: formulario.fechaIngreso,
-      descripcion: formulario.descripcion.trim(),
-      tecnicoResponsable: "",
-      refacciones: "",
-      observaciones: "",
-      estadoMantenimiento: "Pendiente",
-      fechaInicio: "",
-      fechaFinalizacion: "",
-      diagnosticoFinal: "",
-      trabajoRealizado: "",
-      refaccionesUtilizadas: "",
-      condicionFinal: "",
-      costoFinal: 0,
-      observacionesFinales: "",
-    };
+        id_tipo_mantenimiento:
+          formulario.tipoMantenimiento === "Preventivo" ? 1 : 2,
 
-    setMantenimientos((anteriores) => [
-      ...anteriores,
-      nuevoMantenimiento,
-    ]);
+        id_usuario_registro: Number(usuario.id_usuario),
 
-    cancelarFormulario();
+        modalidad: formulario.modalidad,
 
-    mostrarExito("Solicitud de mantenimiento registrada correctamente.");
+        estado_mantenimiento: "Pendiente",
+
+        fecha_solicitud: formulario.fechaIngreso,
+
+        falla_reportada: formulario.descripcion.trim(),
+      });
+
+      const nuevoMantenimiento = {
+        id: resultado.id_mantenimiento,
+        equipoId: equipoSeleccionado.id_activo,
+
+        id_incidencia: incidenciaSeleccionada
+          ? incidenciaSeleccionada.id_incidencia
+          : null,
+
+        numeroInventario:
+          equipoSeleccionado.numero_inventario ||
+          equipoSeleccionado.numeroInventario ||
+          "Sin número de inventario",
+
+        tipoMantenimiento: formulario.tipoMantenimiento,
+        modalidad: formulario.modalidad,
+        fechaIngreso: formulario.fechaIngreso,
+        descripcion: formulario.descripcion.trim(),
+        tecnicoResponsable: "",
+        refacciones: "",
+        observaciones: "",
+        estadoMantenimiento: "Pendiente",
+        fechaInicio: "",
+        fechaFinalizacion: "",
+        diagnosticoFinal: "",
+        trabajoRealizado: "",
+        refaccionesUtilizadas: "",
+        condicionFinal: "",
+        costoFinal: 0,
+        observacionesFinales: "",
+      };
+
+      setMantenimientos((anteriores) => [
+        nuevoMantenimiento,
+        ...anteriores,
+      ]);
+
+      cancelarFormulario();
+
+      mostrarExito(
+        "Solicitud de mantenimiento guardada correctamente en la base de datos."
+      );
+
+    } catch (error) {
+      console.error("Error al registrar mantenimiento:", error);
+      mostrarError(
+        error.message || "No se pudo registrar el mantenimiento."
+      );
+    }
   };
 
-  // ==========================================
+ 
   // ABRIR FORMULARIO DE INICIO
-  // ==========================================
-
   const abrirInicioMantenimiento = (mantenimiento) => {
     setMantenimientoParaIniciar(mantenimiento);
     setFormularioInicio(formularioInicioInicial);
@@ -339,43 +377,54 @@ function Mantenimiento({
     setMensajeExito("");
   };
 
-  // ==========================================
   // INICIAR MANTENIMIENTO
-  // ==========================================
 
-  const iniciarMantenimiento = (e) => {
-    e.preventDefault();
 
-    if (!mantenimientoParaIniciar) return;
+  const iniciarMantenimiento = async (e) => {
+  e.preventDefault();
 
-    const {
-      tecnicoResponsable,
-      refacciones,
-      observaciones,
-    } = formularioInicio;
+  if (!mantenimientoParaIniciar) return;
 
-    if (!tecnicoResponsable.trim()) {
-      mostrarError("Ingresa el nombre del técnico responsable.");
-      return;
-    }
+  const {
+    tecnicoResponsable,
+    refacciones,
+    observaciones,
+  } = formularioInicio;
 
-    const equipo = equipos.find(
-      (item) =>
-        String(item.id) ===
-        String(mantenimientoParaIniciar.equipoId)
+  if (!tecnicoResponsable.trim()) {
+    mostrarError("Ingresa el nombre del técnico responsable.");
+    return;
+  }
+
+  const equipo = equipos.find(
+    (item) =>
+      String(item.id_activo) ===
+      String(mantenimientoParaIniciar.equipoId)
+  );
+
+  if (!equipo) {
+    mostrarError("No se encontró el equipo relacionado.");
+    return;
+  }
+
+  if (equipo.estado_activo === "En mantenimiento") {
+    mostrarError("Este equipo ya se encuentra en mantenimiento.");
+    return;
+  }
+
+  const tecnico = tecnicoResponsable.trim();
+  const fechaInicio = obtenerFechaActual();
+
+  try {
+    await actualizarMantenimiento(
+      mantenimientoParaIniciar.id,
+      {
+        modalidad: mantenimientoParaIniciar.modalidad,
+        estado_mantenimiento: "En proceso",
+        fecha_inicio: fechaInicio,
+        observaciones: observaciones.trim(),
+      }
     );
-
-    if (!equipo) {
-      mostrarError("No se encontró el equipo relacionado.");
-      return;
-    }
-
-    if (equipo.estado_activo === "En mantenimiento") {
-      mostrarError("Este equipo ya se encuentra en mantenimiento.");
-      return;
-    }
-
-    const tecnico = tecnicoResponsable.trim();
 
     setMantenimientos((anteriores) =>
       anteriores.map((item) =>
@@ -383,7 +432,7 @@ function Mantenimiento({
           ? {
               ...item,
               estadoMantenimiento: "En proceso",
-              fechaInicio: obtenerFechaActual(),
+              fechaInicio,
               tecnicoResponsable: tecnico,
               refacciones: refacciones.trim(),
               observaciones: observaciones.trim(),
@@ -394,7 +443,7 @@ function Mantenimiento({
 
     setEquipos((anteriores) =>
       anteriores.map((item) =>
-        String(item.id) === String(equipo.id)
+        String(item.id_activo) === String(equipo.id_activo)
           ? {
               ...item,
               estado_activo: "En mantenimiento",
@@ -403,32 +452,22 @@ function Mantenimiento({
       )
     );
 
-    // Se genera un único identificador para el movimiento.
-
     const idMovimiento = Date.now();
 
     const nuevoMovimiento = {
       id: idMovimiento,
       id_evento: idMovimiento,
-      id_activo: equipo.id,
-      equipoId: equipo.id,
-
-      numeroInventario:
-        mantenimientoParaIniciar.numeroInventario,
-
-      equipoNumeroInventario:
-        mantenimientoParaIniciar.numeroInventario,
-
+      id_activo: equipo.id_activo,
+      equipoId: equipo.id_activo,
+      numeroInventario: mantenimientoParaIniciar.numeroInventario,
+      equipoNumeroInventario: mantenimientoParaIniciar.numeroInventario,
       tipoMovimiento: "Entrada a mantenimiento",
-      fechaMovimiento: obtenerFechaActual(),
-      fecha_evento: obtenerFechaActual(),
-
+      fechaMovimiento: fechaInicio,
+      fecha_evento: fechaInicio,
       responsableAnterior: equipo.estado_activo || "Sin estado",
       responsableNuevo: `Técnico: ${tecnico}`,
-
       usuarioEntrega: "Área de TI",
       usuarioRecepcion: tecnico,
-
       motivo: mantenimientoParaIniciar.descripcion,
       descripcion: mantenimientoParaIniciar.descripcion,
       observaciones: observaciones.trim(),
@@ -441,31 +480,16 @@ function Mantenimiento({
 
     cerrarInicioMantenimiento();
 
-    mostrarExito("Mantenimiento iniciado correctamente.");
-  };
+    mostrarExito("Mantenimiento iniciado y guardado correctamente.");
 
-  // ==========================================
-  // ABRIR FORMULARIO DE GASTOS
-  // ==========================================
-
-  const abrirFormularioGasto = (mantenimiento) => {
-    if (!mantenimiento) return;
-
-    setGastoMantenimientoSeleccionado(mantenimiento);
-
-    setFormularioGasto({
-      ...gastoInicial,
-      fecha_gasto: obtenerFechaActual(),
-    });
-
-    setMostrarFormularioGasto(true);
-    setMensajeError("");
-    setMensajeExito("");
-  };
-
-  // ==========================================
+  } catch (error) {
+    console.error("Error al iniciar mantenimiento:", error);
+    mostrarError(
+      error.message || "No se pudo iniciar el mantenimiento."
+    );
+  }
+};
   // REGISTRAR GASTO
-  // ==========================================
 
   const agregarGasto = (e) => {
     e.preventDefault();
@@ -585,74 +609,118 @@ function Mantenimiento({
     mostrarExito("Gasto registrado correctamente.");
   };
 
-  // ==========================================
+
   // FINALIZAR MANTENIMIENTO
-  // ==========================================
 
-  const finalizarMantenimiento = (e) => {
-    e.preventDefault();
+    const finalizarMantenimiento = async (e) => {
+  e.preventDefault();
 
-    if (!mantenimientoSeleccionado) return;
+  if (!mantenimientoSeleccionado) return;
 
-    const {
-      fechaFinalizacion,
-      diagnosticoFinal,
-      trabajoRealizado,
-      refaccionesUtilizadas,
-      condicionFinal,
-      costoFinal,
-      observacionesFinales,
-    } = formularioFinalizacion;
+  const {
+    fechaFinalizacion,
+    diagnosticoFinal,
+    trabajoRealizado,
+    refaccionesUtilizadas,
+    condicionFinal,
+    costoFinal,
+    observacionesFinales,
+  } = formularioFinalizacion;
+  console.log("REVISIÓN DE CAMPOS:", {
+  fechaFinalizacion,
+  diagnosticoFinal,
+  trabajoRealizado,
+  condicionFinal,
+  costoFinal,
+});
+  if (
+    !fechaFinalizacion ||
+    !diagnosticoFinal.trim() ||
+    !trabajoRealizado.trim() ||
+    !condicionFinal
+  ) {
+    mostrarError(
+      "Completa la fecha, el diagnóstico, el trabajo realizado y la condición final."
+    );
+    return;
+  }
 
-    if (
-      !fechaFinalizacion ||
-      !diagnosticoFinal.trim() ||
-      !trabajoRealizado.trim() ||
-      !condicionFinal
-    ) {
-      mostrarError(
-        "Completa la fecha, el diagnóstico, el trabajo realizado y la condición final."
-      );
-      return;
-    }
+  const fechaInicio =
+    mantenimientoSeleccionado.fechaInicio ||
+    mantenimientoSeleccionado.fechaIngreso;
 
-    const fechaInicio =
-      mantenimientoSeleccionado.fechaInicio ||
-      mantenimientoSeleccionado.fechaIngreso;
+  if (fechaFinalizacion < fechaInicio) {
+    mostrarError(
+      "La fecha de finalización no puede ser anterior al inicio del mantenimiento."
+    );
+    return;
+  }
 
-    if (fechaFinalizacion < fechaInicio) {
-      mostrarError(
-        "La fecha de finalización no puede ser anterior al inicio del mantenimiento."
-      );
-      return;
-    }
+  const costoFinalN = Number(costoFinal);
 
-    const costoFinalN = Number(costoFinal);
+  if (
+    costoFinal !== "" &&
+    (!Number.isFinite(costoFinalN) || costoFinalN < 0)
+  ) {
+    mostrarError("El costo final debe ser un importe válido y no negativo.");
+    return;
+  }
 
-    if (
-      costoFinal !== "" &&
-      (!Number.isFinite(costoFinalN) || costoFinalN < 0)
-    ) {
-      mostrarError("El costo final debe ser un importe válido y no negativo.");
-      return;
-    }
+  const equipo = equipos.find(
+    (item) =>
+      String(item.id_activo) ===
+      String(mantenimientoSeleccionado.equipoId)
+  );
 
-    const equipo = equipos.find(
-      (item) =>
-        String(item.id) ===
-        String(mantenimientoSeleccionado.equipoId)
+  if (!equipo) {
+    mostrarError("No se encontró el equipo relacionado.");
+    return;
+  }
+
+  const estadoEquipo =
+    condicionFinal === "Dañado"
+      ? "En mantenimiento"
+      : "Disponible";
+
+  const observacionesGuardadas = [
+    observacionesFinales.trim(),
+    `Refacciones utilizadas: ${
+      refaccionesUtilizadas.trim() || "Ninguna especificada"
+    }.`,
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  try {
+    // Guardar la finalización del mantenimiento en SQL Server.
+    console.log("DATOS QUE SE ENVIARÁN:", {
+  id: mantenimientoSeleccionado.id,
+  estado_mantenimiento: "Finalizado",
+  fecha_finalizacion: fechaFinalizacion,
+  diagnostico: diagnosticoFinal.trim(),
+  actividades_realizadas: trabajoRealizado.trim(),
+  resultado: condicionFinal,
+});
+    await actualizarMantenimiento(
+      mantenimientoSeleccionado.id,
+      {
+        modalidad: mantenimientoSeleccionado.modalidad,
+        estado_mantenimiento: "Finalizado",
+        fecha_finalizacion: fechaFinalizacion,
+        diagnostico: diagnosticoFinal.trim(),
+        actividades_realizadas: trabajoRealizado.trim(),
+        resultado: condicionFinal,
+        observaciones: observacionesGuardadas,
+      }
     );
 
-    if (!equipo) {
-      mostrarError("No se encontró el equipo relacionado.");
-      return;
-    }
+    // Actualizar el estado del equipo en SQL Server.
+    await actualizarEstadoActivo(
+      equipo.id_activo,
+      estadoEquipo
+    );
 
-    const estadoEquipo =
-      condicionFinal === "Dañado"
-        ? "En mantenimiento"
-        : "Disponible";
-
+    // Actualizar la información en pantalla.
     setMantenimientos((anteriores) =>
       anteriores.map((item) =>
         item.id === mantenimientoSeleccionado.id
@@ -673,8 +741,7 @@ function Mantenimiento({
 
     setEquipos((anteriores) =>
       anteriores.map((item) =>
-        String(item.id) ===
-        String(mantenimientoSeleccionado.equipoId)
+        String(item.id_activo) === String(equipo.id_activo)
           ? {
               ...item,
               estado_activo: estadoEquipo,
@@ -683,46 +750,25 @@ function Mantenimiento({
       )
     );
 
-    // Se genera un único identificador para el movimiento.
-
     const idMovimiento = Date.now();
 
     const movimientoKardex = {
       id: idMovimiento,
       id_evento: idMovimiento,
-      id_activo: equipo.id,
-      equipoId: equipo.id,
-
-      numeroInventario:
-        mantenimientoSeleccionado.numeroInventario,
-
-      equipoNumeroInventario:
-        mantenimientoSeleccionado.numeroInventario,
-
+      id_activo: equipo.id_activo,
+      equipoId: equipo.id_activo,
+      numeroInventario: mantenimientoSeleccionado.numeroInventario,
+      equipoNumeroInventario: mantenimientoSeleccionado.numeroInventario,
       tipoMovimiento: "Salida de mantenimiento",
       fechaMovimiento: fechaFinalizacion,
       fecha_evento: fechaFinalizacion,
-
       responsableAnterior: "En mantenimiento",
       responsableNuevo: estadoEquipo,
-
-      usuarioEntrega:
-        mantenimientoSeleccionado.tecnicoResponsable,
-
+      usuarioEntrega: mantenimientoSeleccionado.tecnicoResponsable,
       usuarioRecepcion: "Área de TI",
-
       motivo: trabajoRealizado.trim(),
       descripcion: diagnosticoFinal.trim(),
-
-      observaciones: [
-        `Condición final: ${condicionFinal}.`,
-        `Refacciones utilizadas: ${
-          refaccionesUtilizadas.trim() || "Ninguna especificada"
-        }.`,
-        observacionesFinales.trim(),
-      ]
-        .filter(Boolean)
-        .join(" "),
+      observaciones: observacionesGuardadas,
     };
 
     setMovimientosKardex((anteriores) => [
@@ -732,12 +778,20 @@ function Mantenimiento({
 
     cancelarFinalizacion();
 
-    mostrarExito("Mantenimiento finalizado correctamente.");
-  };
+    mostrarExito(
+      "Mantenimiento finalizado y guardado correctamente."
+    );
 
-  // ==========================================
+  } catch (error) {
+    console.error("Error al finalizar mantenimiento:", error);
+    mostrarError(
+      error.message || "No se pudo finalizar el mantenimiento."
+    );
+  }
+};
+
   // CALCULAR GASTOS
-  // ==========================================
+
 
   const obtenerGastos = (idMantenimiento) =>
     gastosMantenimiento.filter(
@@ -883,10 +937,10 @@ function Mantenimiento({
                         equipo.estado_activo !== "En mantenimiento"
                     )
                     .map((equipo) => (
-                      <option key={equipo.id} value={equipo.id}>
+                     <option key={equipo.id_activo} value={equipo.id_activo}>
                         {equipo.numero_inventario ||
                           equipo.numeroInventario ||
-                          equipo.id}
+                          equipo.id_activo}
                         {" - "}
                         {equipo.marca || "Equipo"}
                         {" "}
@@ -941,7 +995,19 @@ function Mantenimiento({
                   <option value="Correctivo">Correctivo</option>
                 </select>
               </div>
-
+              <div className="form-group">
+              <label>Modalidad *</label>
+              <select
+              name="modalidad"
+              value={formulario.modalidad}
+              onChange={actualizarCampo}
+              required
+              >
+            <option value="">Selecciona una modalidad</option>
+            <option value="Interno">Interno</option>
+            <option value="Externo">Externo</option>
+          </select>
+          </div>
               <div className="form-group">
                 <label>Fecha de solicitud *</label>
 
@@ -1065,9 +1131,9 @@ function Mantenimiento({
         </div>
       )}
 
-      {/* ===================================== */}
-      {/* MODAL: FINALIZAR MANTENIMIENTO */}
-      {/* ===================================== */}
+  
+      /* MODAL: FINALIZAR MANTENIMIENTO */
+   
 
       {mantenimientoSeleccionado && (
         <div
@@ -1097,7 +1163,7 @@ function Mantenimiento({
               </strong>
             </p>
 
-            <form onSubmit={finalizarMantenimiento}>
+            <form onSubmit={finalizarMantenimiento} noValidate>
               <div className="form-group">
                 <label>Fecha de finalización *</label>
 
@@ -1207,9 +1273,8 @@ function Mantenimiento({
         </div>
       )}
 
-      {/* ===================================== */}
+     
       {/* MODAL: REGISTRAR GASTOS */}
-      {/* ===================================== */}
 
       {mostrarFormularioGasto && (
         <div
