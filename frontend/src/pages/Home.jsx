@@ -34,8 +34,15 @@ import {
   obtenerMantenimientos,
 } from "../services/mantenimientosService";
 import {
+  obtenerGastos,
+} from "../services/gastosService";
+import {
   obtenerIncidencias,
 } from "../services/incidenciasService";
+import {
+  obtenerAsignaciones,
+  obtenerMovimientosKardex,
+} from "../services/asignacionesService";
 import {
   obtenerRoles,
   obtenerPermisosPorRol,
@@ -78,11 +85,16 @@ useEffect(() => {
        datosProveedores,
        datosGarantias,
        datosMantenimientos,
+       datosGastos,
        datosIncidencias,
        datosTiposComponentes,
        datosColaboradores,
        datosRoles,
+       datosAsignaciones,
+       datosMovimientosKardex,
       ] = await Promise.all([
+        obtenerAsignaciones(),
+       obtenerMovimientosKardex(),
         obtenerActivos(),
         obtenerCatalogosActivos(),
         obtenerDirecciones(),
@@ -92,6 +104,7 @@ useEffect(() => {
         obtenerProveedores(),
         obtenerGarantias(),
         obtenerMantenimientos(),
+        obtenerGastos(),
         obtenerIncidencias(),
         obtenerTiposComponentes(),
         obtenerColaboradores(),
@@ -101,6 +114,8 @@ useEffect(() => {
   
       // Activos y sus catálogos.
       setEquipos(datosActivos);
+      setAsignaciones(datosAsignaciones);
+      setMovimientosKardex(datosMovimientosKardex);
       setCategorias(catalogos.tipos);
       setEstadosActivos(catalogos.estados);
 
@@ -112,6 +127,7 @@ useEffect(() => {
       setProveedores(datosProveedores);
       setGarantias(datosGarantias);
       setMantenimientos(datosMantenimientos);
+      setGastosMantenimiento(datosGastos);
       setIncidencias(datosIncidencias);
       setTiposComponentes(datosTiposComponentes);
       setColaboradores(datosColaboradores);
@@ -232,9 +248,18 @@ const categoriasIniciales = [
     (equipo) => equipo.estado_activo === "Asignado"
   ).length;
 
-  const equiposMantenimiento = equipos.filter(
-    (equipo) => equipo.estado_activo === "En mantenimiento"
-  ).length;
+  // Indicadores de mantenimiento.
+const mantenimientosActivos = mantenimientos.filter(
+  (m) =>
+    m.estadoMantenimiento === "Pendiente" ||
+    m.estadoMantenimiento === "En proceso"
+).length;
+
+const mantenimientosFinalizados = mantenimientos.filter(
+  (m) => m.estadoMantenimiento === "Finalizado"
+).length;
+
+const totalMantenimientos = mantenimientos.length;
 
   const incidenciasAbiertas = incidencias.filter(
     (incidencia) =>
@@ -242,7 +267,7 @@ const categoriasIniciales = [
       incidencia.estado_incidencia === "En proceso"
   ).length;
 
-  const totalAlertas = incidenciasAbiertas + equiposMantenimiento;
+  const totalAlertas = incidenciasAbiertas + mantenimientosActivos;
 
   const formatoMoneda = new Intl.NumberFormat("es-MX", {
     style: "currency",
@@ -614,9 +639,9 @@ const categoriasIniciales = [
         ) : vista === "mantenimiento" ? (
           <Mantenimiento
             equipos={equipos}
+            mantenimientos={mantenimientos}
             incidencias={incidencias}
             setEquipos={setEquipos}
-            mantenimientos={mantenimientos}
             setMantenimientos={setMantenimientos}
             setMovimientosKardex={setMovimientosKardex}
             gastosMantenimiento={gastosMantenimiento}
@@ -626,6 +651,7 @@ const categoriasIniciales = [
         ) : vista === "gastos" ? (
           <Gastos
             equipos={equipos}
+            mantenimientos={mantenimientos}
             gastosMantenimiento={gastosMantenimiento}
             setGastosMantenimiento={setGastosMantenimiento}
             setMovimientosKardex={setMovimientosKardex}
@@ -633,6 +659,7 @@ const categoriasIniciales = [
         ) : vista === "incidencias" ? (
           <Incidencias
             equipos={equipos}
+            mantenimientos={mantenimientos}
             incidencias={incidencias}
             setIncidencias={setIncidencias}
             usuario={usuario}
@@ -727,13 +754,33 @@ const categoriasIniciales = [
 
               <article className="summary-card">
                 <div className="card-top">
-                  <span className="card-icon">⚙</span>
-                  <span className="card-tag">Mantenimiento</span>
+               <span className="card-icon">⚙</span>
+               <span className="card-tag">Mantenimiento activo</span>
+               </div>
+
+              <h3>{mantenimientosActivos}</h3>
+                <p>Pendientes y en proceso</p>
+                </article>
+
+              <article className="summary-card">
+              <div className="card-top">
+              <span className="card-icon">✓</span>
+              <span className="card-tag">Finalizados</span>
+               </div>
+
+                <h3>{mantenimientosFinalizados}</h3>
+                <p>Trabajos terminados</p>
+              </article>
+
+              <article className="summary-card">
+                <div className="card-top">
+                <span className="card-icon">▤</span>
+                <span className="card-tag">Total de mantenimientos</span>
                 </div>
 
-                <h3>{equiposMantenimiento}</h3>
-                <p>Equipos en mantenimiento</p>
-              </article>
+                <h3>{totalMantenimientos}</h3>
+                  <p>Registros históricos</p>
+                  </article>
 
               <article className="summary-card">
                 <div className="card-top">

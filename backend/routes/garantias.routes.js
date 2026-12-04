@@ -51,7 +51,7 @@ router.post("/", async (req, res) => {
             exclusiones,
             observaciones
         } = req.body;
-
+        
         const activo = Number(id_activo);
         const proveedor = Number(id_proveedor);
 

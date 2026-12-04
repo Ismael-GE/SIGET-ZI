@@ -1,7 +1,12 @@
-
 import { useState } from "react";
 import "./Asignaciones.css";
 
+import {
+  registrarAsignacion,
+  finalizarAsignacion,
+  obtenerAsignaciones,
+  obtenerMovimientosKardex,
+} from "../services/asignacionesService";
 function Asignaciones({
   equipos = [],
   setEquipos,
@@ -212,8 +217,8 @@ function Asignaciones({
     }));
   };
 
-  // Registrar una nueva asignación.
-  const guardarAsignacion = (e) => {
+    // Registrar una nueva asignación en SQL Server.
+  const guardarAsignacion = async (e) => {
     e.preventDefault();
 
     if (
@@ -253,269 +258,196 @@ function Asignaciones({
       return;
     }
 
-    const nombreUsuarioEntrega =
-      `${usuario.nombre} ${usuario.apellidos}`.trim();
-
-    const nuevaAsignacion = {
-      id: Date.now(),
-
-      ...formulario,
-
-      idActivo: equipoSeleccionado.id_activo,
-      idColaborador: Number(formulario.idColaborador),
-      idDepartamento: Number(formulario.idDepartamento),
-      idUbicacion: Number(formulario.idUbicacion),
-
-      idUsuarioEntrega: Number(usuario.id_usuario),
-      nombreUsuarioEntrega,
-      usuarioEntrega: nombreUsuarioEntrega,
-
-      colaborador: formulario.colaborador.trim(),
-      estadoAsignacion: "Activa",
-      marca: equipoSeleccionado.marca,
-      modelo: equipoSeleccionado.modelo,
-      fechaFinalizacion: "",
-      tipoFinalizacion: "",
+    const datosAsignacion = {
+      id_activo: Number(equipoSeleccionado.id_activo),
+      id_colaborador: Number(formulario.idColaborador),
+      id_departamento: Number(formulario.idDepartamento),
+      id_ubicacion: Number(formulario.idUbicacion),
+      id_usuario_entrega: Number(usuario.id_usuario),
+      fecha_asignacion: formulario.fechaAsignacion,
+      condicion_entrega: formulario.condicionEntrega || null,
+      usuarioRecepcion: formulario.usuarioRecepcion || "",
+      observaciones: formulario.observaciones || "",
     };
 
-    setAsignaciones((actuales) => [
-      ...actuales,
-      nuevaAsignacion,
-    ]);
+    try {
+      setMensaje("Guardando asignación...");
 
-    const nuevoMovimiento = crearEventoKardex({
-      equipo: equipoSeleccionado,
-      tipoEvento: "Asignación",
-      fecha: formulario.fechaAsignacion,
-      descripcion: `Asignación del activo ${equipoSeleccionado.numero_inventario} al colaborador ${formulario.colaborador.trim()}.`,
-      estadoAnterior: "Disponible",
-      estadoNuevo: "Asignado",
-      valorAnterior: "Sin asignar",
-      valorNuevo: formulario.colaborador.trim(),
-      responsableAnterior: "",
-      responsableNuevo: formulario.colaborador.trim(),
-      usuarioEntrega: nombreUsuarioEntrega,
-      usuarioRecepcion: formulario.usuarioRecepcion,
-      idUsuario: usuario.id_usuario,
-      motivo: "Asignación inicial",
-      observaciones: formulario.observaciones,
-    });
+      await registrarAsignacion(datosAsignacion);
 
-    setMovimientosKardex((actuales) => [
-      ...actuales,
-      nuevoMovimiento,
-    ]);
+      // Actualizar el inventario en pantalla.
+      setEquipos((actuales) =>
+        actuales.map((equipo) =>
+          equipo.numero_inventario === formulario.numeroInventario
+            ? {
+                ...equipo,
+                estado_activo: "Asignado",
+                id_estado_activo: 8,
+              }
+            : equipo
+        )
+      );
 
-    setEquipos((actuales) =>
-      actuales.map((equipo) =>
-        equipo.numero_inventario === formulario.numeroInventario
-          ? {
-              ...equipo,
-              estado_activo: "Asignado",
-              id_estado_activo: 8,
-            }
-          : equipo
-      )
-    );
+      setMensaje("La asignación se registró correctamente.");
 
-    cerrarFormulario();
+      cerrarFormulario();
+    } catch (error) {
+      console.error("Error al registrar la asignación:", error);
+
+      setMensaje(
+        error.message || "No fue posible registrar la asignación."
+      );
+    }
   };
 
   // Finalizar una asignación.
-  const guardarFinalizacion = () => {
-    if (!asignacionSeleccionada) {
-      setMensaje("No se encontró la asignación que deseas finalizar.");
-      return;
-    }
+// Finalizar una asignación mediante SQL Server.
+const guardarFinalizacion = async () => {
+  if (!asignacionSeleccionada) {
+    setMensaje("No se encontró la asignación que deseas finalizar.");
+    return;
+  }
 
-    const {
-      fechaFinalizacion,
-      tipoFinalizacion,
-      motivoFinalizacion,
-      observacionesFinalizacion,
-      nuevoColaborador,
-      usuarioRecepcionFinalizacion,
-      condicionRecepcion,
-    } = formularioFinalizacion;
+  const {
+    fechaFinalizacion,
+    tipoFinalizacion,
+    motivoFinalizacion,
+    observacionesFinalizacion,
+    nuevoColaborador,
+    condicionRecepcion,
+  } = formularioFinalizacion;
 
-    if (
-      !fechaFinalizacion ||
-      !tipoFinalizacion ||
-      !motivoFinalizacion.trim()
-    ) {
-      setMensaje("Completa todos los campos obligatorios.");
-      return;
-    }
+  // Validar los campos obligatorios.
+  if (
+    !fechaFinalizacion ||
+    !tipoFinalizacion ||
+    !motivoFinalizacion.trim()
+  ) {
+    setMensaje("Completa todos los campos obligatorios.");
+    return;
+  }
 
-    if (
-      tipoFinalizacion === "Reasignación directa" &&
-      !nuevoColaborador.trim()
-    ) {
-      setMensaje("Escribe el nombre del nuevo colaborador.");
-      return;
-    }
+  // Validar el nuevo colaborador.
+  if (
+    tipoFinalizacion === "Reasignación directa" &&
+    !nuevoColaborador
+  ) {
+    setMensaje("Selecciona el nuevo colaborador.");
+    return;
+  }
 
-    if (
-      tipoFinalizacion === "Recepción física por TI" &&
-      (!usuarioRecepcionFinalizacion.trim() || !condicionRecepcion)
-    ) {
-      setMensaje("Completa los datos de recepción física por TI.");
-      return;
-    }
+  // Validar la recepción física.
+  if (
+    tipoFinalizacion === "Recepción física por TI" &&
+    !condicionRecepcion
+  ) {
+    setMensaje("Selecciona la condición del equipo al recibirlo.");
+    return;
+  }
 
-    if (fechaFinalizacion < asignacionSeleccionada.fechaAsignacion) {
-      setMensaje(
-        "La fecha de finalización no puede ser anterior a la asignación."
-      );
-      return;
-    }
+  // Validar el usuario de soporte.
+  if (!usuario?.id_usuario) {
+    setMensaje("No se identificó al usuario de TI que realiza la operación.");
+    return;
+  }
 
-    const asignacionActual = asignaciones.find(
-      (elemento) =>
-        elemento.id === asignacionSeleccionada.id &&
-        elemento.estadoAsignacion === "Activa"
+  // Buscar la asignación activa.
+  const asignacionActual = asignaciones.find(
+    (elemento) =>
+      String(elemento.id) === String(asignacionSeleccionada.id) &&
+      elemento.estadoAsignacion === "Activa"
+  );
+
+  if (!asignacionActual) {
+    setMensaje("Esta asignación ya fue finalizada o no existe.");
+    return;
+  }
+
+  // Validar la fecha.
+  const fechaAsignacion = String(
+    asignacionActual.fechaAsignacion
+  ).substring(0, 10);
+
+  if (fechaFinalizacion < fechaAsignacion) {
+    setMensaje(
+      "La fecha de finalización no puede ser anterior a la asignación."
     );
+    return;
+  }
 
-    if (!asignacionActual) {
-      setMensaje("Esta asignación ya fue finalizada o no existe.");
-      return;
-    }
+  try {
+    setMensaje("Guardando cambios en SQL Server...");
 
-    const equipo = equipos.find(
-      (elemento) =>
-        elemento.numero_inventario ===
-        asignacionSeleccionada.numeroInventario
-    );
-
-    if (!equipo) {
-      setMensaje("No se encontró el equipo en el inventario.");
-      return;
-    }
-
-    const momento = Date.now();
-
-    const asignacionFinalizada = {
-      ...asignacionActual,
-      estadoAsignacion: "Finalizada",
-      fechaFinalizacion,
+    // Enviar la operación al backend.
+    await finalizarAsignacion(asignacionActual.id, {
       tipoFinalizacion,
+      fechaFinalizacion,
       motivoFinalizacion: motivoFinalizacion.trim(),
       observacionesFinalizacion: observacionesFinalizacion.trim(),
-    };
 
-    // Reasignación directa a otro colaborador.
-    if (tipoFinalizacion === "Reasignación directa") {
-      const nuevaAsignacion = {
-        id: momento + 1,
-        numeroInventario: asignacionActual.numeroInventario,
-        idActivo: asignacionActual.idActivo,
-        colaborador: nuevoColaborador.trim(),
-        departamento: asignacionActual.departamento,
-        idDepartamento: asignacionActual.idDepartamento,
-        ubicacion: asignacionActual.ubicacion,
-        idUbicacion: asignacionActual.idUbicacion,
-        usuarioEntrega: "",
-        usuarioRecepcion: "",
-        idUsuarioEntrega: usuario?.id_usuario ?? null,
-        nombreUsuarioEntrega: usuario
-          ? `${usuario.nombre} ${usuario.apellidos}`.trim()
-          : "",
-        fechaAsignacion: fechaFinalizacion,
-        condicionEntrega: "",
-        observaciones: observacionesFinalizacion.trim(),
-        estadoAsignacion: "Activa",
-        marca: equipo.marca,
-        modelo: equipo.modelo,
-        fechaFinalizacion: "",
-        tipoFinalizacion: "",
-      };
+      id_colaborador_nuevo:
+        tipoFinalizacion === "Reasignación directa"
+          ? Number(nuevoColaborador)
+          : null,
 
-      setAsignaciones((actuales) => [
-        ...actuales.map((elemento) =>
-          elemento.id === asignacionActual.id
-            ? asignacionFinalizada
-            : elemento
-        ),
-        nuevaAsignacion,
-      ]);
+      id_usuario_entrega: Number(usuario.id_usuario),
 
-      const nuevoMovimiento = crearEventoKardex({
-        equipo,
-        tipoEvento: "Reasignación",
-        fecha: fechaFinalizacion,
-        descripcion: `Reasignación del activo ${equipo.numero_inventario} de ${asignacionActual.colaborador} a ${nuevoColaborador.trim()}.`,
-        estadoAnterior: "Asignado",
-        estadoNuevo: "Asignado",
-        valorAnterior: asignacionActual.colaborador,
-        valorNuevo: nuevoColaborador.trim(),
-        responsableAnterior: asignacionActual.colaborador,
-        responsableNuevo: nuevoColaborador.trim(),
-        idUsuario: usuario?.id_usuario ?? null,
-        motivo: motivoFinalizacion.trim(),
-        observaciones: observacionesFinalizacion.trim(),
-      });
+      id_usuario_recepcion:
+        tipoFinalizacion === "Recepción física por TI"
+          ? Number(usuario.id_usuario)
+          : null,
 
-      setMovimientosKardex((actuales) => [
-        ...actuales,
-        nuevoMovimiento,
-      ]);
-    }
+      condicionRecepcion:
+        tipoFinalizacion === "Recepción física por TI"
+          ? condicionRecepcion
+          : null,
+    });
 
-    // Recepción física por TI.
+    // Consultar nuevamente las asignaciones y el Kardex.
+    const [
+      asignacionesActualizadas,
+      movimientosActualizados,
+    ] = await Promise.all([
+      obtenerAsignaciones(),
+      obtenerMovimientosKardex(),
+    ]);
+
+    // Actualizar la información que aparece en pantalla.
+    setAsignaciones(asignacionesActualizadas);
+    setMovimientosKardex(movimientosActualizados);
+
+    // Actualizar el estado del equipo si fue recibido por TI.
     if (tipoFinalizacion === "Recepción física por TI") {
       const nuevoEstado =
         condicionRecepcion === "Dañado"
           ? "En mantenimiento"
           : "Disponible";
 
-      setAsignaciones((actuales) =>
-        actuales.map((elemento) =>
-          elemento.id === asignacionActual.id
-            ? asignacionFinalizada
-            : elemento
-        )
-      );
-
       setEquipos((actuales) =>
-        actuales.map((elemento) =>
-          elemento.numero_inventario ===
-          asignacionActual.numeroInventario
+        actuales.map((equipo) =>
+          Number(equipo.id_activo) === Number(asignacionActual.idActivo)
             ? {
-                ...elemento,
+                ...equipo,
                 estado_activo: nuevoEstado,
                 id_estado_activo:
                   nuevoEstado === "Disponible" ? 7 : 9,
               }
-            : elemento
+            : equipo
         )
       );
-
-      const nuevoMovimiento = crearEventoKardex({
-        equipo,
-        tipoEvento: "Recepción física por TI",
-        fecha: fechaFinalizacion,
-        descripcion: `Recepción física del activo ${equipo.numero_inventario} por el área de TI. Condición: ${condicionRecepcion}.`,
-        estadoAnterior: "Asignado",
-        estadoNuevo: nuevoEstado,
-        valorAnterior: asignacionActual.colaborador,
-        valorNuevo: "Área de TI",
-        responsableAnterior: asignacionActual.colaborador,
-        responsableNuevo: "Área de TI",
-        usuarioRecepcion: usuarioRecepcionFinalizacion.trim(),
-        idUsuario: usuario?.id_usuario ?? null,
-        motivo: motivoFinalizacion.trim(),
-        condicionRecepcion,
-        observaciones: observacionesFinalizacion.trim(),
-      });
-
-      setMovimientosKardex((actuales) => [
-        ...actuales,
-        nuevoMovimiento,
-      ]);
     }
 
     cerrarFinalizacion();
-  };
+    setMensaje("La operación se guardó correctamente.");
+
+  } catch (error) {
+    console.error("Error al finalizar la asignación:", error);
+
+    setMensaje(
+      error.message || "No fue posible guardar los cambios."
+    );
+  }
+};
 
   // Filtrar asignaciones.
   const asignacionesFiltradas = asignaciones.filter((asignacion) => {
@@ -911,38 +843,40 @@ function Asignaciones({
               </div>
 
               {formularioFinalizacion.tipoFinalizacion ===
-                "Reasignación directa" && (
-                <div className="asignaciones-campo-completo">
-                  <label>Nombre del nuevo colaborador *</label>
+  "Reasignación directa" && (
+  <div className="asignaciones-campo-completo">
+    <label>Seleccionar nuevo colaborador *</label>
 
-                  <input
-                    type="text"
-                    name="nuevoColaborador"
-                    value={formularioFinalizacion.nuevoColaborador}
-                    onChange={actualizarCampoFinalizacion}
-                    placeholder="Nombre del nuevo colaborador"
-                    required
-                  />
-                </div>
-              )}
+    <select
+      name="nuevoColaborador"
+      value={formularioFinalizacion.nuevoColaborador}
+      onChange={actualizarCampoFinalizacion}
+      required
+    >
+      <option value="">Selecciona un colaborador</option>
+
+      {colaboradores.map((colaborador) => (
+        <option
+          key={colaborador.id_colaborador}
+          value={colaborador.id_colaborador}
+        >
+          {colaborador.nombre} {colaborador.apellidos}
+        </option>
+      ))}
+    </select>
+  </div>
+)}
 
               {formularioFinalizacion.tipoFinalizacion ===
                 "Recepción física por TI" && (
                 <div className="asignaciones-form-grid">
-                  <div>
-                    <label>Usuario de TI que recibe *</label>
+                 <div><label>Usuario de TI que recibe</label>
 
-                    <input
-                      type="text"
-                      name="usuarioRecepcionFinalizacion"
-                      value={
-                        formularioFinalizacion.usuarioRecepcionFinalizacion
-                      }
-                      onChange={actualizarCampoFinalizacion}
-                      placeholder="Nombre de quien recibe"
-                      required
-                    />
-                  </div>
+                <input type="text" value={usuario? `${usuario.nombre} ${usuario.apellidos} (${usuario.nombre_usuario})`: "No hay usuario identificado"
+                }
+                disabled
+                />
+                </div>
 
                   <div>
                     <label>Condición del equipo al recibirlo *</label>

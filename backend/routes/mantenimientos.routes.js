@@ -1,4 +1,3 @@
-
 const express = require("express");
 const router = express.Router();
 const { sql } = require("../config/database");
@@ -122,8 +121,6 @@ router.post("/", async (req, res) => {
     });
   }
 });
-
-// Actualizar mantenimiento
 
 // Actualizar mantenimiento
 router.put("/:id", async (req, res) => {

@@ -1,8 +1,10 @@
 import { useState } from "react";
+import { registrarGasto } from "../services/gastosService";
 import "./Gastos.css";
 
 function Gastos({
   equipos = [],
+  mantenimientos = [],
   gastosMantenimiento = [],
   setGastosMantenimiento,
   setMovimientosKardex = () => {},
@@ -10,6 +12,7 @@ function Gastos({
   const fechaActual = new Date().toISOString().split("T")[0];
 
   const gastoInicial = {
+    id_mantenimiento: "",
     id_activo: "",
     tipo_gasto: "REFACCION",
     concepto: "",
@@ -34,16 +37,31 @@ function Gastos({
     currency: "MXN",
   });
 
-  // Actualiza los campos del formulario.
+    // Actualiza los campos del formulario.
   const actualizarCampoGasto = (e) => {
     const { name, value, type, checked } = e.target;
+
+    if (name === "id_mantenimiento") {
+      const mantenimientoSeleccionado = mantenimientos.find(
+        (mantenimiento) => String(mantenimiento.id) === String(value)
+      );
+
+      setFormularioGasto((anterior) => ({
+        ...anterior,
+        id_mantenimiento: value,
+        id_activo: mantenimientoSeleccionado
+          ? String(mantenimientoSeleccionado.equipoId || "")
+          : anterior.id_activo,
+      }));
+
+      return;
+    }
 
     setFormularioGasto((anterior) => ({
       ...anterior,
       [name]: type === "checkbox" ? checked : value,
     }));
   };
-
   // Calcula los importes del gasto.
   const cantidad = Number(formularioGasto.cantidad) || 0;
   const costoUnitario = Number(formularioGasto.costo_unitario) || 0;
@@ -59,28 +77,24 @@ function Gastos({
 
   const importeEmpresa = Math.max(0, importeTotal - garantia);
 
-  // Registra el gasto.
-  const agregarGasto = (e) => {
-    e.preventDefault();
+// Registra el gasto.
+const agregarGasto = async (e) => {
+  e.preventDefault();
 
-    if (!formularioGasto.concepto.trim()) {
-      alert("Ingresa el concepto del gasto.");
-      return;
-    }
-
-    if (
-        !Number.isFinite(cantidad) ||
-        !Number.isFinite(costoUnitario) ||
-        !Number.isFinite(descuento) ||
-        !Number.isFinite(impuestos) ||
-        cantidad <= 0 ||
-        costoUnitario < 0 ||
-        descuento < 0 ||
-        impuestos < 0
-        ) {
-        alert("Verifica la cantidad y los importes. No se permiten valores negativos ni datos inválidos.");
-  return;
-}
+  if (
+    !Number.isFinite(cantidad) ||
+    !Number.isFinite(costoUnitario) ||
+    !Number.isFinite(descuento) ||
+    !Number.isFinite(impuestos) ||
+    cantidad <= 0 ||
+    costoUnitario < 0 ||
+    descuento < 0 ||
+    impuestos < 0 ||
+    descuento > subtotal
+  ) {
+    alert("Verifica los importes. El descuento no puede ser mayor que el subtotal y no se permiten valores negativos.");
+    return;
+  }
 
     if (
         !Number.isFinite(garantia) ||
@@ -91,11 +105,8 @@ function Gastos({
     return;
     }
 
-    const idGasto = Date.now();
-
-    const nuevoGasto = {
-      id: idGasto,
-      id_mantenimiento: null,
+        const datosGasto = {
+      id_mantenimiento: formularioGasto.id_mantenimiento || null,
       id_activo: formularioGasto.id_activo || null,
       tipo_gasto: formularioGasto.tipo_gasto,
       concepto: formularioGasto.concepto.trim(),
@@ -103,16 +114,32 @@ function Gastos({
       cantidad,
       unidad_medida: formularioGasto.unidad_medida,
       costo_unitario: costoUnitario,
-      subtotal,
       descuento,
       importe_impuesto: impuestos,
-      importe_total: importeTotal,
-      importe_empresa: importeEmpresa,
       moneda: formularioGasto.moneda,
       fecha_gasto: formularioGasto.fecha_gasto,
       numero_factura: formularioGasto.numero_factura.trim(),
       cubierto_garantia: formularioGasto.cubierto_garantia,
       importe_cubierto_garantia: garantia,
+    };
+
+    let resultado;
+
+    try {
+      resultado = await registrarGasto(datosGasto);
+    } catch (error) {
+      alert(error.message || "No se pudo guardar el gasto.");
+      return;
+    }
+
+    const idGasto = resultado.id;
+
+    const nuevoGasto = {
+      id: idGasto,
+      ...datosGasto,
+      subtotal,
+      importe_total: resultado.importe_total,
+      importe_empresa: resultado.importe_empresa,
       estado: "REGISTRADO",
     };
 
@@ -121,7 +148,7 @@ function Gastos({
       nuevoGasto,
     ]);
 
-    // Si el gasto está relacionado con un activo, genera un evento en su Kardex.
+    // Si el gasto está relacionado con un activo, genera un movimiento en el kardex que se registra
     if (nuevoGasto.id_activo) {
       const equipoRelacionado = equipos.find(
         (equipo) =>
@@ -286,7 +313,27 @@ function Gastos({
                     placeholder="Describe los detalles de la compra..."
                   />
                 </div>
+                                <div className="gastos-form-group">
+                  <label>Mantenimiento relacionado</label>
+                  <select
+                    name="id_mantenimiento"
+                    value={formularioGasto.id_mantenimiento}
+                    onChange={actualizarCampoGasto}
+                  >
+                    <option value="">Sin mantenimiento relacionado</option>
 
+                    {mantenimientos.map((mantenimiento) => (
+                      <option
+                        key={mantenimiento.id}
+                        value={mantenimiento.id}
+                      >
+                        {mantenimiento.numeroInventario || "Sin equipo"} -{" "}
+                        {mantenimiento.tipoMantenimiento || "Mantenimiento"} -{" "}
+                        {mantenimiento.estadoMantenimiento || ""}
+                      </option>
+                    ))}
+                  </select>
+                </div>
                 <div className="gastos-form-group">
                   <label>Cantidad</label>
                   <input
@@ -471,7 +518,13 @@ function Gastos({
                   <th>Equipo relacionado</th>
                   <th>Cantidad</th>
                   <th>Costo unitario</th>
+                  <th>Subtotal</th>
+                  <th>Descuento</th>
+                  <th>Impuestos</th>
                   <th>Importe total</th>
+                  <th>Cubierto por garantía</th>
+                  <th>Pagado por empresa</th>
+                  <th>Estado</th>
                 </tr>
               </thead>
 
@@ -488,11 +541,12 @@ function Gastos({
                       <td>{gasto.concepto}</td>
                       <td>{gasto.tipo_gasto}</td>
                       <td>
-                        {equipoRelacionado
-                          ? equipoRelacionado.numero_inventario ||
-                            equipoRelacionado.numeroInventario ||
-                            equipoRelacionado.id
-                          : "Compra general de TI"}
+                      {gasto.numero_inventario ||
+                      (equipoRelacionado
+                      ? equipoRelacionado.numero_inventario ||
+                      equipoRelacionado.numeroInventario ||
+                      equipoRelacionado.id
+                      : "Compra general de TI")}
                       </td>
                       <td>
                         {gasto.cantidad} {gasto.unidad_medida || ""}
@@ -503,10 +557,26 @@ function Gastos({
                         )}
                       </td>
                       <td>
-                        {formatoMoneda.format(
-                          Number(gasto.importe_total) || 0
-                        )}
+                      {formatoMoneda.format(Number(gasto.subtotal) || 0)}
                       </td>
+                      <td>
+                     {formatoMoneda.format(Number(gasto.descuento) || 0)}
+                    </td>
+                    <td>
+                    { formatoMoneda.format(Number(gasto.importe_impuesto) || 0)}
+                    </td>
+                    <td>
+                    {formatoMoneda.format(Number(gasto.importe_total) || 0)}
+                    </td>
+                    <td>
+                    {formatoMoneda.format(Number(gasto.importe_cubierto_garantia) || 0)}
+                    </td>
+                    <td>
+                    {formatoMoneda.format(Number(gasto.importe_empresa) || 0)}
+                    </td>
+                  <td>
+                  {gasto.estado || "REGISTRADO"}
+                  </td>
                     </tr>
                   );
                 })}

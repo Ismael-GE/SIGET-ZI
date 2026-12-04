@@ -10,7 +10,7 @@ export const obtenerMantenimientos = async () => {
     throw new Error(datos.mensaje || "Error al consultar mantenimientos.");
   }
 
-  return datos.map((m) => ({
+  return (Array.isArray(datos) ? datos : datos.value || []).map((m) => ({
     ...m,
     id: m.id_mantenimiento,
     equipoId: m.id_activo,
