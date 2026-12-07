@@ -65,52 +65,46 @@ router.get("/", async (req, res) => {
     }
 });
 
-// ============================================
-// CONSULTAR MOVIMIENTOS DEL KARDEX
-// ============================================
-router.get("/kardex", async (req, res) => {
-    try {
-        const pool = await sql.connect();
 
-        const resultado = await pool.request().query(`
-            SELECT
-                e.id_evento,
-                e.id_activo,
-                a.numero_inventario,
-                e.id_tipo_evento,
-                t.nombre AS tipo_evento,
-                e.id_usuario,
-                us.nombre_usuario,
-                e.fecha_evento,
-                e.descripcion,
-                e.estado_anterior,
-                e.estado_nuevo,
-                e.valor_anterior,
-                e.valor_nuevo,
-                e.observaciones
-            FROM dbo.SIS_EVENTO_ACTIVO e
-            INNER JOIN dbo.SIS_ACTIVO a
-                ON e.id_activo = a.id_activo
-            INNER JOIN dbo.CAT_TIPO_EVENTO t
-                ON e.id_tipo_evento = t.id_tipo_evento
-            INNER JOIN dbo.SIS_USUARIO us
-                ON e.id_usuario = us.id_usuario
-            ORDER BY e.fecha_evento DESC, e.id_evento DESC;
-        `);
+// Consultar los movimientos registrados en el Kardex.
+export const obtenerMovimientosKardex = async () => {
+  const respuesta = await fetch(`${API_URL}/kardex`);
 
-        return res.json({
-            mensaje: "Movimientos consultados correctamente",
-            movimientos: resultado.recordset
-        });
+  const datos = await procesarRespuesta(
+    respuesta,
+    "No fue posible consultar el Kardex"
+  );
 
-    } catch (error) {
-        console.error("Error al consultar Kardex:", error.message);
+  return (datos.movimientos || []).map((movimiento) => ({
+    ...movimiento,
 
-        return res.status(500).json({
-            mensaje: "Error al consultar los movimientos del Kardex"
-        });
-    }
-});
+    id: movimiento.id_evento,
+    idActivo: movimiento.id_activo,
+    numeroInventario: movimiento.numero_inventario,
+
+    idTipoEvento: movimiento.id_tipo_evento,
+    tipoEvento: movimiento.tipo_evento,
+    tipoMovimiento: movimiento.tipo_evento,
+
+    idUsuario: movimiento.id_usuario,
+    usuario: movimiento.nombre_usuario,
+    usuarioRegistro: movimiento.nombre_usuario,
+
+    fecha: movimiento.fecha_evento,
+    fechaMovimiento: movimiento.fecha_evento,
+
+    descripcion: movimiento.descripcion,
+
+    estadoAnterior: movimiento.estado_anterior,
+    estadoNuevo: movimiento.estado_nuevo,
+
+    valorAnterior: movimiento.valor_anterior,
+    valorNuevo: movimiento.valor_nuevo,
+
+    observaciones: movimiento.observaciones,
+  }));
+};
+
 
 // ============================================
 // REGISTRAR UNA NUEVA ASIGNACIÓN

@@ -244,4 +244,207 @@ router.get("/colaboradores", async (req, res) => {
 });
 
 
+// =============================================
+// CONSULTAR TODAS LAS CATEGORÍAS
+// =============================================
+router.get("/categorias", async (req, res) => {
+    try {
+        const pool = await sql.connect();
+
+        const resultado = await pool.request().query(`
+            SELECT
+                id_tipo_activo,
+                categoria,
+                habilitado
+            FROM dbo.CAT_TIPO_ACTIVO
+            ORDER BY categoria;
+        `);
+
+        res.json(resultado.recordset);
+
+    } catch (error) {
+        console.error("Error al consultar categorías:", error.message);
+
+        res.status(500).json({
+            mensaje: "Error al consultar las categorías."
+        });
+    }
+});
+
+// =============================================
+// REGISTRAR CATEGORÍA
+// =============================================
+router.post("/categorias", async (req, res) => {
+    try {
+        const nombre = req.body.categoria?.trim();
+
+        if (!nombre) {
+            return res.status(400).json({
+                mensaje: "Escribe el nombre de la categoría."
+            });
+        }
+
+        if (nombre.length > 100) {
+            return res.status(400).json({
+                mensaje: "El nombre no puede superar los 100 caracteres."
+            });
+        }
+
+        const pool = await sql.connect();
+
+        const resultado = await pool.request()
+            .input("categoria", sql.NVarChar(100), nombre)
+            .query(`
+                INSERT INTO dbo.CAT_TIPO_ACTIVO (categoria)
+                OUTPUT
+                    INSERTED.id_tipo_activo,
+                    INSERTED.categoria,
+                    INSERTED.habilitado
+                VALUES (@categoria);
+            `);
+
+        res.status(201).json({
+            mensaje: "Categoría registrada correctamente.",
+            categoria: resultado.recordset[0]
+        });
+
+    } catch (error) {
+        console.error("Error al registrar categoría:", error.message);
+
+        if (error.number === 2627 || error.number === 2601) {
+            return res.status(409).json({
+                mensaje: "Ya existe una categoría con ese nombre."
+            });
+        }
+
+        res.status(500).json({
+            mensaje: "Error al registrar la categoría."
+        });
+    }
+});
+
+// =============================================
+// ACTUALIZAR CATEGORÍA
+// =============================================
+router.put("/categorias/:id", async (req, res) => {
+    try {
+        const { id } = req.params;
+        const nombre = req.body.categoria?.trim();
+
+        if (!/^\d+$/.test(id)) {
+            return res.status(400).json({
+                mensaje: "El identificador de la categoría no es válido."
+            });
+        }
+
+        if (!nombre) {
+            return res.status(400).json({
+                mensaje: "Escribe el nombre de la categoría."
+            });
+        }
+
+        if (nombre.length > 100) {
+            return res.status(400).json({
+                mensaje: "El nombre no puede superar los 100 caracteres."
+            });
+        }
+
+        const pool = await sql.connect();
+
+        const resultado = await pool.request()
+            .input("id", sql.BigInt, id)
+            .input("categoria", sql.NVarChar(100), nombre)
+            .query(`
+                UPDATE dbo.CAT_TIPO_ACTIVO
+                SET categoria = @categoria
+                OUTPUT
+                    INSERTED.id_tipo_activo,
+                    INSERTED.categoria,
+                    INSERTED.habilitado
+                WHERE id_tipo_activo = @id;
+            `);
+
+        if (resultado.recordset.length === 0) {
+            return res.status(404).json({
+                mensaje: "No se encontró la categoría."
+            });
+        }
+
+        res.json({
+            mensaje: "Categoría actualizada correctamente.",
+            categoria: resultado.recordset[0]
+        });
+
+    } catch (error) {
+        console.error("Error al actualizar categoría:", error.message);
+
+        if (error.number === 2627 || error.number === 2601) {
+            return res.status(409).json({
+                mensaje: "Ya existe una categoría con ese nombre."
+            });
+        }
+
+        res.status(500).json({
+            mensaje: "Error al actualizar la categoría."
+        });
+    }
+});
+
+// =============================================
+// HABILITAR O DESHABILITAR CATEGORÍA
+// =============================================
+router.patch("/categorias/:id/estado", async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { habilitado } = req.body;
+
+        if (!/^\d+$/.test(id)) {
+            return res.status(400).json({
+                mensaje: "El identificador de la categoría no es válido."
+            });
+        }
+
+        if (typeof habilitado !== "boolean") {
+            return res.status(400).json({
+                mensaje: "El estado de la categoría no es válido."
+            });
+        }
+
+        const pool = await sql.connect();
+
+        const resultado = await pool.request()
+            .input("id", sql.BigInt, id)
+            .input("habilitado", sql.Bit, habilitado)
+            .query(`
+                UPDATE dbo.CAT_TIPO_ACTIVO
+                SET habilitado = @habilitado
+                OUTPUT
+                    INSERTED.id_tipo_activo,
+                    INSERTED.categoria,
+                    INSERTED.habilitado
+                WHERE id_tipo_activo = @id;
+            `);
+
+        if (resultado.recordset.length === 0) {
+            return res.status(404).json({
+                mensaje: "No se encontró la categoría."
+            });
+        }
+
+        res.json({
+            mensaje: habilitado
+                ? "Categoría habilitada correctamente."
+                : "Categoría deshabilitada correctamente.",
+            categoria: resultado.recordset[0]
+        });
+
+    } catch (error) {
+        console.error("Error al cambiar estado de categoría:", error.message);
+
+        res.status(500).json({
+            mensaje: "Error al cambiar el estado de la categoría."
+        });
+    }
+});
+
 module.exports = router;

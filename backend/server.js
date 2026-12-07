@@ -15,6 +15,9 @@ const mantenimientosRoutes = require("./routes/mantenimientos.routes");
 const incidenciasRoutes = require("./routes/incidencias.routes");
 const gastosRoutes = require("./routes/gastos.routes");
 const asignacionesRoutes = require("./routes/asignaciones.routes");
+const componentesRoutes = require("./routes/componentes.routes");
+const categoriasRoutes = require("./routes/categorias.routes");
+
 const app = express();
 
 // Configuración general
@@ -32,16 +35,21 @@ app.use("/api/mantenimientos", mantenimientosRoutes);
 app.use("/api/incidencias", incidenciasRoutes);
 app.use("/api/gastos", gastosRoutes);
 app.use("/api/asignaciones", asignacionesRoutes);
+app.use("/api/componentes", componentesRoutes);
+app.use("/api/categorias", categoriasRoutes);
+
 // Ruta principal de prueba
 app.get("/", (req, res) => {
     res.send("Backend de SIGET-ZI funcionando correctamente");
 });
+
 // Ruta temporal para comprobar proveedores
 app.get("/api/proveedores/prueba", (req, res) => {
     res.json({
         mensaje: "La ruta de proveedores está cargada correctamente."
     });
 });
+
 // Puerto del servidor
 const PORT = process.env.PORT || 3000;
 
@@ -54,6 +62,7 @@ const startServer = async () => {
             console.log(`Servidor SIGET-ZI funcionando en http://localhost:${PORT}`);
             console.log("Ruta de autenticación disponible en /api/auth/login");
             console.log("Ruta de proveedores disponible en /api/proveedores");
+            console.log("Ruta de categorías disponible en /api/categorias");
         });
 
     } catch (error) {

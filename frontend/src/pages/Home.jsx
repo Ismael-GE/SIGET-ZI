@@ -1,5 +1,7 @@
+
 import { useEffect, useState } from "react";
 import "./Home.css";
+
 import Activos from "../components/Activos";
 import Categorias from "../components/Categorias";
 import ComponentesActivos from "../components/ComponentesActivos";
@@ -20,33 +22,30 @@ import InstalacionesSoftware from "../components/InstalacionesSoftware";
 import Auditoria from "../components/Auditoria";
 import Reportes from "../components/Reportes";
 import Configuracion from "../components/Configuracion";
+
 import {
   obtenerActivos,
   obtenerCatalogosActivos,
 } from "../services/activosService";
-import {
-  obtenerProveedores,
-} from "../services/proveedoresService";
-import {
-  obtenerGarantias,
-} from "../services/garantiasService";
-import {
-  obtenerMantenimientos,
-} from "../services/mantenimientosService";
-import {
-  obtenerGastos,
-} from "../services/gastosService";
-import {
-  obtenerIncidencias,
-} from "../services/incidenciasService";
+
+import { obtenerProveedores } from "../services/proveedoresService";
+import { obtenerGarantias } from "../services/garantiasService";
+import { obtenerMantenimientos } from "../services/mantenimientosService";
+import { obtenerGastos } from "../services/gastosService";
+import { obtenerIncidencias } from "../services/incidenciasService";
+
 import {
   obtenerAsignaciones,
   obtenerMovimientosKardex,
 } from "../services/asignacionesService";
+
+import { obtenerComponentes } from "../services/componenteService";
+
 import {
   obtenerRoles,
   obtenerPermisosPorRol,
 } from "../services/rolesService";
+
 import {
   obtenerDirecciones,
   obtenerDepartamentos,
@@ -54,7 +53,9 @@ import {
   obtenerUbicaciones,
   obtenerTiposComponentes,
   obtenerColaboradores,
+  obtenerCategorias,
 } from "../services/catalogosService";
+
 function Home({ usuario, onLogout }) {
   // Controla qué pantalla se muestra.
   const [vista, setVista] = useState("inicio");
@@ -62,140 +63,16 @@ function Home({ usuario, onLogout }) {
   // Estados generales del sistema.
   const [equipos, setEquipos] = useState([]);
   const [estadosActivos, setEstadosActivos] = useState([]);
+  const [categorias, setCategorias] = useState([]);
   const [tiposComponentes, setTiposComponentes] = useState([]);
-  // Catálogos de ubicación provenientes de SQL Server.
-const [direccionesInventario, setDireccionesInventario] = useState([]);
-const [departamentosInventario, setDepartamentosInventario] = useState([]);
-const [sedesInventario, setSedesInventario] = useState([]);
-const [ubicacionesInventario, setUbicacionesInventario] = useState([]);
-  // Cargar activos y catálogos desde SQL Server al iniciar.
 
-  // Cargar activos y catálogos desde SQL Server al iniciar.
+  // Catálogos de ubicación.
+  const [direccionesInventario, setDireccionesInventario] = useState([]);
+  const [departamentosInventario, setDepartamentosInventario] = useState([]);
+  const [sedesInventario, setSedesInventario] = useState([]);
+  const [ubicacionesInventario, setUbicacionesInventario] = useState([]);
 
-useEffect(() => {
-  const cargarDatos = async () => {
-    try {
-      const [
-      datosActivos,
-       catalogos,
-       datosDirecciones,
-       datosDepartamentos,
-       datosSedes,
-       datosUbicaciones,
-       datosProveedores,
-       datosGarantias,
-       datosMantenimientos,
-       datosGastos,
-       datosIncidencias,
-       datosTiposComponentes,
-       datosColaboradores,
-       datosRoles,
-       datosAsignaciones,
-       datosMovimientosKardex,
-      ] = await Promise.all([
-        obtenerAsignaciones(),
-       obtenerMovimientosKardex(),
-        obtenerActivos(),
-        obtenerCatalogosActivos(),
-        obtenerDirecciones(),
-        obtenerDepartamentos(),
-        obtenerSedes(),
-        obtenerUbicaciones(),
-        obtenerProveedores(),
-        obtenerGarantias(),
-        obtenerMantenimientos(),
-        obtenerGastos(),
-        obtenerIncidencias(),
-        obtenerTiposComponentes(),
-        obtenerColaboradores(),
-        obtenerRoles(),
-      ]);
-
-  
-      // Activos y sus catálogos.
-      setEquipos(datosActivos);
-      setAsignaciones(datosAsignaciones);
-      setMovimientosKardex(datosMovimientosKardex);
-      setCategorias(catalogos.tipos);
-      setEstadosActivos(catalogos.estados);
-
-      // Catálogos de ubicación.
-      setDireccionesInventario(datosDirecciones);
-      setDepartamentosInventario(datosDepartamentos);
-      setSedesInventario(datosSedes);
-      setUbicacionesInventario(datosUbicaciones);
-      setProveedores(datosProveedores);
-      setGarantias(datosGarantias);
-      setMantenimientos(datosMantenimientos);
-      setGastosMantenimiento(datosGastos);
-      setIncidencias(datosIncidencias);
-      setTiposComponentes(datosTiposComponentes);
-      setColaboradores(datosColaboradores);
-
-    const rolesConPermisos = await Promise.all(
-   datosRoles.map(async (rol) => {
-    const permisosSQL = await obtenerPermisosPorRol(rol.id_rol);
-
-    const permisosAgrupados = {};
-
-    permisosSQL.forEach((permiso) => {
-      const partes = permiso.codigo.split("_");
-      const accion = partes.pop();
-
-      const codigoModulo = partes.join("_");
-
-      const equivalencias = {
-        CATEGORIAS: "Categorías",
-        AUDITORIA: "Auditoría",
-        CONFIGURACION: "Configuración",
-        GARANTIAS: "Garantías",
-        CONFIGURACION_DE_RED: "Configuración de red",
-      };
-
-      const modulo = equivalencias[codigoModulo] ||
-        permiso.modulo;
-
-      if (!permisosAgrupados[modulo]) {
-        permisosAgrupados[modulo] = [];
-      }
-
-      if (permiso.autorizado && !permisosAgrupados[modulo].includes(
-        accion.charAt(0) + accion.slice(1).toLowerCase()
-      )) {
-        permisosAgrupados[modulo].push(
-          accion.charAt(0) + accion.slice(1).toLowerCase()
-        );
-      }
-    });
-
-    return {
-      id: rol.id_rol,
-      nombre: rol.nombre,
-      descripcion: rol.descripcion,
-      habilitado: rol.habilitado,
-      protegido: rol.nombre.toLowerCase() === "administrador",
-      permisos: permisosAgrupados,
-    };
-  })
-);
-
-    setRoles(rolesConPermisos);
-
-      console.log("Activos cargados:", datosActivos.length);
-      console.log("Tipos de activos:", catalogos.tipos.length);
-      console.log("Estados de activos:", catalogos.estados.length);
-      console.log("Direcciones:", datosDirecciones.length);
-      console.log("Departamentos:", datosDepartamentos.length);
-      console.log("Sedes:", datosSedes.length);
-      console.log("Ubicaciones:", datosUbicaciones.length);
-
-    } catch (error) {
-      console.error("Error al cargar datos desde SQL Server:", error);
-    }
-  };
-
-  cargarDatos();
-}, []);
+  // Estados de los módulos.
   const [asignaciones, setAsignaciones] = useState([]);
   const [asignacionesSoftware, setAsignacionesSoftware] = useState([]);
   const [instalacionesSoftware, setInstalacionesSoftware] = useState([]);
@@ -209,38 +86,158 @@ useEffect(() => {
   const [colaboradores, setColaboradores] = useState([]);
   const [ubicaciones, setUbicaciones] = useState([]);
   const [usuarios, setUsuarios] = useState([]);
-
-  // Estado centralizado de los registros de auditoría.
   const [registrosAuditoria, setRegistrosAuditoria] = useState([]);
+  const [roles, setRoles] = useState([]);
 
-  // El sistema comienza sin roles registrados.
-const [roles, setRoles] = useState([]);
-
-  // Los departamentos se conectarán posteriormente con su catálogo.
+  // Departamentos utilizados por el módulo de colaboradores.
   const [departamentos] = useState([]);
 
+  // Cargar información desde el backend.
+  useEffect(() => {
+    const cargarDatos = async () => {
+      try {
+        const [
+          datosActivos,
+          catalogos,
+          datosDirecciones,
+          datosDepartamentos,
+          datosSedes,
+          datosUbicaciones,
+          datosProveedores,
+          datosGarantias,
+          datosMantenimientos,
+          datosGastos,
+          datosIncidencias,
+          datosTiposComponentes,
+          datosColaboradores,
+          datosRoles,
+          datosAsignaciones,
+          datosMovimientosKardex,
+          datosComponentes,
+          datosCategorias,
+        ] = await Promise.all([
+          obtenerActivos(),
+          obtenerCatalogosActivos(),
+          obtenerDirecciones(),
+          obtenerDepartamentos(),
+          obtenerSedes(),
+          obtenerUbicaciones(),
+          obtenerProveedores(),
+          obtenerGarantias(),
+          obtenerMantenimientos(),
+          obtenerGastos(),
+          obtenerIncidencias(),
+          obtenerTiposComponentes(),
+          obtenerColaboradores(),
+          obtenerRoles(),
+          obtenerAsignaciones(),
+          obtenerMovimientosKardex(),
+          obtenerComponentes(),
+          obtenerCategorias(),
+        ]);
 
-// Categorías iniciales del inventario.
-const categoriasIniciales = [
-  { id_tipo_activo: 1, categoria: "Computadora", habilitado: true },
-  { id_tipo_activo: 3, categoria: "Impresora", habilitado: true },
-  { id_tipo_activo: 4, categoria: "Monitor", habilitado: true },
-  { id_tipo_activo: 5, categoria: "Lector de código de barras", habilitado: true },
-  { id_tipo_activo: 6, categoria: "Dispositivo móvil", habilitado: true },
-  { id_tipo_activo: 7, categoria: "Equipo de red", habilitado: true },
-  { id_tipo_activo: 8, categoria: "Software y licenciamiento", habilitado: true },
-  { id_tipo_activo: 9, categoria: "Refacción y accesorio", habilitado: true },
-  { id_tipo_activo: 10, categoria: "Tablet", habilitado: true },
-  
-];
+        // Activos y catálogos.
+        setEquipos(datosActivos);
+        setAsignaciones(datosAsignaciones);
+        setMovimientosKardex(datosMovimientosKardex);
+        setCategorias(datosCategorias);
+        setEstadosActivos(catalogos.estados);
 
-  const [categorias, setCategorias] = useState([]);
+        // Catálogos de ubicación.
+        setDireccionesInventario(datosDirecciones);
+        setDepartamentosInventario(datosDepartamentos);
+        setSedesInventario(datosSedes);
+        setUbicacionesInventario(datosUbicaciones);
+
+        // Información de los módulos.
+        setProveedores(datosProveedores);
+        setGarantias(datosGarantias);
+        setMantenimientos(datosMantenimientos);
+        setGastosMantenimiento(datosGastos);
+        setIncidencias(datosIncidencias);
+        setTiposComponentes(datosTiposComponentes);
+        setColaboradores(datosColaboradores);
+        setComponentes(datosComponentes);
+
+        // Consultar los permisos de cada rol.
+        const rolesConPermisos = await Promise.all(
+          datosRoles.map(async (rol) => {
+            const permisosSQL = await obtenerPermisosPorRol(rol.id_rol);
+
+            const permisosAgrupados = {};
+
+            permisosSQL.forEach((permiso) => {
+              const partes = permiso.codigo.split("_");
+              const accion = partes.pop();
+              const codigoModulo = partes.join("_");
+
+              const equivalencias = {
+                CATEGORIAS: "Categorías",
+                AUDITORIA: "Auditoría",
+                CONFIGURACION: "Configuración",
+                GARANTIAS: "Garantías",
+                CONFIGURACION_DE_RED: "Configuración de red",
+              };
+
+              const modulo =
+                equivalencias[codigoModulo] || permiso.modulo;
+
+              if (!permisosAgrupados[modulo]) {
+                permisosAgrupados[modulo] = [];
+              }
+
+              const nombreAccion =
+                accion.charAt(0) + accion.slice(1).toLowerCase();
+
+              if (
+                permiso.autorizado &&
+                !permisosAgrupados[modulo].includes(nombreAccion)
+              ) {
+                permisosAgrupados[modulo].push(nombreAccion);
+              }
+            });
+
+            return {
+              id: rol.id_rol,
+              nombre: rol.nombre,
+              descripcion: rol.descripcion,
+              habilitado: rol.habilitado,
+              protegido:
+                rol.nombre.toLowerCase() === "administrador",
+              permisos: permisosAgrupados,
+            };
+          })
+        );
+
+        setRoles(rolesConPermisos);
+
+        // Información de control.
+        console.log("Activos cargados:", datosActivos.length);
+        console.log("Tipos de activos:", catalogos.tipos.length);
+        console.log("Estados de activos:", catalogos.estados.length);
+        console.log("Categorías:", datosCategorias.length);
+        console.log("Direcciones:", datosDirecciones.length);
+        console.log("Departamentos:", datosDepartamentos.length);
+        console.log("Sedes:", datosSedes.length);
+        console.log("Ubicaciones:", datosUbicaciones.length);
+
+      } catch (error) {
+        console.error(
+          "Error al cargar datos desde SQL Server:",
+          error
+        );
+      }
+    };
+
+    cargarDatos();
+  }, []);
 
   // Indicadores del inventario.
   const totalEquipos = equipos.length;
 
   const totalGastos = gastosMantenimiento.reduce(
-    (total, gasto) => total + (Number(gasto.importe_empresa) || 0),
+    (total, gasto) =>
+      total + (Number(gasto.importe_empresa) || 0),
     0
   );
 
@@ -248,19 +245,24 @@ const categoriasIniciales = [
     (equipo) => equipo.estado_activo === "Asignado"
   ).length;
 
+  const equiposMantenimiento = equipos.filter(
+    (equipo) => equipo.estado_activo === "En mantenimiento"
+  ).length;
+
   // Indicadores de mantenimiento.
-const mantenimientosActivos = mantenimientos.filter(
-  (m) =>
-    m.estadoMantenimiento === "Pendiente" ||
-    m.estadoMantenimiento === "En proceso"
-).length;
+  const mantenimientosActivos = mantenimientos.filter(
+    (m) =>
+      m.estadoMantenimiento === "Pendiente" ||
+      m.estadoMantenimiento === "En proceso"
+  ).length;
 
-const mantenimientosFinalizados = mantenimientos.filter(
-  (m) => m.estadoMantenimiento === "Finalizado"
-).length;
+  const mantenimientosFinalizados = mantenimientos.filter(
+    (m) => m.estadoMantenimiento === "Finalizado"
+  ).length;
 
-const totalMantenimientos = mantenimientos.length;
+  const totalMantenimientos = mantenimientos.length;
 
+  // Indicadores de incidencias.
   const incidenciasAbiertas = incidencias.filter(
     (incidencia) =>
       incidencia.estado_incidencia === "Abierta" ||
@@ -356,7 +358,9 @@ const totalMantenimientos = mantenimientos.length;
           </a>
 
           <a
-            href="#asignaciones"className={vista === "asignaciones" ? "active" : ""} onClick={(e) => {
+            href="#asignaciones"
+            className={vista === "asignaciones" ? "active" : ""}
+            onClick={(e) => {
               e.preventDefault();
               setVista("asignaciones");
             }}
@@ -563,7 +567,7 @@ const totalMantenimientos = mantenimientos.length;
 
           <div className="home-user">
             <span className="user-avatar">
-            {(usuario?.nombre_usuario || "").charAt(0).toUpperCase()}
+              {(usuario?.nombre_usuario || "").charAt(0).toUpperCase()}
             </span>
 
             <div>
@@ -575,24 +579,27 @@ const totalMantenimientos = mantenimientos.length;
 
         {vista === "inventario" ? (
           <Activos
-          equipos={equipos}
-         setEquipos={setEquipos}
-          categorias={categorias}
-          estadosActivos={estadosActivos}
-         asignacionesSoftware={asignacionesSoftware}
-         usuario={usuario}
-         direccionesInventario={direccionesInventario}
-         departamentosInventario={departamentosInventario}
-         sedesInventario={sedesInventario}
-         ubicacionesInventario={ubicacionesInventario}
-         proveedores={proveedores}
-         setProveedores={setProveedores}
-        />
+            equipos={equipos}
+            setEquipos={setEquipos}
+            categorias={categorias.filter(
+              (categoria) => categoria.habilitado === true || categoria.habilitado === 1
+            )}
+            estadosActivos={estadosActivos}
+            asignacionesSoftware={asignacionesSoftware}
+            usuario={usuario}
+            direccionesInventario={direccionesInventario}
+            departamentosInventario={departamentosInventario}
+            sedesInventario={sedesInventario}
+            ubicacionesInventario={ubicacionesInventario}
+            proveedores={proveedores}
+            setProveedores={setProveedores}
+          />
         ) : vista === "componentes" ? (
           <ComponentesActivos
             equipos={equipos}
             componentes={componentes}
             setComponentes={setComponentes}
+            tiposComponentes={tiposComponentes}
           />
         ) : vista === "categorias" ? (
           <Categorias
@@ -604,13 +611,13 @@ const totalMantenimientos = mantenimientos.length;
             equipos={equipos}
             setEquipos={setEquipos}
             asignaciones={asignaciones}
-           setAsignaciones={setAsignaciones}
-           movimientosKardex={movimientosKardex}
-           setMovimientosKardex={setMovimientosKardex}
-           departamentosInventario={departamentosInventario}
-           ubicacionesInventario={ubicacionesInventario}
-           colaboradores={colaboradores}
-           usuario={usuario}
+            setAsignaciones={setAsignaciones}
+            movimientosKardex={movimientosKardex}
+            setMovimientosKardex={setMovimientosKardex}
+            departamentosInventario={departamentosInventario}
+            ubicacionesInventario={ubicacionesInventario}
+            colaboradores={colaboradores}
+            usuario={usuario}
           />
         ) : vista === "softwareLicencias" ? (
           <SoftwareLicencias
@@ -671,10 +678,10 @@ const totalMantenimientos = mantenimientos.length;
           />
         ) : vista === "garantias" ? (
           <Garantias
-           equipos={equipos}
-           proveedores={proveedores}
-           garantias={garantias}
-           setGarantias={setGarantias}
+            equipos={equipos}
+            proveedores={proveedores}
+            garantias={garantias}
+            setGarantias={setGarantias}
           />
         ) : vista === "configuracionRed" ? (
           <ConfiguracionRed equipos={equipos} />
@@ -714,7 +721,9 @@ const totalMantenimientos = mantenimientos.length;
                 ZERMAT INTERNACIONAL · TECNOLOGÍAS DE LA INFORMACIÓN
               </span>
 
-              <h2>¡Bienvenido, {usuario?.nombre || usuario?.nombre_usuario}!</h2>
+              <h2>
+                ¡Bienvenido, {usuario?.nombre || usuario?.nombre_usuario}!
+              </h2>
 
               <p>
                 Administra y consulta la información de los equipos
@@ -754,19 +763,19 @@ const totalMantenimientos = mantenimientos.length;
 
               <article className="summary-card">
                 <div className="card-top">
-               <span className="card-icon">⚙</span>
-               <span className="card-tag">Mantenimiento activo</span>
-               </div>
+                  <span className="card-icon">⚙</span>
+                  <span className="card-tag">Mantenimiento activo</span>
+                </div>
 
-              <h3>{mantenimientosActivos}</h3>
+                <h3>{mantenimientosActivos}</h3>
                 <p>Pendientes y en proceso</p>
-                </article>
+              </article>
 
               <article className="summary-card">
-              <div className="card-top">
-              <span className="card-icon">✓</span>
-              <span className="card-tag">Finalizados</span>
-               </div>
+                <div className="card-top">
+                  <span className="card-icon">✓</span>
+                  <span className="card-tag">Finalizados</span>
+                </div>
 
                 <h3>{mantenimientosFinalizados}</h3>
                 <p>Trabajos terminados</p>
@@ -774,13 +783,13 @@ const totalMantenimientos = mantenimientos.length;
 
               <article className="summary-card">
                 <div className="card-top">
-                <span className="card-icon">▤</span>
-                <span className="card-tag">Total de mantenimientos</span>
+                  <span className="card-icon">▤</span>
+                  <span className="card-tag">Total de mantenimientos</span>
                 </div>
 
                 <h3>{totalMantenimientos}</h3>
-                  <p>Registros históricos</p>
-                  </article>
+                <p>Registros históricos</p>
+              </article>
 
               <article className="summary-card">
                 <div className="card-top">

@@ -2,26 +2,47 @@
 import { useState } from "react";
 import "./ComponentesActivos.css";
 
+import {
+  obtenerComponentes,
+  registrarComponente,
+  actualizarComponente,
+  retirarComponente,
+} from "../services/componenteService";
+
+// Obtener la fecha local sin conversiones de horario.
+const obtenerFechaLocal = () => {
+  const hoy = new Date();
+  const anio = hoy.getFullYear();
+  const mes = String(hoy.getMonth() + 1).padStart(2, "0");
+  const dia = String(hoy.getDate()).padStart(2, "0");
+
+  return `${anio}-${mes}-${dia}`;
+};
+
 function ComponentesActivos({
   equipos = [],
   componentes = [],
   setComponentes,
+  tiposComponentes = [],
 }) {
   const formularioInicial = {
     id_activo: "",
-    tipo_componente: "",
+    id_tipo_componente: "",
     marca: "",
     modelo: "",
     numero_serie: "",
-    descripcion: "",
+    capacidad: "",
+    fecha_instalacion: obtenerFechaLocal(),
+    estado_componente: "Instalado",
+    observaciones: "",
   };
 
   const [busqueda, setBusqueda] = useState("");
   const [mostrarFormulario, setMostrarFormulario] = useState(false);
   const [formulario, setFormulario] = useState(formularioInicial);
   const [componenteEditando, setComponenteEditando] = useState(null);
+  const [guardando, setGuardando] = useState(false);
 
-  // Actualiza los campos del formulario.
   const manejarCambio = (e) => {
     const { name, value } = e.target;
 
@@ -31,19 +52,32 @@ function ComponentesActivos({
     }));
   };
 
-  // Abre el formulario para registrar un componente.
   const abrirRegistro = () => {
     setFormulario(formularioInicial);
     setComponenteEditando(null);
     setMostrarFormulario(true);
   };
 
-  // Guarda un componente nuevo o actualiza uno existente.
-  const guardarComponente = (e) => {
+  const cancelarRegistro = () => {
+    setFormulario(formularioInicial);
+    setComponenteEditando(null);
+    setMostrarFormulario(false);
+  };
+
+  const actualizarListado = async () => {
+    const datos = await obtenerComponentes();
+    setComponentes(datos);
+  };
+
+  const guardarComponente = async (e) => {
     e.preventDefault();
 
-    if (!formulario.id_activo || !formulario.tipo_componente.trim()) {
-      alert("Selecciona un activo e indica el tipo de componente.");
+    if (
+      !formulario.id_activo ||
+      !formulario.id_tipo_componente ||
+      !formulario.fecha_instalacion
+    ) {
+      alert("Completa los campos obligatorios.");
       return;
     }
 
@@ -52,74 +86,86 @@ function ComponentesActivos({
       return;
     }
 
-    if (componenteEditando !== null) {
-      setComponentes((anteriores) =>
-        anteriores.map((componente) =>
-          componente.id === componenteEditando
-            ? {
-                ...formulario,
-                id: componenteEditando,
-              }
-            : componente
-        )
-      );
+    const datosComponente = {
+      id_activo: Number(formulario.id_activo),
+      id_tipo_componente: Number(formulario.id_tipo_componente),
+      marca: formulario.marca,
+      modelo: formulario.modelo,
+      numero_serie: formulario.numero_serie,
+      capacidad: formulario.capacidad,
+      fecha_instalacion: formulario.fecha_instalacion,
+      estado_componente: "Instalado",
+      observaciones: formulario.observaciones,
+    };
 
-      alert("Componente actualizado correctamente.");
-    } else {
-      const nuevoComponente = {
-        ...formulario,
-        id: Date.now(),
-      };
+    try {
+      setGuardando(true);
 
-      setComponentes((anteriores) => [
-        ...anteriores,
-        nuevoComponente,
-      ]);
+      if (componenteEditando !== null) {
+        await actualizarComponente(
+          componenteEditando,
+          datosComponente
+        );
 
-      alert("Componente registrado correctamente.");
+        alert("Componente actualizado correctamente.");
+      } else {
+        await registrarComponente(datosComponente);
+
+        alert("Componente registrado correctamente.");
+      }
+
+      await actualizarListado();
+      cancelarRegistro();
+    } catch (error) {
+      alert(error.message || "No fue posible guardar el componente.");
+    } finally {
+      setGuardando(false);
     }
-
-    cancelarRegistro();
   };
 
-  // Prepara los datos para editar.
   const editarComponente = (componente) => {
+    if (componente.estado_componente === "Retirado") {
+      alert("Este componente ya fue retirado y no se puede modificar.");
+      return;
+    }
+
     setFormulario({
       id_activo: String(componente.id_activo || ""),
-      tipo_componente: componente.tipo_componente || "",
+      id_tipo_componente: String(componente.id_tipo_componente || ""),
       marca: componente.marca || "",
       modelo: componente.modelo || "",
       numero_serie: componente.numero_serie || "",
-      descripcion: componente.descripcion || "",
+      capacidad: componente.capacidad || "",
+      fecha_instalacion: componente.fecha_instalacion
+        ? String(componente.fecha_instalacion).substring(0, 10)
+        : "",
+      estado_componente: "Instalado",
+      observaciones: componente.observaciones || "",
     });
 
-    setComponenteEditando(componente.id);
+    setComponenteEditando(componente.id_componente_activo);
     setMostrarFormulario(true);
   };
 
-  // Elimina un componente.
-  const eliminarComponente = (id) => {
+  // Esta función maneja el retiro desde la pantalla.
+  // La petición al servidor utiliza la función importada retirarComponente.
+  const manejarRetiroComponente = async (id) => {
     const confirmar = window.confirm(
-      "¿Estás seguro de que deseas eliminar este componente?"
+      "¿Deseas retirar este componente? Su historial se conservará."
     );
 
     if (!confirmar) return;
 
-    setComponentes((anteriores) =>
-      anteriores.filter((componente) => componente.id !== id)
-    );
+    try {
+      await retirarComponente(id);
+      await actualizarListado();
 
-    alert("Componente eliminado correctamente.");
+      alert("Componente retirado correctamente.");
+    } catch (error) {
+      alert(error.message || "No fue posible retirar el componente.");
+    }
   };
 
-  // Cierra y limpia el formulario.
-  const cancelarRegistro = () => {
-    setFormulario(formularioInicial);
-    setComponenteEditando(null);
-    setMostrarFormulario(false);
-  };
-
-  // Busca el activo relacionado.
   const obtenerActivo = (idActivo) => {
     return equipos.find(
       (equipo) =>
@@ -127,41 +173,38 @@ function ComponentesActivos({
     );
   };
 
-  // Obtiene el nombre del activo.
   const obtenerNombreActivo = (idActivo) => {
     const activo = obtenerActivo(idActivo);
 
     return (
       activo?.numero_inventario ||
       activo?.numero_serie ||
-      activo?.marca ||
       `Activo ${idActivo}`
     );
   };
 
-  // Filtra los componentes.
   const componentesFiltrados = componentes.filter((componente) => {
     const activo = obtenerActivo(componente.id_activo);
-    const textoBusqueda = busqueda.toLowerCase().trim();
+    const texto = busqueda.toLowerCase().trim();
 
     const datos = [
       componente.tipo_componente,
       componente.marca,
       componente.modelo,
       componente.numero_serie,
-      componente.descripcion,
+      componente.capacidad,
+      componente.estado_componente,
+      componente.observaciones,
       activo?.numero_inventario,
-      activo?.numero_serie,
     ];
 
     return datos.some((dato) =>
-      String(dato || "").toLowerCase().includes(textoBusqueda)
+      String(dato || "").toLowerCase().includes(texto)
     );
   });
 
   return (
     <div className="componentes-container">
-      {/* ENCABEZADO */}
       <div className="componentes-header">
         <div>
           <h1>Componentes de activos</h1>
@@ -179,7 +222,6 @@ function ComponentesActivos({
         </button>
       </div>
 
-      {/* BÚSQUEDA */}
       <div className="componentes-filtros">
         <input
           type="text"
@@ -189,7 +231,6 @@ function ComponentesActivos({
         />
       </div>
 
-      {/* VENTANA EMERGENTE DEL FORMULARIO */}
       {mostrarFormulario && (
         <div className="componentes-modal-fondo">
           <form
@@ -221,8 +262,7 @@ function ComponentesActivos({
             <div className="componentes-modal-contenido">
               <div className="componentes-formulario-grid">
                 <div className="componente-campo">
-                  <label htmlFor="id_activo">Activo relacionado</label>
-
+                  <label htmlFor="id_activo">Activo relacionado *</label>
                   <select
                     id="id_activo"
                     name="id_activo"
@@ -247,70 +287,108 @@ function ComponentesActivos({
                 </div>
 
                 <div className="componente-campo">
-                  <label htmlFor="tipo_componente">
-                    Tipo de componente
+                  <label htmlFor="id_tipo_componente">
+                    Tipo de componente *
                   </label>
 
-                  <input
-                    id="tipo_componente"
-                    type="text"
-                    name="tipo_componente"
-                    value={formulario.tipo_componente}
+                  <select
+                    id="id_tipo_componente"
+                    name="id_tipo_componente"
+                    value={formulario.id_tipo_componente}
                     onChange={manejarCambio}
-                    placeholder="Ej. Memoria RAM"
                     required
-                  />
+                  >
+                    <option value="">Selecciona un tipo</option>
+
+                    {tiposComponentes.map((tipo) => (
+                      <option
+                        key={tipo.id_tipo_componente}
+                        value={tipo.id_tipo_componente}
+                      >
+                        {tipo.nombre}
+                      </option>
+                    ))}
+                  </select>
                 </div>
 
                 <div className="componente-campo">
                   <label htmlFor="marca">Marca</label>
-
                   <input
                     id="marca"
-                    type="text"
                     name="marca"
                     value={formulario.marca}
                     onChange={manejarCambio}
-                    placeholder="Marca del componente"
+                    maxLength="100"
                   />
                 </div>
 
                 <div className="componente-campo">
                   <label htmlFor="modelo">Modelo</label>
-
                   <input
                     id="modelo"
-                    type="text"
                     name="modelo"
                     value={formulario.modelo}
                     onChange={manejarCambio}
-                    placeholder="Modelo del componente"
+                    maxLength="100"
                   />
                 </div>
 
                 <div className="componente-campo">
                   <label htmlFor="numero_serie">Número de serie</label>
-
                   <input
                     id="numero_serie"
-                    type="text"
                     name="numero_serie"
                     value={formulario.numero_serie}
                     onChange={manejarCambio}
-                    placeholder="Número de serie"
+                    maxLength="100"
+                  />
+                </div>
+
+                <div className="componente-campo">
+                  <label htmlFor="capacidad">Capacidad</label>
+                  <input
+                    id="capacidad"
+                    name="capacidad"
+                    value={formulario.capacidad}
+                    onChange={manejarCambio}
+                    placeholder="Ej. 16 GB, 1 TB"
+                    maxLength="100"
+                  />
+                </div>
+
+                <div className="componente-campo">
+                  <label htmlFor="fecha_instalacion">
+                    Fecha de instalación *
+                  </label>
+                  <input
+                    type="date"
+                    id="fecha_instalacion"
+                    name="fecha_instalacion"
+                    value={formulario.fecha_instalacion}
+                    onChange={manejarCambio}
+                    required
+                  />
+                </div>
+
+                <div className="componente-campo">
+                  <label>Estado del componente</label>
+                  <input
+                    type="text"
+                    value="Instalado"
+                    disabled
                   />
                 </div>
 
                 <div className="componente-campo componente-campo-completo">
-                  <label htmlFor="descripcion">Descripción</label>
-
+                  <label htmlFor="observaciones">Observaciones</label>
                   <textarea
-                    id="descripcion"
-                    name="descripcion"
-                    value={formulario.descripcion}
+                    id="observaciones"
+                    name="observaciones"
+                    value={formulario.observaciones}
                     onChange={manejarCambio}
-                    placeholder="Descripción del componente"
+                    placeholder="Observaciones del componente"
                     rows="4"
+                    maxLength="1000"
                   />
                 </div>
               </div>
@@ -321,6 +399,7 @@ function ComponentesActivos({
                 type="button"
                 className="componente-btn componente-btn-secondary"
                 onClick={cancelarRegistro}
+                disabled={guardando}
               >
                 Cancelar
               </button>
@@ -328,17 +407,19 @@ function ComponentesActivos({
               <button
                 type="submit"
                 className="componente-btn componente-btn-primary"
+                disabled={guardando}
               >
-                {componenteEditando !== null
-                  ? "Guardar cambios"
-                  : "Guardar componente"}
+                {guardando
+                  ? "Guardando..."
+                  : componenteEditando !== null
+                    ? "Guardar cambios"
+                    : "Guardar componente"}
               </button>
             </div>
           </form>
         </div>
       )}
 
-      {/* TABLA DE COMPONENTES */}
       <div className="componentes-tabla-contenedor">
         <table className="componentes-tabla">
           <thead>
@@ -347,8 +428,11 @@ function ComponentesActivos({
               <th>Componente</th>
               <th>Marca</th>
               <th>Modelo</th>
-              <th>Número de serie</th>
-              <th>Descripción</th>
+              <th>Serie</th>
+              <th>Capacidad</th>
+              <th>Instalación</th>
+              <th>Retiro</th>
+              <th>Estado</th>
               <th>Acciones</th>
             </tr>
           </thead>
@@ -356,28 +440,48 @@ function ComponentesActivos({
           <tbody>
             {componentesFiltrados.length > 0 ? (
               componentesFiltrados.map((componente) => (
-                <tr key={componente.id}>
+                <tr key={componente.id_componente_activo}>
                   <td>{obtenerNombreActivo(componente.id_activo)}</td>
-                  <td>{componente.tipo_componente}</td>
+                  <td>{componente.tipo_componente || "—"}</td>
                   <td>{componente.marca || "—"}</td>
                   <td>{componente.modelo || "—"}</td>
                   <td>{componente.numero_serie || "—"}</td>
-                  <td>{componente.descripcion || "—"}</td>
-
+                  <td>{componente.capacidad || "—"}</td>
+                  <td>
+                    {componente.fecha_instalacion
+                      ? String(componente.fecha_instalacion).substring(0, 10)
+                      : "—"}
+                  </td>
+                  <td>
+                    {componente.fecha_retiro
+                      ? String(componente.fecha_retiro).substring(0, 10)
+                      : "—"}
+                  </td>
+                  <td>{componente.estado_componente || "—"}</td>
                   <td>
                     <div className="componentes-acciones-tabla">
                       <button
                         type="button"
                         onClick={() => editarComponente(componente)}
+                        disabled={componente.estado_componente === "Retirado"}
                       >
-                        Editar
+                        {componente.estado_componente === "Retirado"
+                          ? "No editable"
+                          : "Editar"}
                       </button>
 
                       <button
                         type="button"
-                        onClick={() => eliminarComponente(componente.id)}
+                        onClick={() =>
+                          manejarRetiroComponente(
+                            componente.id_componente_activo
+                          )
+                        }
+                        disabled={componente.estado_componente === "Retirado"}
                       >
-                        Eliminar
+                        {componente.estado_componente === "Retirado"
+                          ? "Retirado"
+                          : "Retirar"}
                       </button>
                     </div>
                   </td>
@@ -385,7 +489,7 @@ function ComponentesActivos({
               ))
             ) : (
               <tr>
-                <td colSpan="7" className="tabla-vacia">
+                <td colSpan="10" className="tabla-vacia">
                   {busqueda
                     ? "No se encontraron componentes."
                     : "Todavía no hay componentes registrados."}

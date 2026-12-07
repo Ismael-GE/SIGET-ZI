@@ -19,14 +19,15 @@ function Kardex({
   // 1. FUNCIONES PARA OBTENER Y NORMALIZAR INFORMACIÓN
   // --------------------------------------------------
 
-const obtenerNumeroInventario = (dato) =>
-  dato?.equipoNumeroInventario ||
-  dato?.numero_inventario ||
-  dato?.numeroInventario ||
-  "";
+  const obtenerNumeroInventario = (dato) =>
+    dato?.equipoNumeroInventario ||
+    dato?.numero_inventario ||
+    dato?.numeroInventario ||
+    "";
 
   const obtenerIdActivo = (dato) =>
     dato?.id_activo ??
+    dato?.idActivo ??
     dato?.equipoId ??
     dato?.idEquipo ??
     dato?.id ??
@@ -35,12 +36,24 @@ const obtenerNumeroInventario = (dato) =>
   const obtenerFechaMovimiento = (movimiento) =>
     movimiento?.fechaMovimiento ||
     movimiento?.fecha_evento ||
+    movimiento?.fecha ||
     "";
 
   const obtenerTipoMovimiento = (movimiento) =>
     movimiento?.tipoMovimiento ||
     movimiento?.tipo_evento ||
+    movimiento?.tipoEvento ||
     "Movimiento";
+
+  const obtenerValorAnterior = (movimiento) =>
+    movimiento?.valorAnterior ??
+    movimiento?.valor_anterior ??
+    "—";
+
+  const obtenerValorNuevo = (movimiento) =>
+    movimiento?.valorNuevo ??
+    movimiento?.valor_nuevo ??
+    "—";
 
   const formatearFecha = (fecha) => {
     if (!fecha) return "—";
@@ -82,40 +95,40 @@ const obtenerNumeroInventario = (dato) =>
   };
 
   const obtenerNombreActivo = (activo) =>
-    `${activo?.numero_inventario || "Sin inventario"} - ${
+    `${obtenerNumeroInventario(activo) || "Sin inventario"} - ${
       activo?.marca || "Sin marca"
     } ${activo?.modelo || ""}`.trim();
 
-    const perteneceAlActivo = (registro, activo) => {
-  if (!registro || !activo) return false;
+  // Identificar correctamente los registros pertenecientes
+  // al activo seleccionado.
+  const perteneceAlActivo = (registro, activo) => {
+    if (!registro || !activo) return false;
 
-  const idRegistro = obtenerIdActivo(registro);
-  const idActivo = activo.id;
+    const idRegistro = obtenerIdActivo(registro);
+    const idActivo = obtenerIdActivo(activo);
 
-  // Comparar el identificador del activo.
-  if (
-    idRegistro != null &&
-    String(idRegistro) === String(idActivo)
-  ) {
-    return true;
-  }
+    if (
+      idRegistro != null &&
+      idActivo != null &&
+      String(idRegistro) === String(idActivo)
+    ) {
+      return true;
+    }
 
-  // Comparar el número de inventario.
-  const numerosRegistro = [
-    registro.numero_inventario,
-    registro.numeroInventario,
-    registro.equipoNumeroInventario,
-  ].filter(Boolean);
+    const numerosRegistro = [
+      registro.numero_inventario,
+      registro.numeroInventario,
+      registro.equipoNumeroInventario,
+    ].filter(Boolean);
 
-  const numeroActivo = obtenerNumeroInventario(activo);
+    const numeroActivo = obtenerNumeroInventario(activo);
 
-  return numerosRegistro.some(
-    (numero) =>
-      String(numero).trim().toLowerCase() ===
-      String(numeroActivo).trim().toLowerCase()
-  );
-};
-
+    return numerosRegistro.some(
+      (numero) =>
+        String(numero).trim().toLowerCase() ===
+        String(numeroActivo).trim().toLowerCase()
+    );
+  };
 
   // Obtener asignaciones del activo.
   const obtenerAsignaciones = (activo) =>
@@ -175,7 +188,8 @@ const obtenerNumeroInventario = (dato) =>
         ? null
         : equipos.find(
             (activo) =>
-              String(activo.id) === String(filtroActivo)
+              String(obtenerIdActivo(activo)) ===
+              String(filtroActivo)
           ) || null,
     [equipos, filtroActivo]
   );
@@ -209,6 +223,8 @@ const obtenerNumeroInventario = (dato) =>
         const datos = [
           obtenerNumeroInventario(movimiento),
           tipo,
+          obtenerValorAnterior(movimiento),
+          obtenerValorNuevo(movimiento),
           movimiento.responsableAnterior,
           movimiento.responsableNuevo,
           movimiento.usuarioEntrega,
@@ -220,8 +236,8 @@ const obtenerNumeroInventario = (dato) =>
           movimiento.observaciones,
           movimiento.estado_anterior,
           movimiento.estado_nuevo,
-          movimiento.valor_anterior,
-          movimiento.valor_nuevo,
+          movimiento.estadoAnterior,
+          movimiento.estadoNuevo,
         ];
 
         const coincideBusqueda = datos.some((dato) =>
@@ -254,10 +270,10 @@ const obtenerNumeroInventario = (dato) =>
     : [];
 
   const totalMantenimientos = mantenimientosConsultados.reduce(
-  (total, mantenimiento) =>
-    total + (Number(mantenimiento.costoFinal) || 0),
-  0
-);
+    (total, mantenimiento) =>
+      total + (Number(mantenimiento.costoFinal) || 0),
+    0
+  );
 
   // --------------------------------------------------
   // 3. GENERACIÓN DEL PDF
@@ -310,7 +326,7 @@ const obtenerNumeroInventario = (dato) =>
 
         documento.text(
           `Número de inventario: ${
-            activo.numero_inventario || "Sin registro"
+            obtenerNumeroInventario(activo) || "Sin registro"
           }`,
           margen,
           30
@@ -393,7 +409,7 @@ const obtenerNumeroInventario = (dato) =>
 
         // FICHA GENERAL
         const ficha = [
-          ["Número de inventario", activo.numero_inventario],
+          ["Número de inventario", obtenerNumeroInventario(activo)],
           [
             "Tipo de activo",
             activo.tipo_activo || activo.id_tipo_activo,
@@ -496,23 +512,25 @@ const obtenerNumeroInventario = (dato) =>
               "—",
           ]
         );
-  agregarSeccion(
-    "3. HISTORIAL DE MANTENIMIENTOS",
-    filasMantenimientos,
-   [
-      "Tipo",
-      "Ingreso",
-      "Técnico",
-      "Descripción",
-      "Refacciones",
-      "Estado",
-      "Finalización",
-      "Trabajo realizado",
-      "Condición final",
-      "Costo final",
-      "Observaciones",
-      ]
-  ) ;
+
+        agregarSeccion(
+          "3. HISTORIAL DE MANTENIMIENTOS",
+          filasMantenimientos,
+          [
+            "Tipo",
+            "Ingreso",
+            "Técnico",
+            "Descripción",
+            "Refacciones",
+            "Estado",
+            "Finalización",
+            "Trabajo realizado",
+            "Condición final",
+            "Costo final",
+            "Observaciones",
+          ]
+        );
+
         // INCIDENCIAS
         const incidenciasActivo = obtenerIncidencias(activo);
 
@@ -551,8 +569,8 @@ const obtenerNumeroInventario = (dato) =>
               obtenerFechaMovimiento(movimiento)
             ),
             obtenerTipoMovimiento(movimiento),
-            movimiento.responsableAnterior || "—",
-            movimiento.responsableNuevo || "—",
+            obtenerValorAnterior(movimiento),
+            obtenerValorNuevo(movimiento),
             movimiento.usuarioRegistro ||
               movimiento.usuario ||
               movimiento.id_usuario ||
@@ -574,8 +592,8 @@ const obtenerNumeroInventario = (dato) =>
           [
             "Fecha",
             "Evento",
-            "Responsable anterior",
-            "Responsable nuevo",
+            "Valor anterior",
+            "Valor nuevo",
             "Usuario que registra",
             "Estado anterior",
             "Estado nuevo",
@@ -672,7 +690,7 @@ const obtenerNumeroInventario = (dato) =>
 
       const nombreArchivo = activoSeleccionado
         ? `Kardex_${
-            activoSeleccionado.numero_inventario || "Activo"
+            obtenerNumeroInventario(activoSeleccionado) || "Activo"
           }.pdf`
         : "Kardex_SIGET-ZI_Activos.pdf";
 
@@ -748,7 +766,10 @@ const obtenerNumeroInventario = (dato) =>
           </option>
 
           {activosDisponibles.map((activo) => (
-            <option key={activo.id} value={activo.id}>
+            <option
+              key={obtenerIdActivo(activo)}
+              value={obtenerIdActivo(activo)}
+            >
               {obtenerNombreActivo(activo)}
             </option>
           ))}
@@ -756,7 +777,7 @@ const obtenerNumeroInventario = (dato) =>
 
         <input
           type="text"
-          placeholder="Buscar movimiento, responsable o descripción..."
+          placeholder="Buscar movimiento, valor o descripción..."
           value={busqueda}
           onChange={(e) => setBusqueda(e.target.value)}
         />
@@ -786,7 +807,7 @@ const obtenerNumeroInventario = (dato) =>
             <div className="kardex-detalle-grid">
               <p>
                 <strong>Inventario:</strong>{" "}
-                {activoSeleccionado.numero_inventario || "—"}
+                {obtenerNumeroInventario(activoSeleccionado) || "—"}
               </p>
 
               <p>
@@ -1059,8 +1080,8 @@ const obtenerNumeroInventario = (dato) =>
                   <th>Fecha</th>
                   <th>Inventario</th>
                   <th>Movimiento</th>
-                  <th>Responsable anterior</th>
-                  <th>Responsable nuevo</th>
+                  <th>Valor anterior</th>
+                  <th>Valor nuevo</th>
                   <th>Usuario que registra</th>
                   <th>Estado anterior</th>
                   <th>Estado nuevo</th>
@@ -1092,13 +1113,9 @@ const obtenerNumeroInventario = (dato) =>
                       {obtenerTipoMovimiento(movimiento)}
                     </td>
 
-                    <td>
-                      {movimiento.responsableAnterior || "—"}
-                    </td>
+                    <td>{obtenerValorAnterior(movimiento)}</td>
 
-                    <td>
-                      {movimiento.responsableNuevo || "—"}
-                    </td>
+                    <td>{obtenerValorNuevo(movimiento)}</td>
 
                     <td>
                       {movimiento.usuarioRegistro ||
@@ -1108,14 +1125,14 @@ const obtenerNumeroInventario = (dato) =>
                     </td>
 
                     <td>
-                      {movimiento.estado_anterior ||
-                        movimiento.estadoAnterior ||
+                      {movimiento.estado_anterior ??
+                        movimiento.estadoAnterior ??
                         "—"}
                     </td>
 
                     <td>
-                      {movimiento.estado_nuevo ||
-                        movimiento.estadoNuevo ||
+                      {movimiento.estado_nuevo ??
+                        movimiento.estadoNuevo ??
                         "—"}
                     </td>
 

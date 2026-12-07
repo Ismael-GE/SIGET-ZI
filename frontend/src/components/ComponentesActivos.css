@@ -67,7 +67,10 @@
 .componente-btn-secondary:hover {
   background: #e0e6ef;
 }
-
+.componente-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
 /* =========================================
    BÚSQUEDA
 ========================================= */
@@ -110,7 +113,7 @@
 
 .componentes-tabla {
   width: 100%;
-  min-width: 750px;
+  min-width: 1100px;
   border-collapse: collapse;
   text-align: left;
 }
@@ -137,7 +140,13 @@
   text-align: center;
   color: #8792a5 !important;
 }
+.componentes-tabla td {
+  vertical-align: middle;
+}
 
+.componentes-tabla th {
+  white-space: nowrap;
+}
 /* =========================================
    ACCIONES DE LA TABLA
 ========================================= */
@@ -162,6 +171,18 @@
 
 .componentes-acciones-tabla button:hover {
   background: #19427f;
+}
+/* Botones deshabilitados */
+.componentes-acciones-tabla button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  background: #8792a5;
+}
+
+.componente-campo input:disabled {
+  background: #f1f4f8;
+  color: #64748b;
+  cursor: not-allowed;
 }
 
 /* =========================================

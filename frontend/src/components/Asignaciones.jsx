@@ -19,15 +19,24 @@ function Asignaciones({
   colaboradores = [],
   usuario = null,
 }) {
+// Obtener la fecha local sin conversiones de horario.
+const obtenerFechaLocal = () => {
+  const fecha = new Date();
+  const anio = fecha.getFullYear();
+  const mes = String(fecha.getMonth() + 1).padStart(2, "0");
+  const dia = String(fecha.getDate()).padStart(2, "0");
+
+  return `${anio}-${mes}-${dia}`;
+};
   const [busqueda, setBusqueda] = useState("");
   const [mostrarFormulario, setMostrarFormulario] = useState(false);
+  const [mensajeGeneral, setMensajeGeneral] = useState("");
   const [mensaje, setMensaje] = useState("");
-
   const [mostrarFinalizacion, setMostrarFinalizacion] = useState(false);
   const [asignacionSeleccionada, setAsignacionSeleccionada] = useState(null);
 
   const [formularioFinalizacion, setFormularioFinalizacion] = useState({
-    fechaFinalizacion: new Date().toISOString().split("T")[0],
+    fechaFinalizacion: obtenerFechaLocal(),
     tipoFinalizacion: "",
     motivoFinalizacion: "",
     observacionesFinalizacion: "",
@@ -35,7 +44,6 @@ function Asignaciones({
     usuarioRecepcionFinalizacion: "",
     condicionRecepcion: "",
   });
-
   const formularioInicial = {
     numeroInventario: "",
     colaborador: "",
@@ -120,7 +128,7 @@ function Asignaciones({
   const abrirFormulario = () => {
     setFormulario({
       ...formularioInicial,
-      fechaAsignacion: new Date().toISOString().split("T")[0],
+      fechaAsignacion: obtenerFechaLocal()
     });
 
     setMensaje("");
@@ -274,6 +282,18 @@ function Asignaciones({
       setMensaje("Guardando asignación...");
 
       await registrarAsignacion(datosAsignacion);
+
+// Consultar nuevamente las asignaciones y el Kardex.
+const [
+  asignacionesActualizadas,
+  movimientosActualizados,
+] = await Promise.all([
+  obtenerAsignaciones(),
+  obtenerMovimientosKardex(),
+]);
+
+setAsignaciones(asignacionesActualizadas);
+setMovimientosKardex(movimientosActualizados);
 
       // Actualizar el inventario en pantalla.
       setEquipos((actuales) =>
@@ -437,8 +457,9 @@ const guardarFinalizacion = async () => {
       );
     }
 
+    
     cerrarFinalizacion();
-    setMensaje("La operación se guardó correctamente.");
+    setMensajeGeneral("La operación se guardó correctamente.");
 
   } catch (error) {
     console.error("Error al finalizar la asignación:", error);
@@ -475,6 +496,11 @@ const guardarFinalizacion = async () => {
           <h2>Control de asignaciones</h2>
           <p>Administra las asignaciones de activos tecnológicos.</p>
         </div>
+        {mensajeGeneral && (
+        <p className="mensaje-asignacion">
+        {mensajeGeneral}
+        </p>
+        )}
 
         <button
           className="btn-nueva-asignacion"
