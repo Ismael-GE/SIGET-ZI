@@ -1,0 +1,619 @@
+
+.activos-container {
+  width: 100%;
+  padding: 10px 0;
+}
+
+.activos-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 25px;
+}
+
+.activos-header h2 {
+  margin: 0 0 8px;
+  color: #172033;
+  font-size: 24px;
+}
+
+.activos-header p {
+  margin: 0;
+  color: #718096;
+  font-size: 14px;
+}
+
+.btn-registrar,
+.btn-guardar {
+  background: #173b70;
+  color: white;
+  border: none;
+  border-radius: 7px;
+  padding: 12px 20px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-registrar:hover,
+.btn-guardar:hover {
+  background: #24518f;
+}
+
+.activos-filtros {
+  margin-bottom: 20px;
+}
+
+.activos-filtros input {
+  width: 100%;
+  max-width: 500px;
+  padding: 12px 15px;
+  border: 1px solid #dce2ea;
+  border-radius: 7px;
+  outline: none;
+}
+
+.activos-filtros input:focus,
+.campo-formulario input:focus,
+.campo-formulario select:focus,
+.campo-formulario textarea:focus {
+  border-color: #315d96;
+  box-shadow: 0 0 0 3px rgba(49, 93, 150, 0.10);
+}
+
+.activos-tabla-contenedor {
+  width: 100%;
+  overflow-x: auto;
+  background: white;
+  border: 1px solid #e5e9ef;
+  border-radius: 10px;
+}
+
+.activos-tabla {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 750px;
+}
+
+.activos-tabla th,
+.activos-tabla td {
+  padding: 15px;
+  text-align: left;
+  border-bottom: 1px solid #edf0f4;
+  font-size: 13px;
+}
+
+.activos-tabla th {
+  background: #f7f9fc;
+  color: #526078;
+  font-weight: 600;
+}
+
+.activos-tabla td {
+  color: #344054;
+}
+
+.tabla-vacia {
+  text-align: center !important;
+  padding: 35px !important;
+  color: #8792a5 !important;
+}
+
+/* MODAL */
+
+.modal-fondo {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(15, 23, 42, 0.60);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 25px;
+}
+
+.modal-activo {
+  background: white;
+  width: 100%;
+  max-width: 950px;
+  max-height: 90vh;
+  overflow-y: auto;
+  border-radius: 12px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.20);
+}
+
+.modal-encabezado {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 25px 30px;
+  border-bottom: 1px solid #e9edf2;
+}
+
+.modal-encabezado h2 {
+  margin: 0 0 7px;
+  color: #172033;
+  font-size: 22px;
+}
+
+.modal-encabezado p {
+  margin: 0;
+  color: #718096;
+  font-size: 13px;
+}
+
+.btn-cerrar-modal {
+  border: none;
+  background: transparent;
+  color: #64748b;
+  font-size: 30px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.formulario-seccion {
+  padding: 24px 30px;
+  border-bottom: 1px solid #edf0f4;
+}
+
+.formulario-seccion h3 {
+  margin: 0 0 20px;
+  color: #244875;
+  font-size: 15px;
+}
+
+.formulario-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 22px;
+}
+
+.campo-formulario {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.campo-formulario label {
+  color: #475467;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.campo-formulario input,
+.campo-formulario select,
+.campo-formulario textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 11px 12px;
+  border: 1px solid #dce2ea;
+  border-radius: 6px;
+  outline: none;
+  color: #344054;
+  background: white;
+  font-family: inherit;
+  font-size: 13px;
+}
+
+.campo-formulario textarea {
+  resize: vertical;
+}
+
+.campo-completo {
+  grid-column: 1 / -1;
+}
+
+.modal-acciones {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 20px 30px 25px;
+}
+
+.btn-cancelar {
+  background: white;
+  color: #475467;
+  border: 1px solid #dce2ea;
+  border-radius: 7px;
+  padding: 11px 20px;
+  cursor: pointer;
+}
+
+.btn-cancelar:hover {
+  background: #f5f7fa;
+}
+
+@media (max-width: 650px) {
+  .activos-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .modal-fondo {
+    padding: 10px;
+  }
+
+  .modal-activo {
+    max-height: 95vh;
+  }
+
+  .formulario-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .campo-completo {
+    grid-column: auto;
+  }
+
+  .modal-encabezado,
+  .formulario-seccion {
+    padding: 20px;
+  }
+
+  .modal-acciones {
+    padding: 18px 20px;
+  }
+}
+.mensaje-inventario {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 16px;
+  margin: 15px 0;
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+.mensaje-inventario.exito {
+  background: #e8f5e9;
+  color: #256b35;
+}
+
+.mensaje-inventario.error {
+  background: #fdecea;
+  color: #a12622;
+}
+
+.mensaje-inventario button {
+  border: none;
+  background: transparent;
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.acciones-activo {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.acciones-activo button {
+  padding: 6px 9px;
+  border: 1px solid #d7dce2;
+  border-radius: 5px;
+  background: white;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.acciones-activo button:hover {
+  background: #f0f3f7;
+}
+
+.mensaje-inventario {
+  padding: 12px 15px;
+  margin: 12px 0;
+  border-radius: 6px;
+  font-size: 14px;
+}
+
+.mensaje-inventario.error {
+  color: #842029;
+  background-color: #f8d7da;
+  border: 1px solid #f5c2c7;
+}
+
+.mensaje-inventario.exito {
+  color: #0f5132;
+  background-color: #d1e7dd;
+  border: 1px solid #badbcc;
+}
+
+.acciones-activo {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.acciones-activo button {
+  cursor: pointer;
+}
+
+.aviso-fondo {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 9999;
+  padding: 20px;
+}
+
+.aviso-ventana {
+  background: #fff;
+  width: 100%;
+  max-width: 400px;
+  padding: 30px;
+  border-radius: 12px;
+  text-align: center;
+  box-shadow: 0 10px 35px rgba(0, 0, 0, 0.25);
+  animation: aparecerAviso 0.2s ease-out;
+}
+
+.aviso-icono {
+  width: 55px;
+  height: 55px;
+  margin: 0 auto 15px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 30px;
+  font-weight: bold;
+}
+
+.aviso-ventana.exito .aviso-icono {
+  color: #198754;
+  background: #d1e7dd;
+}
+
+.aviso-ventana.error .aviso-icono {
+  color: #dc3545;
+  background: #f8d7da;
+}
+
+.aviso-ventana h2 {
+  margin-bottom: 10px;
+  color: #222;
+}
+
+.aviso-ventana p {
+  margin-bottom: 22px;
+  color: #555;
+}
+
+.aviso-ventana button {
+  background: #2457a7;
+  color: white;
+  border: none;
+  padding: 11px 30px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.aviso-ventana button:hover {
+  background: #19427f;
+}
+
+@keyframes aparecerAviso {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/*VENTANAS EMERGENTES DE NOTIFICACIÓN*/
+.aviso-fondo {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.65);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+  box-sizing: border-box;
+  z-index: 10000;
+}
+
+.aviso-ventana {
+  width: 100%;
+  max-width: 430px;
+  background: #ffffff;
+  border-radius: 14px;
+  padding: 30px;
+  box-sizing: border-box;
+  text-align: center;
+  box-shadow: 0 15px 45px rgba(0, 0, 0, 0.3);
+  animation: aparecerAviso 0.25s ease-out;
+}
+
+.aviso-icono {
+  width: 65px;
+  height: 65px;
+  border-radius: 50%;
+  margin: 0 auto 18px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-size: 35px;
+  font-weight: bold;
+}
+
+.aviso-ventana.error .aviso-icono {
+  background: #f8d7da;
+  color: #dc3545;
+}
+
+.aviso-ventana.exito .aviso-icono {
+  background: #d1e7dd;
+  color: #198754;
+}
+
+.aviso-ventana h2 {
+  color: #202938;
+  font-size: 21px;
+  margin: 0 0 12px;
+}
+
+.aviso-ventana p {
+  color: #555555;
+  font-size: 15px;
+  line-height: 1.5;
+  margin-bottom: 25px;
+}
+
+.aviso-ventana button {
+  background: #2457a7;
+  color: white;
+  border: none;
+  border-radius: 7px;
+  padding: 12px 35px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.aviso-ventana button:hover {
+  background: #19427f;
+}
+
+@keyframes aparecerAviso {
+  from {
+    opacity: 0;
+    transform: scale(0.90);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Botones de acciones del inventario */
+.acciones-activo button {
+  background-color: #2457a7;
+  color: #ffffff !important;
+  border: none;
+  padding: 7px 12px;
+  border-radius: 5px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+/* Efecto al pasar el cursor */
+.acciones-activo button:hover {
+  background-color: #19427f;
+  color: #ffffff !important;
+}
+
+/* Separación entre botones */
+.acciones-activo {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+/* VISUALIZACIÓN DEL DETALLE DEL ACTIVO */
+
+/* Fondo y texto de la ventana */
+.modal-activo {
+  background-color: #ffffff;
+  color: #1f2937;
+}
+
+/* Encabezado */
+.modal-activo .modal-encabezado h2 {
+  color: #172033 !important;
+}
+
+/* Sección donde se muestran los datos */
+.modal-activo .formulario-seccion {
+  background-color: #ffffff;
+  color: #1f2937;
+}
+
+/* Etiquetas de los datos: Inventario, Tipo, Estado, etc. */
+.modal-activo .formulario-seccion p {
+  color: #344054 !important;
+  font-size: 14px;
+  line-height: 1.7;
+  margin: 10px 0;
+}
+
+/* Resaltar los nombres de los campos */
+.modal-activo .formulario-seccion p strong {
+  color: #173b70 !important;
+  font-weight: 700;
+}
+
+/* Botón Cerrar */
+.modal-activo .modal-acciones .btn-cancelar {
+  background-color: #2457a7;
+  color: #ffffff !important;
+  border: none;
+}
+
+.modal-activo .modal-acciones .btn-cancelar:hover {
+  background-color: #19427f;
+}
+/* SELECTOR PERSONALIZADO DE TIPO DE ACTIVO */
+
+.selector-tipo-activo {
+  position: relative;
+}
+
+.selector-tipo-activo input {
+  background-color: #ffffff;
+  color: #344054;
+}
+
+.lista-tipos-activo {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 0;
+  width: 100%;
+  max-height: 220px;
+  overflow-y: auto;
+  background: #ffffff;
+  border: 1px solid #dce2ea;
+  border-radius: 8px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
+  z-index: 2000;
+  padding: 5px;
+  box-sizing: border-box;
+}
+
+.lista-tipos-activo button {
+  display: block;
+  width: 100%;
+  padding: 11px 12px;
+  border: none;
+  border-radius: 5px;
+  background: #ffffff;
+  color: #344054;
+  text-align: left;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.lista-tipos-activo button:hover {
+  background: #eaf1fb;
+  color: #173b70;
+}
+
+.lista-tipos-activo p {
+  margin: 0;
+  padding: 12px;
+  color: #718096;
+  font-size: 13px;
+}

@@ -1,0 +1,237 @@
+
+.software-page {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  width: 100%;
+  color: #263445;
+}
+
+.software-encabezado h2 {
+  margin: 0 0 7px;
+  font-size: 25px;
+  color: #20344a;
+}
+
+.software-encabezado p,
+.software-panel-encabezado p {
+  margin: 0;
+  color: #687789;
+  font-size: 14px;
+}
+
+.software-resumen {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 15px;
+}
+
+.software-indicador {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 19px;
+  background: #fff;
+  border: 1px solid #e2e8ef;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(20, 40, 60, 0.04);
+}
+
+.software-indicador span {
+  color: #58697c;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.software-indicador strong {
+  color: #203b59;
+  font-size: 29px;
+}
+
+.software-indicador small {
+  color: #8793a1;
+  font-size: 12px;
+}
+
+.software-panel {
+  min-width: 0;
+  padding: 20px;
+  background: #fff;
+  border: 1px solid #e2e8ef;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(20, 40, 60, 0.04);
+}
+
+.software-panel-encabezado {
+  margin-bottom: 18px;
+}
+
+.software-panel-encabezado h3 {
+  margin: 0 0 6px;
+  color: #20344a;
+  font-size: 18px;
+}
+
+.software-filtros {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) 210px;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.software-filtros input,
+.software-filtros select {
+  width: 100%;
+  min-height: 42px;
+  padding: 10px 12px;
+  color: #263445;
+  background: #fff;
+  border: 1px solid #d5dee8;
+  border-radius: 7px;
+  font: inherit;
+  outline: none;
+}
+
+.software-filtros input:focus,
+.software-filtros select:focus {
+  border-color: #426b91;
+  box-shadow: 0 0 0 3px rgba(66, 107, 145, 0.12);
+}
+
+.software-tabla-contenedor {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.software-tabla {
+  width: 100%;
+  min-width: 1100px;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.software-tabla th {
+  padding: 13px 12px;
+  color: #526477;
+  background: #f4f7fa;
+  border-bottom: 1px solid #dfe6ed;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.software-tabla td {
+  padding: 13px 12px;
+  color: #425267;
+  border-bottom: 1px solid #edf0f4;
+  font-size: 13px;
+  vertical-align: middle;
+}
+
+.software-tabla tbody tr:hover {
+  background: #f8fafc;
+}
+
+.software-tabla td strong {
+  color: #263c53;
+}
+
+.software-estado,
+.software-situacion,
+.software-clave-si,
+.software-clave-no {
+  display: inline-block;
+  padding: 5px 9px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.software-estado-activa {
+  color: #176b45;
+  background: #e5f5ec;
+}
+
+.software-estado-retirada {
+  color: #687383;
+  background: #edf0f3;
+}
+
+.software-estado-otro {
+  color: #805c19;
+  background: #fff3d8;
+}
+
+.software-situacion-vigente {
+  color: #176b45;
+  background: #e5f5ec;
+}
+
+.software-situacion-vencida {
+  color: #a52e35;
+  background: #fde9e9;
+}
+
+.software-situacion-próxima-a-vencer {
+  color: #8a5b0b;
+  background: #fff1d5;
+}
+
+.software-situacion-retirada {
+  color: #687383;
+  background: #edf0f3;
+}
+
+.software-situacion-sin-vencimiento-registrado {
+  color: #526477;
+  background: #edf2f7;
+}
+
+.software-clave-si {
+  color: #176b45;
+  background: #e5f5ec;
+}
+
+.software-clave-no {
+  color: #687383;
+  background: #edf0f3;
+}
+
+.software-vacio {
+  padding: 35px 15px !important;
+  color: #7b8795 !important;
+  text-align: center;
+}
+
+.software-pie-tabla {
+  padding-top: 13px;
+  color: #7b8795;
+  font-size: 12px;
+  text-align: right;
+}
+
+.software-nota-seguridad {
+  margin: 0;
+  padding: 13px 16px;
+  color: #526477;
+  background: #f3f6f9;
+  border-left: 3px solid #718ba5;
+  border-radius: 5px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+@media (max-width: 700px) {
+  .software-filtros {
+    grid-template-columns: 1fr;
+  }
+
+  .software-panel {
+    padding: 14px;
+  }
+
+  .software-encabezado h2 {
+    font-size: 21px;
+  }
+}
