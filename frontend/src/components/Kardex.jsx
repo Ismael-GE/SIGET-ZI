@@ -55,29 +55,101 @@ function Kardex({
     movimiento?.valor_nuevo ??
     "—";
 
+  // Formato para fechas sin hora.
   const formatearFecha = (fecha) => {
     if (!fecha) return "—";
 
-    const valor = new Date(
-      `${fecha}`.length === 10
-        ? `${fecha}T12:00:00`
-        : fecha
-    );
+    const texto = String(fecha);
 
-    if (Number.isNaN(valor.getTime())) return fecha;
+    const fechaTexto = texto.match(/^\d{4}-\d{2}-\d{2}/);
+
+    if (fechaTexto) {
+      const valor = new Date(`${fechaTexto[0]}T12:00:00`);
+
+      if (Number.isNaN(valor.getTime())) return texto;
+
+      return valor.toLocaleDateString("es-MX");
+    }
+
+    const valor = new Date(fecha);
+
+    if (Number.isNaN(valor.getTime())) return texto;
 
     return valor.toLocaleDateString("es-MX");
   };
 
-  const formatearFechaHora = (fecha) => {
-    if (!fecha) return "—";
 
-    const valor = new Date(fecha);
+const formatearFechaHora = (fecha) => {
+  if (!fecha) return "—";
 
-    if (Number.isNaN(valor.getTime())) return fecha;
+  const texto = String(fecha).trim();
 
-    return valor.toLocaleString("es-MX");
-  };
+  // Identificar fechas que no tienen una hora real.
+  const esFechaSinHora =
+    /^\d{4}-\d{2}-\d{2}$/.test(texto) ||
+    /^\d{4}-\d{2}-\d{2}[ T]00:00:00(?:\.0+)?(?:Z|[+-]00:00)?$/i.test(texto);
+
+  if (esFechaSinHora) {
+    const partes = texto.slice(0, 10).split("-");
+    const valor = new Date(
+      Number(partes[0]),
+      Number(partes[1]) - 1,
+      Number(partes[2])
+    );
+
+    if (Number.isNaN(valor.getTime())) return texto;
+
+    return valor.toLocaleDateString("es-MX");
+  }
+
+  // Interpretar las fechas de SQL Server como hora local,
+  // sin aplicar una conversión de zona horaria.
+  const coincidencia = texto.match(
+    /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/
+  );
+
+  let valor;
+
+  if (coincidencia) {
+    const [, anio, mes, dia, hora, minuto, segundo = "0"] =
+      coincidencia;
+
+    valor = new Date(
+      Number(anio),
+      Number(mes) - 1,
+      Number(dia),
+      Number(hora),
+      Number(minuto),
+      Number(segundo)
+    );
+  } else {
+    valor = new Date(texto);
+  }
+
+  if (Number.isNaN(valor.getTime())) return texto;
+
+  return valor.toLocaleString("es-MX", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  });
+};
+
+const obtenerDescripcionMovimiento = (movimiento) => {
+  const descripcion =
+    movimiento?.descripcion || movimiento?.motivo || "";
+
+  return (
+    String(descripcion)
+      .replace(/\s*Registro:\s*\d+\.?\s*$/i, "")
+      .trim() || "—"
+  );
+};
+
+
 
   const formatearMoneda = (cantidad, moneda = "MXN") => {
     if (
@@ -581,7 +653,7 @@ function Kardex({
             movimiento.estado_nuevo ||
               movimiento.estadoNuevo ||
               "—",
-            movimiento.descripcion || movimiento.motivo || "—",
+           obtenerDescripcionMovimiento(movimiento),
             movimiento.observaciones || "—",
           ]
         );
@@ -1137,9 +1209,7 @@ function Kardex({
                     </td>
 
                     <td>
-                      {movimiento.descripcion ||
-                        movimiento.motivo ||
-                        "—"}
+                        {obtenerDescripcionMovimiento(movimiento)}
                     </td>
 
                     <td>{movimiento.observaciones || "—"}</td>

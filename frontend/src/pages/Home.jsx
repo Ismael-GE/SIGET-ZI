@@ -43,6 +43,7 @@ import { obtenerComponentes } from "../services/componenteService";
 
 import {
   obtenerInstalaciones,
+  obtenerLicenciasSoftware,
   obtenerConfiguracionesRed,
   obtenerUsuarios,
   obtenerAuditoria,
@@ -85,6 +86,7 @@ function Home({ usuario, onLogout }) {
   const [asignaciones, setAsignaciones] = useState([]);
   const [asignacionesSoftware, setAsignacionesSoftware] = useState([]);
   const [instalacionesSoftware, setInstalacionesSoftware] = useState([]);
+  const [licenciasSoftware, setLicenciasSoftware] = useState([]);
   const [movimientosKardex, setMovimientosKardex] = useState([]);
   const [mantenimientos, setMantenimientos] = useState([]);
   const [gastosMantenimiento, setGastosMantenimiento] = useState([]);
@@ -274,23 +276,25 @@ function Home({ usuario, onLogout }) {
       );
 
       // Consultas adicionales.
-      const extras = await Promise.allSettled([
-        obtenerInstalaciones(),
-        obtenerConfiguracionesRed(),
-        obtenerUsuarios(),
-        obtenerAuditoria(),
-        obtenerResumenReportes(),
-        obtenerUbicacionesGestion(),
-      ]);
+  const extras = await Promise.allSettled([
+  obtenerInstalaciones(),
+  obtenerLicenciasSoftware(),
+  obtenerConfiguracionesRed(),
+  obtenerUsuarios(),
+  obtenerAuditoria(),
+  obtenerResumenReportes(),
+  obtenerUbicacionesGestion(),
+]);
 
-      const nombresExtras = [
-        "Instalaciones de software",
-        "Configuración de red",
-        "Usuarios",
-        "Auditoría",
-        "Reportes",
-        "Ubicaciones de gestión",
-      ];
+  const nombresExtras = [
+  "Instalaciones de software",
+  "Licencias de software",
+  "Configuración de red",
+  "Usuarios",
+  "Auditoría",
+  "Reportes",
+  "Ubicaciones de gestión",
+];
 
       extras.forEach((resultado, indice) => {
         if (resultado.status === "rejected") {
@@ -306,12 +310,13 @@ function Home({ usuario, onLogout }) {
           ? extras[i].value
           : fallback;
 
-      setInstalacionesSoftware(extra(0));
-      setConfiguracionesRed(extra(1));
-      setUsuarios(extra(2));
-      setRegistrosAuditoria(extra(3));
-      setResumenReportes(extra(4, null));
-      setUbicaciones(extra(5));
+    setInstalacionesSoftware(extra(0));
+    setLicenciasSoftware(extra(1));
+    setConfiguracionesRed(extra(2));
+    setUsuarios(extra(3));
+    setRegistrosAuditoria(extra(4));
+    setResumenReportes(extra(5, null));
+    setUbicaciones(extra(6));
     };
 
     cargarDatos().catch((error) => {
@@ -743,13 +748,16 @@ function Home({ usuario, onLogout }) {
           <SoftwareLicencias
             equipos={equipos}
             instalaciones={instalacionesSoftware}
+            proveedores={proveedores}
+            licencias={licenciasSoftware}
           />
         ) : vista === "instalacionesSoftware" ? (
           <InstalacionesSoftware
-            equipos={equipos}
-            instalaciones={instalacionesSoftware}
-            setInstalaciones={setInstalacionesSoftware}
-          />
+          equipos={equipos}
+         instalaciones={instalacionesSoftware}
+         setInstalaciones={setInstalacionesSoftware}
+         setMovimientosKardex={setMovimientosKardex}
+         />
         ) : vista === "kardex" ? (
           <Kardex
             equipos={equipos}

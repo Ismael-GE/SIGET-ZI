@@ -79,7 +79,7 @@ router.get("/kardex", async (req, res) => {
                 t.nombre AS tipo_evento,
                 e.id_usuario,
                 u.nombre_usuario,
-                e.fecha_evento,
+                CONVERT(VARCHAR(19), e.fecha_evento, 120) AS fecha_evento,
                 e.descripcion,
                 e.estado_anterior,
                 e.estado_nuevo,
@@ -128,7 +128,7 @@ router.post("/", async (req, res) => {
     }
 
     const id_usuario_entrega = req.usuario.id_usuario;
-    const fecha = new Date(fecha_asignacion);
+    const fecha = new Date(`${fecha_asignacion}T00:00:00`);
 
     if (Number.isNaN(fecha.getTime())) {
         return res.status(400).json({
@@ -274,7 +274,7 @@ router.post("/", async (req, res) => {
             .input("idActivo", sql.BigInt, id_activo)
             .input("idUsuario", sql.BigInt, id_usuario_entrega)
             .input("idTipoEvento", sql.BigInt, tipoEventoAsignacion.recordset[0].id_tipo_evento)
-            .input("fechaEvento", sql.DateTime2, fecha)
+            .input("fechaEvento", sql.DateTime2, new Date())
             .input(
                 "descripcion",
                 sql.NVarChar(1000),
@@ -364,7 +364,7 @@ router.patch("/:id/finalizar", async (req, res) => {
         });
     }
 
-    const fecha = new Date(fechaFinalizacion);
+    const fecha = new Date(`${fechaFinalizacion}T00:00:00`);
 
     if (Number.isNaN(fecha.getTime())) {
         return res.status(400).json({
@@ -616,7 +616,7 @@ router.patch("/:id/finalizar", async (req, res) => {
                 .input("idActivo", sql.BigInt, actual.id_activo)
                 .input("idUsuario", sql.BigInt, id_usuario_entrega)
                 .input("idTipoEvento", sql.BigInt, tipoEventoReasignacion.recordset[0].id_tipo_evento)
-                .input("fecha", sql.DateTime2, fecha)
+                .input("fecha", sql.DateTime2, new Date())
                 .input(
                     "descripcion",
                     sql.NVarChar(1000),
@@ -697,7 +697,7 @@ router.patch("/:id/finalizar", async (req, res) => {
             .input("idActivo", sql.BigInt, actual.id_activo)
             .input("idTipoEvento", sql.BigInt, tipoEventoRecepcion.recordset[0].id_tipo_evento)
             .input("idUsuario", sql.BigInt, id_usuario_recepcion)
-            .input("fecha", sql.DateTime2, fecha)
+            .input("fecha", sql.DateTime2, new Date())
             .input("estadoAnterior", sql.NVarChar(50), "Asignado")
             .input("estadoNuevo", sql.NVarChar(50), nombreEstado)
             .input("descripcion", sql.NVarChar(1000), `Recepción del activo ${actual.numero_inventario}`)

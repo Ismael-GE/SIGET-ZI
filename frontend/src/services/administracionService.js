@@ -40,3 +40,30 @@ export const obtenerEstadoSistema = async () => {
   if (!response.ok) throw new Error(data.mensaje || "No se pudo comprobar la conexión.");
   return data;
 };
+// ======================================================
+// INVENTARIO DE SOFTWARE Y LICENCIAS
+// ======================================================
+
+export const obtenerLicenciasSoftware = () =>
+  solicitar(
+    "/software",
+    null,
+    "No se pudo consultar el inventario de licencias."
+  );
+
+export const registrarLicenciaSoftware = (data) =>
+  solicitar(
+    "/software",
+    {
+      method: "POST",
+      body: JSON.stringify(data)
+    },
+    "No se pudo registrar la licencia."
+  );
+
+export const obtenerClaveLicencia = (id) =>
+  solicitar(
+    `/software/${id}/clave`,
+    null,
+    "No se pudo consultar la clave de licencia."
+  );

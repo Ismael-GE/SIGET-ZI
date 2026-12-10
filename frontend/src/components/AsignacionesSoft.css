@@ -162,6 +162,26 @@
   color: #805c19;
   background: #fff3d8;
 }
+/* Estados del inventario independiente de licencias */
+.software-licencia-disponible {
+  color: #176b45;
+  background: #e5f5ec;
+}
+
+.software-licencia-asignada {
+  color: #2457a7;
+  background: #e8f0fc;
+}
+
+.software-licencia-vencida {
+  color: #a52e35;
+  background: #fde9e9;
+}
+
+.software-licencia-baja {
+  color: #687383;
+  background: #edf0f3;
+}
 
 .software-situacion-vigente {
   color: #176b45;

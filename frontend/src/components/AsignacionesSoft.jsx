@@ -40,8 +40,11 @@ function obtenerNombreEquipo(equipo) {
   return "Equipo registrado";
 }
 
-function AsignacionesSoft({ equipos = [], instalaciones = [] }) {
-  const [busqueda, setBusqueda] = useState("");
+function AsignacionesSoft({
+  equipos = [],
+  instalaciones = [],
+  licencias = [],
+}) {  const [busqueda, setBusqueda] = useState("");
   const [filtroEstado, setFiltroEstado] = useState("Todos");
 
   const hoy = new Date();
@@ -99,6 +102,26 @@ function AsignacionesSoft({ equipos = [], instalaciones = [] }) {
       };
     });
   }, [instalaciones, equipos]);
+
+  const resumenLicencias = useMemo(() => {
+    const total = licencias.length;
+
+    return {
+      total,
+      disponibles: licencias.filter(
+        (item) => item.estado_licencia?.toLowerCase() === "disponible"
+      ).length,
+      asignadas: licencias.filter(
+        (item) => item.estado_licencia?.toLowerCase() === "asignada"
+      ).length,
+      vencidas: licencias.filter(
+        (item) => item.estado_licencia?.toLowerCase() === "vencida"
+      ).length,
+      bajas: licencias.filter(
+        (item) => item.estado_licencia?.toLowerCase() === "baja"
+      ).length,
+    };
+  }, [licencias]);
 
   const resumen = useMemo(() => ({
     total: datos.length,
@@ -164,6 +187,120 @@ function AsignacionesSoft({ equipos = [], instalaciones = [] }) {
           </p>
         </div>
       </header>
+
+      <div className="software-panel">
+        <div className="software-panel-encabezado">
+          <div>
+            <h3>Inventario de licencias</h3>
+            <p>
+              Licencias adquiridas, disponibles para asignación o vinculadas
+              a instalaciones de software.
+            </p>
+          </div>
+        </div>
+
+        <div className="software-resumen">
+          <article className="software-indicador">
+            <span>Total de licencias</span>
+            <strong>{resumenLicencias.total}</strong>
+            <small>Registradas en el inventario</small>
+          </article>
+
+          <article className="software-indicador">
+            <span>Disponibles</span>
+            <strong>{resumenLicencias.disponibles}</strong>
+            <small>Sin equipo asignado</small>
+          </article>
+
+          <article className="software-indicador">
+            <span>Asignadas</span>
+            <strong>{resumenLicencias.asignadas}</strong>
+            <small>Vinculadas a instalaciones</small>
+          </article>
+
+          <article className="software-indicador">
+            <span>Vencidas</span>
+            <strong>{resumenLicencias.vencidas}</strong>
+            <small>Con estado Vencida</small>
+          </article>
+
+          <article className="software-indicador">
+            <span>De baja</span>
+            <strong>{resumenLicencias.bajas}</strong>
+            <small>Retiradas del inventario</small>
+          </article>
+        </div>
+
+        <div className="software-tabla-contenedor">
+          <table className="software-tabla">
+            <thead>
+              <tr>
+                <th>Software</th>
+                <th>Fabricante</th>
+                <th>Versión</th>
+                <th>Tipo de licencia</th>
+                <th>Proveedor</th>
+                <th>Factura</th>
+                <th>Fecha de compra</th>
+                <th>Vencimiento</th>
+                <th>Estado</th>
+                <th>Clave</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              {licencias.length > 0 ? (
+                licencias.map((licencia) => (
+                  <tr key={licencia.id_licencia}>
+                    <td>
+                      <strong>{licencia.nombre_software}</strong>
+                    </td>
+                    <td>{licencia.fabricante || "—"}</td>
+                    <td>{licencia.version || "—"}</td>
+                    <td>{licencia.tipo_licencia || "—"}</td>
+                    <td>{licencia.razon_social || "—"}</td>
+                    <td>{licencia.numero_factura}</td>
+                    <td>{formatoFecha(licencia.fecha_compra)}</td>
+                    <td>{formatoFecha(licencia.fecha_vencimiento)}</td>
+                    <td>
+                    <span
+                    className={`software-estado software-licencia-${String(
+                    licencia.estado_licencia || "otro"
+                    ).toLowerCase()}`}
+                    >
+                    {licencia.estado_licencia || "Sin estado"}
+                    </span>
+                    </td>
+                    <td>
+                      <span
+                        className={
+                          licencia.clave_registrada
+                            ? "software-clave-si"
+                            : "software-clave-no"
+                        }
+                      >
+                        {licencia.clave_registrada
+                          ? "Registrada"
+                          : "No registrada"}
+                      </span>
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan="10" className="software-vacio">
+                    Todavía no hay licencias registradas en el inventario.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="software-pie-tabla">
+          Mostrando {licencias.length} licencias registradas
+        </div>
+      </div>
 
       <div className="software-resumen">
         <article className="software-indicador">

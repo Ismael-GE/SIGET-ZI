@@ -1,5 +1,6 @@
 import { useState } from "react";
 import {
+  obtenerActivos,
   registrarActivo,
   actualizarActivo,
   actualizarEstadoActivo
@@ -23,7 +24,22 @@ const marcasDisponibles = [
   "VAPEL", "VIVO", "VIZIO", "WACOM", "WAVLINK", "YEALINK",
   "ZEBRA", "ZHONE", "ZKT ECO", "ZKTECO"
 ];
+const formatearFechaHora = (fecha) => {
+  if (!fecha) return "No disponible";
 
+  const valor = new Date(fecha);
+
+  if (Number.isNaN(valor.getTime())) return "No disponible";
+
+  return valor.toLocaleString("es-MX", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  });
+};
 const formularioInicial = {
   numero_inventario: "",
   id_tipo_activo: "",
@@ -438,32 +454,59 @@ function Activos({
     // Actualizar un activo existente en SQL Server.
     if (activoEditando !== null) {
       try {
-        const respuesta = await actualizarActivo(activoEditando, {
-          id_tipo_activo: datosActivo.id_tipo_activo,
-          id_estado_activo: datosActivo.id_estado_activo,
+        
+const respuesta = await actualizarActivo(activoEditando, {
+  id_tipo_activo: datosActivo.id_tipo_activo,
+  id_estado_activo: datosActivo.id_estado_activo,
+  id_proveedor_adquisicion:
+    datosActivo.id_proveedor_adquisicion === ""
+      ? null
+      : datosActivo.id_proveedor_adquisicion,
 
-          id_proveedor_adquisicion:
-            datosActivo.id_proveedor_adquisicion === ""
-              ? null
-              : datosActivo.id_proveedor_adquisicion,
+  numero_inventario: datosActivo.numero_inventario,
+  numero_serie: datosActivo.numero_serie || null,
+  marca: datosActivo.marca,
+  modelo: datosActivo.modelo,
 
-          numero_inventario: datosActivo.numero_inventario,
-          numero_serie: datosActivo.numero_serie || null,
-          marca: datosActivo.marca,
-          modelo: datosActivo.modelo,
-          fecha_adquisicion: datosActivo.fecha_adquisicion || null,
+  fecha_adquisicion: datosActivo.fecha_adquisicion || null,
+  costo_adquisicion:
+    datosActivo.costo_adquisicion === ""
+      ? null
+      : datosActivo.costo_adquisicion,
+  moneda: datosActivo.moneda || "MXN",
+  numero_factura: datosActivo.numero_factura || null,
+  fecha_baja: datosActivo.fecha_baja || null,
+  motivo_baja: datosActivo.motivo_baja || null,
+  observaciones: datosActivo.observaciones || null,
 
-          costo_adquisicion:
-            datosActivo.costo_adquisicion === ""
-              ? null
-              : datosActivo.costo_adquisicion,
+  // Datos técnicos
+  tipo_equipo: datosActivo.tipo_equipo || null,
+  sistema_operativo: datosActivo.sistema_operativo || null,
+  procesador: datosActivo.procesador || null,
+  memoria_ram: datosActivo.memoria_ram || null,
+  almacenamiento: datosActivo.almacenamiento || null,
+  tamano_pantalla: datosActivo.tamano_pantalla || null,
+  resolucion: datosActivo.resolucion || null,
+  tipo_lectura_codigo: datosActivo.tipo_lectura_codigo || null,
+  tipo_conexion: datosActivo.tipo_conexion || null,
+  consumible: datosActivo.consumible || null,
+  tipo_impresion: datosActivo.tipo_impresion || null,
+  color: datosActivo.color || null,
+  imei: datosActivo.imei || null,
+  numero_telefonico: datosActivo.numero_telefonico || null,
+  conectividad_movil: datosActivo.conectividad_movil || null,
+  tipo_dispositivo_red: datosActivo.tipo_dispositivo_red || null,
+  numero_puertos:
+    datosActivo.numero_puertos === "" ||
+    datosActivo.numero_puertos == null
+      ? null
+      : Number(datosActivo.numero_puertos),
+  velocidad_puertos: datosActivo.velocidad_puertos || null,
+  tipo_conexion_red: datosActivo.tipo_conexion_red || null,
+  estandar_wifi: datosActivo.estandar_wifi || null,
+  firmware: datosActivo.firmware || null,
+});
 
-          moneda: datosActivo.moneda || "MXN",
-          numero_factura: datosActivo.numero_factura || null,
-          fecha_baja: datosActivo.fecha_baja || null,
-          motivo_baja: datosActivo.motivo_baja || null,
-          observaciones: datosActivo.observaciones || null,
-        });
 
         setEquipos((anteriores) =>
           anteriores.map((activo) =>
@@ -512,7 +555,8 @@ function Activos({
 
     // Registrar activo utilizando el proveedor seleccionado.
     try {
-      const respuesta = await registrarActivo({
+
+const respuesta = await registrarActivo({
   id_tipo_activo: datosActivo.id_tipo_activo,
   id_estado_activo: datosActivo.id_estado_activo,
 
@@ -532,13 +576,40 @@ function Activos({
     datosActivo.costo_adquisicion === ""
       ? null
       : datosActivo.costo_adquisicion,
-
   moneda: datosActivo.moneda || "MXN",
   numero_factura: datosActivo.numero_factura || null,
   fecha_baja: datosActivo.fecha_baja || null,
   motivo_baja: datosActivo.motivo_baja || null,
   observaciones: datosActivo.observaciones || null,
+
+  // Datos técnicos
+  tipo_equipo: datosActivo.tipo_equipo || null,
+  sistema_operativo: datosActivo.sistema_operativo || null,
+  procesador: datosActivo.procesador || null,
+  memoria_ram: datosActivo.memoria_ram || null,
+  almacenamiento: datosActivo.almacenamiento || null,
+  tamano_pantalla: datosActivo.tamano_pantalla || null,
+  resolucion: datosActivo.resolucion || null,
+  tipo_lectura_codigo: datosActivo.tipo_lectura_codigo || null,
+  tipo_conexion: datosActivo.tipo_conexion || null,
+  consumible: datosActivo.consumible || null,
+  tipo_impresion: datosActivo.tipo_impresion || null,
+  color: datosActivo.color || null,
+  imei: datosActivo.imei || null,
+  numero_telefonico: datosActivo.numero_telefonico || null,
+  conectividad_movil: datosActivo.conectividad_movil || null,
+  tipo_dispositivo_red: datosActivo.tipo_dispositivo_red || null,
+  numero_puertos:
+    datosActivo.numero_puertos === "" ||
+    datosActivo.numero_puertos == null
+      ? null
+      : Number(datosActivo.numero_puertos),
+  velocidad_puertos: datosActivo.velocidad_puertos || null,
+  tipo_conexion_red: datosActivo.tipo_conexion_red || null,
+  estandar_wifi: datosActivo.estandar_wifi || null,
+  firmware: datosActivo.firmware || null,
 });
+
 
      setEquipos((anteriores) => [
   {
@@ -649,7 +720,6 @@ const eliminarActivo = async (id_activo) => {
       motivo_baja: motivo.trim(),
     });
 
-    const { obtenerActivos } = await import("../services/activosService");
     setEquipos(await obtenerActivos());
 
     setActivoDetalle(null);
@@ -743,20 +813,23 @@ const eliminarActivo = async (id_activo) => {
                     >
                       Ver
                     </button>
-
+                    {Number(activo.id_estado_activo) !== 13 && (
+                    <>
                     <button
-                      type="button"
-                      onClick={() => editarActivo(activo)}
+                    type="button"
+                    onClick={() => editarActivo(activo)}
                     >
                       Editar
                     </button>
 
                     <button
-                      type="button"
-                      onClick={() => eliminarActivo(activo.id_activo)}
+                    type="button"
+                    onClick={() => eliminarActivo(activo.id_activo)}
                     >
-                      Eliminar
+                    Dar de baja
                     </button>
+                 </>
+                  )}
                   </td>
                 </tr>
               ))

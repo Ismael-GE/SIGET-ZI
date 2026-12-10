@@ -62,6 +62,7 @@ app.use("/api/asignaciones", require("./routes/asignaciones.routes"));
 app.use("/api/componentes", require("./routes/componentes.routes"));
 app.use("/api/categorias", require("./routes/categorias.routes"));
 app.use("/api/instalaciones-software", require("./routes/instalacionesSoftware.routes"));
+app.use("/api/software", require("./routes/software.routes"));
 app.use("/api/red", require("./routes/red.routes"));
 app.use("/api/colaboradores", require("./routes/colaboradores.routes"));
 app.use("/api/ubicaciones", require("./routes/ubicaciones.routes"));

@@ -1,7 +1,8 @@
-import { useState } from "react";
-import {
+import { useEffect, useState } from "react";
+ import {
   registrarIncidencia as registrarIncidenciaAPI,
   actualizarIncidencia as actualizarIncidenciaAPI,
+  obtenerTecnicosIncidencias,
 } from "../services/incidenciasService";
 import "./Incidencias.css";
 
@@ -12,10 +13,26 @@ function Incidencias({
   usuario,
 }) {
   const [mostrarModal, setMostrarModal] = useState(false);
+  // Técnicos autorizados para atender incidencias
+  const [tecnicos, setTecnicos] = useState([]);
 
+  useEffect(() => {
+    const cargarTecnicos = async () => {
+      try {
+        const datos = await obtenerTecnicosIncidencias();
+        setTecnicos(datos);
+      } catch (error) {
+        console.error("Error al cargar técnicos:", error);
+        alert("No fue posible cargar los técnicos de soporte.");
+      }
+    };
+
+    cargarTecnicos();
+  }, []);
   // Estado del formulario
   const [formulario, setFormulario] = useState({
     id_activo: "",
+    id_usuario_tecnico: "",
     titulo: "",
     descripcion: "",
     prioridad: "Media",
@@ -106,51 +123,51 @@ const iniciarAtencion = async (idIncidencia) => {
 
   // Cerrar una incidencia
 
-const cerrarIncidencia = async (idIncidencia) => {
-  const incidenciaActual = incidencias.find(
-    (incidencia) =>
-      String(incidencia.id_incidencia) === String(idIncidencia)
-  );
 
-  if (
-    !incidenciaActual ||
-    incidenciaActual.estado_incidencia !== "En proceso"
-  ) {
-    alert("Solo puedes cerrar incidencias que estén en proceso.");
-    return;
-  }
-
-  if (!incidenciaActual.solucion?.trim()) {
-    alert("Debes registrar la solución antes de cerrar la incidencia.");
-    return;
-  }
-
-  const confirmar = window.confirm(
-    "¿Estás seguro de que deseas cerrar esta incidencia?"
-  );
-
-  if (!confirmar) return;
-
-  try {
-    const respuesta = await actualizarIncidenciaAPI(idIncidencia, {
-      estado_incidencia: "Cerrada",
-      solucion: incidenciaActual.solucion.trim(),
-    });
-
-    setIncidencias((anteriores) =>
-      anteriores.map((incidencia) =>
+  // Cancelar una incidencia
+  const cancelarIncidencia = async (idIncidencia) => {
+    const incidenciaActual = incidencias.find(
+      (incidencia) =>
         String(incidencia.id_incidencia) === String(idIncidencia)
-          ? respuesta.incidencia
-          : incidencia
-      )
     );
 
-    alert("La incidencia se cerró correctamente.");
-  } catch (error) {
-    console.error("Error al cerrar incidencia:", error);
-    alert(error.message || "No se pudo cerrar la incidencia.");
-  }
-};
+    if (
+      !incidenciaActual ||
+      !["Abierta", "En proceso"].includes(
+        incidenciaActual.estado_incidencia
+      )
+    ) {
+      alert("Esta incidencia no se puede cancelar.");
+      return;
+    }
+
+    const confirmar = window.confirm(
+      "¿Estás seguro de que deseas cancelar esta incidencia? Esta acción quedará registrada en el Kardex."
+    );
+
+    if (!confirmar) return;
+
+    try {
+      const respuesta = await actualizarIncidenciaAPI(idIncidencia, {
+        estado_incidencia: "Cancelada",
+        solucion: incidenciaActual.solucion || "",
+      });
+
+      setIncidencias((anteriores) =>
+        anteriores.map((incidencia) =>
+          String(incidencia.id_incidencia) === String(idIncidencia)
+            ? respuesta.incidencia
+            : incidencia
+        )
+      );
+
+      alert("La incidencia se canceló correctamente.");
+    } catch (error) {
+      console.error("Error al cancelar incidencia:", error);
+      alert(error.message || "No se pudo cancelar la incidencia.");
+    }
+  };
+
 
 
   // Registrar una nueva incidencia
@@ -183,6 +200,9 @@ const registrarIncidencia = async (e) => {
       id_activo: idActivo,
       id_colaborador_reporta: null,
       id_usuario_registro: Number(usuario.id_usuario),
+      id_usuario_tecnico: formulario.id_usuario_tecnico
+        ? Number(formulario.id_usuario_tecnico)
+        : null,
       titulo: formulario.titulo.trim(),
       descripcion: formulario.descripcion.trim(),
       prioridad: formulario.prioridad,
@@ -349,6 +369,34 @@ const registrarIncidencia = async (e) => {
                     Título de la incidencia <span>*</span>
                   </label>
 
+                <div className="form-group grupo-completo">
+                  <label htmlFor="tecnico-incidencia">
+                    Técnico responsable
+                  </label>
+
+                  <select
+                    id="tecnico-incidencia"
+                    value={formulario.id_usuario_tecnico}
+                    onChange={(e) =>
+                      setFormulario({
+                        ...formulario,
+                        id_usuario_tecnico: e.target.value,
+                      })
+                    }
+                  >
+                    <option value="">Sin asignar</option>
+
+                    {tecnicos.map((tecnico) => (
+                      <option
+                        key={tecnico.id_usuario}
+                        value={tecnico.id_usuario}
+                      >
+                        {tecnico.nombre} {tecnico.apellidos} ({tecnico.usuario})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
                   <input
                     id="titulo-incidencia"
                     type="text"
@@ -477,6 +525,7 @@ const registrarIncidencia = async (e) => {
               <thead>
                 <tr>
                   <th>Equipo</th>
+                  <th>Técnico responsable</th>
                   <th>Título</th>
                   <th>Prioridad</th>
                   <th>Fecha de reporte</th>
@@ -490,8 +539,9 @@ const registrarIncidencia = async (e) => {
               <tbody>
                 {incidencias.map((incidencia) => {
                   const equipo = equipos.find(
-                    (elemento) =>
-                      elemento.id === incidencia.id_activo
+                  (elemento) =>
+                  String(elemento.id_activo ?? elemento.id) ===
+                  String(incidencia.id_activo)
                   );
 
                   return (
@@ -505,7 +555,11 @@ const registrarIncidencia = async (e) => {
                       <td className="incidencia-titulo">
                         {incidencia.titulo}
                       </td>
-
+                      <td>
+                        {incidencia.nombre_tecnico
+                          ? `${incidencia.nombre_tecnico} ${incidencia.apellidos_tecnico || ""}`
+                          : "Sin asignar"}
+                      </td>
                       <td>
                         <span
                           className={`prioridad-incidencia prioridad-${incidencia.prioridad
@@ -582,8 +636,17 @@ const registrarIncidencia = async (e) => {
                             >
                               Cerrar incidencia
                             </button>
+                            
                           )}
-
+                          {(incidencia.estado_incidencia === "Abierta" || incidencia.estado_incidencia === "En proceso") && (
+                          <button
+                          type="button"
+                          className="incidencias-btn-cancelar"
+                          onClick={() => cancelarIncidencia(incidencia.id_incidencia)}
+                          >
+                         Cancelar incidencia
+                        </button>
+                        )}
                           {(incidencia.estado_incidencia === "Cerrada" ||
                             incidencia.estado_incidencia === "Cancelada") && (
                             <span className="incidencia-sin-acciones">

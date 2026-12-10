@@ -485,7 +485,18 @@ const guardarFinalizacion = async () => {
                   <td>{asignacion.numeroInventario}</td>
                   <td>{asignacion.colaborador}</td>
                   <td>{asignacion.departamento || "No especificado"}</td>
-                  <td>{asignacion.fechaAsignacion}</td>
+                  <td>
+                  {asignacion.fechaAsignacion
+                  ? new Date(asignacion.fechaAsignacion).toLocaleString("es-MX", {
+                  day: "2-digit",
+                  month: "2-digit",
+                  year: "numeric",
+                  hour: "2-digit",
+                  minute: "2-digit",
+                  hour12: true
+                  })
+                  : "—"}
+                </td>
 
                   <td>
                     <span

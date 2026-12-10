@@ -7,12 +7,14 @@ import {
   obtenerInstalaciones,
   obtenerClaveInstalacion,
 } from "../services/administracionService";
+import { obtenerMovimientosKardex } from "../services/asignacionesService";
 import "./InstalacionesSoftware.css";
 
 function InstalacionesSoftware({
   equipos = [],
   instalaciones = [],
   setInstalaciones,
+  setMovimientosKardex,
 }) {
   const formularioInicial = {
     id_activo: "",
@@ -142,6 +144,11 @@ function InstalacionesSoftware({
       }
 
       setInstalaciones(await obtenerInstalaciones());
+
+      if (setMovimientosKardex) {
+        setMovimientosKardex(await obtenerMovimientosKardex());
+      }
+
       setClaveVisible(null);
       cerrarFormulario();
     } catch (error) {
@@ -149,25 +156,33 @@ function InstalacionesSoftware({
     }
   };
 
+  
   const editarInstalacion = (instalacion) => {
-    setFormulario({
-      id_activo: instalacion.id_activo ?? "",
-      nombre: instalacion.nombre ?? "",
-      fabricante: instalacion.fabricante ?? "",
-      version: instalacion.version ?? "",
-      arquitectura: instalacion.arquitectura ?? "",
-      tipo_licencia: instalacion.tipo_licencia ?? "",
-      clave_protegida: "",
-      fecha_instalacion: instalacion.fecha_instalacion ?? "",
-      fecha_vencimiento: instalacion.fecha_vencimiento ?? "",
-      fecha_retiro: instalacion.fecha_retiro ?? "",
-      estado_instalacion: instalacion.estado_instalacion ?? "",
-    });
+  const convertirFecha = (fecha) => {
+    if (!fecha) return "";
 
-    setIdEdicion(instalacion.id);
-    setMensaje("");
-    setMostrarFormulario(true);
+    return String(fecha).substring(0, 10);
   };
+
+  setFormulario({
+    id_activo: instalacion.id_activo ?? "",
+    nombre: instalacion.nombre ?? "",
+    fabricante: instalacion.fabricante ?? "",
+    version: instalacion.version ?? "",
+    arquitectura: instalacion.arquitectura ?? "",
+    tipo_licencia: instalacion.tipo_licencia ?? "",
+    clave_protegida: "",
+    fecha_instalacion: convertirFecha(instalacion.fecha_instalacion),
+    fecha_vencimiento: convertirFecha(instalacion.fecha_vencimiento),
+    fecha_retiro: convertirFecha(instalacion.fecha_retiro),
+    estado_instalacion: instalacion.estado_instalacion ?? "",
+  });
+
+  setIdEdicion(instalacion.id);
+  setMensaje("");
+  setMostrarFormulario(true);
+};
+
 
   const eliminarInstalacion = async (id) => {
     const confirmar = window.confirm(
@@ -203,8 +218,6 @@ function InstalacionesSoftware({
       (equipo?.numero_inventario || "").toLowerCase().includes(termino)
     );
   });
-
-  const equipoSeleccionado = (idActivo) => obtenerEquipo(idActivo);
 
   return (
     <section className="instalaciones-page">
@@ -280,7 +293,7 @@ function InstalacionesSoftware({
           <tbody>
             {instalacionesFiltradas.length > 0 ? (
               instalacionesFiltradas.map((instalacion) => {
-                const equipo = equipoSeleccionado(instalacion.id_activo);
+                const equipo = obtenerEquipo(instalacion.id_activo);
 
                 return (
                   <tr key={instalacion.id}>
@@ -506,6 +519,7 @@ function InstalacionesSoftware({
                     name="fecha_instalacion"
                     value={formulario.fecha_instalacion}
                     onChange={actualizarCampo}
+                    disabled={idEdicion !== null}
                     required
                   />
                 </div>
@@ -517,18 +531,22 @@ function InstalacionesSoftware({
                     name="fecha_vencimiento"
                     value={formulario.fecha_vencimiento}
                     onChange={actualizarCampo}
+                    disabled={idEdicion !== null}
                   />
                 </div>
 
-                <div>
-                  <label>Fecha de retiro</label>
-                  <input
-                    type="date"
-                    name="fecha_retiro"
-                    value={formulario.fecha_retiro}
-                    onChange={actualizarCampo}
-                  />
-                </div>
+                {formulario.estado_instalacion === "Retirada" && (
+                  <div>
+                    <label>Fecha de retiro *</label>
+                    <input
+                      type="date"
+                      name="fecha_retiro"
+                      value={formulario.fecha_retiro}
+                      onChange={actualizarCampo}
+                      required
+                    />
+                  </div>
+                )}
               </div>
 
               {mensaje && (

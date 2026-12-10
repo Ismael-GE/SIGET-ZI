@@ -1,12 +1,11 @@
-
 const express = require("express");
 const crypto = require("crypto");
 const router = express.Router();
 const { connectDB, sql } = require("../config/database");
 
-// ============================================
+
 // CIFRADO Y DESCIFRADO DE CLAVES DE LICENCIA
-// ============================================
+
 
 function claveCifrado() {
   const valor = process.env.DATA_ENCRYPTION_KEY || "";
@@ -82,9 +81,9 @@ function descifrar(valor) {
   return texto.toString("utf8");
 }
 
-// ============================================
+
 // AUDITORÍA DE CONSULTA DE CLAVES
-// ============================================
+
 
 async function registrarAuditoriaClave(
   pool,
@@ -129,9 +128,8 @@ async function registrarAuditoriaClave(
     `);
 }
 
-// ============================================
 // VALIDACIONES DE INSTALACIONES
-// ============================================
+
 
 function fechaValida(fecha) {
   if (!fecha) return false;
@@ -215,11 +213,11 @@ function validarDatosInstalacion(b, idActivo) {
   return null;
 }
 
-// ============================================
+
 // VISUALIZAR CLAVE DE LICENCIA
 // Administrador: acceso automático.
 // Técnico: requiere autorización individual.
-// ============================================
+
 
 router.get("/:id/clave", async (req, res) => {
   let pool;
@@ -390,10 +388,9 @@ router.get("/:id/clave", async (req, res) => {
   }
 });
 
-// ============================================
 // CONSULTAR INSTALACIONES
 // Nunca devuelve claves cifradas ni descifradas.
-// ============================================
+
 
 router.get("/", async (_req, res) => {
   try {
@@ -436,14 +433,16 @@ router.get("/", async (_req, res) => {
   }
 });
 
-// ============================================
+
 // REGISTRAR INSTALACIÓN
-// ============================================
 
 router.post("/", async (req, res) => {
+  let transaccion;
+
   try {
     const b = req.body || {};
     const idActivo = Number(b.id_activo);
+    const idUsuario = Number(req.usuario.id_usuario);
 
     const errorValidacion = validarDatosInstalacion(b, idActivo);
 
@@ -453,10 +452,35 @@ router.post("/", async (req, res) => {
       });
     }
 
+    if (!Number.isSafeInteger(idUsuario) || idUsuario <= 0) {
+      return res.status(401).json({
+        mensaje: "No se pudo identificar al usuario autenticado.",
+      });
+    }
+
     const pool = await connectDB();
 
-    const result = await pool
-      .request()
+    transaccion = new sql.Transaction(pool);
+    await transaccion.begin();
+
+    // Obtener el número de inventario del equipo.
+    const activoResult = await new sql.Request(transaccion)
+      .input("id_activo", sql.BigInt, idActivo)
+      .query(`
+        SELECT numero_inventario
+        FROM dbo.SIS_ACTIVO
+        WHERE id_activo = @id_activo;
+      `);
+
+    if (activoResult.recordset.length === 0) {
+      throw new Error("El activo seleccionado no existe.");
+    }
+
+    const numeroInventario =
+      activoResult.recordset[0].numero_inventario;
+
+    // Registrar la instalación conservando el cifrado de la clave.
+    const result = await new sql.Request(transaccion)
       .input("id_activo", sql.BigInt, idActivo)
       .input("nombre", sql.NVarChar(150), b.nombre.trim())
       .input("fabricante", sql.NVarChar(100), b.fabricante?.trim() || null)
@@ -502,11 +526,94 @@ router.post("/", async (req, res) => {
         );
       `);
 
+    const idInstalacion = result.recordset[0].id_instalacion;
+
+    const nombreSoftware = [
+      b.nombre.trim(),
+      b.fabricante?.trim(),
+      b.version?.trim() ? `Versión ${b.version.trim()}` : null,
+    ].filter(Boolean).join(" - ");
+
+    // Registrar el evento de instalación en Kardex.
+    await new sql.Request(transaccion)
+      .input("id_activo", sql.BigInt, idActivo)
+      .input("id_tipo_evento", sql.BigInt, 12)
+      .input("id_usuario", sql.BigInt, idUsuario)
+     
+      .input(
+        "descripcion",
+        sql.NVarChar(1000),
+        `Instalación de software: ${nombreSoftware}. Equipo: ${numeroInventario}.`
+      )
+      .input("valor_nuevo", sql.NVarChar(500), nombreSoftware)
+      .query(`
+        INSERT INTO dbo.SIS_EVENTO_ACTIVO (
+          id_activo,
+          id_tipo_evento,
+          id_usuario,
+          fecha_evento,
+          descripcion,
+          valor_nuevo
+        )
+        VALUES (
+          @id_activo,
+          @id_tipo_evento,
+          @id_usuario,
+          SYSDATETIME(),
+          @descripcion,
+          @valor_nuevo
+        );
+      `);
+
+    // Si se registra directamente como retirada,
+    // también dejar constancia de su desinstalación.
+    if (b.estado_instalacion === "Retirada") {
+      await new sql.Request(transaccion)
+        .input("id_activo", sql.BigInt, idActivo)
+        .input("id_tipo_evento", sql.BigInt, 13)
+        .input("id_usuario", sql.BigInt, idUsuario)
+        .input(
+          "descripcion",
+          sql.NVarChar(1000),
+          `Desinstalación de software: ${nombreSoftware}. Equipo: ${numeroInventario}.`
+        )
+        .input("valor_anterior", sql.NVarChar(500), nombreSoftware)
+        .query(`
+          INSERT INTO dbo.SIS_EVENTO_ACTIVO (
+            id_activo,
+            id_tipo_evento,
+            id_usuario,
+            fecha_evento,
+            descripcion,
+            valor_anterior
+          )
+          VALUES (
+            @id_activo,
+            @id_tipo_evento,
+            @id_usuario,
+            SYSDATETIME(),
+            @descripcion,
+            @valor_anterior
+          );
+        `);
+    }
+
+    await transaccion.commit();
+
     return res.status(201).json({
-      mensaje: "Instalación registrada.",
-      id_instalacion: result.recordset[0].id_instalacion,
+      mensaje: "Instalación registrada y movimiento agregado al Kardex.",
+      id_instalacion: idInstalacion,
     });
+
   } catch (error) {
+    if (transaccion) {
+      try {
+        await transaccion.rollback();
+      } catch (errorRollback) {
+        console.error("Error al revertir transacción:", errorRollback.message);
+      }
+    }
+
     console.error("Error al registrar instalación:", error.message);
 
     return res.status(500).json({
@@ -517,15 +624,16 @@ router.post("/", async (req, res) => {
   }
 });
 
-// ============================================
 // ACTUALIZAR INSTALACIÓN
-// ============================================
 
 router.put("/:id", async (req, res) => {
+  let transaccion;
+
   try {
     const id = Number(req.params.id);
     const b = req.body || {};
     const idActivo = Number(b.id_activo);
+    const idUsuario = Number(req.usuario.id_usuario);
 
     if (!Number.isSafeInteger(id) || id <= 0) {
       return res.status(400).json({
@@ -541,10 +649,62 @@ router.put("/:id", async (req, res) => {
       });
     }
 
+    if (!Number.isSafeInteger(idUsuario) || idUsuario <= 0) {
+      return res.status(401).json({
+        mensaje: "No se pudo identificar al usuario autenticado.",
+      });
+    }
+
     const pool = await connectDB();
 
-    const result = await pool
-      .request()
+    transaccion = new sql.Transaction(pool);
+    await transaccion.begin();
+
+    // Consultar la instalación actual antes de actualizarla.
+    const anteriorResult = await new sql.Request(transaccion)
+      .input("id", sql.BigInt, id)
+      .query(`
+        SELECT
+          id_activo,
+          nombre,
+          fabricante,
+          version,
+          fecha_instalacion,
+          estado_instalacion
+        FROM dbo.SIS_INSTALACION_SOFTWARE
+        WHERE id_instalacion = @id;
+      `);
+
+    if (anteriorResult.recordset.length === 0) {
+      await transaccion.rollback();
+      transaccion = null;
+
+      return res.status(404).json({
+        mensaje: "No se encontró la instalación.",
+      });
+    }
+
+    const anterior = anteriorResult.recordset[0];
+
+    // Evitar cambiar silenciosamente el equipo asociado.
+    if (Number(anterior.id_activo) !== idActivo) {
+      await transaccion.rollback();
+      transaccion = null;
+
+      return res.status(400).json({
+        mensaje: "No se permite cambiar el equipo de una instalación existente. Registra una nueva instalación para el otro equipo.",
+      });
+    }
+
+    const cambioAEstadoRetirado =
+      anterior.estado_instalacion === "Activa" &&
+      b.estado_instalacion === "Retirada";
+
+    const cambioAEstadoActivo =
+      anterior.estado_instalacion === "Retirada" &&
+      b.estado_instalacion === "Activa";
+
+    const result = await new sql.Request(transaccion)
       .input("id", sql.BigInt, id)
       .input("id_activo", sql.BigInt, idActivo)
       .input("nombre", sql.NVarChar(150), b.nombre.trim())
@@ -584,15 +744,97 @@ router.put("/:id", async (req, res) => {
       `);
 
     if (!result.recordset[0]?.filas) {
-      return res.status(404).json({
-        mensaje: "No se encontró la instalación.",
-      });
+      throw new Error("No se pudo actualizar la instalación.");
     }
 
+    // Registrar movimiento únicamente cuando cambia el estado.
+    if (cambioAEstadoRetirado || cambioAEstadoActivo) {
+      const activoResult = await new sql.Request(transaccion)
+        .input("id_activo", sql.BigInt, idActivo)
+        .query(`
+          SELECT numero_inventario
+          FROM dbo.SIS_ACTIVO
+          WHERE id_activo = @id_activo;
+        `);
+
+      if (activoResult.recordset.length === 0) {
+        throw new Error("No se encontró el equipo asociado.");
+      }
+
+      const numeroInventario = activoResult.recordset[0].numero_inventario;
+
+      const nombreSoftware = [
+        b.nombre.trim(),
+        b.fabricante?.trim(),
+        b.version?.trim() ? `Versión ${b.version.trim()}` : null,
+      ].filter(Boolean).join(" - ");
+
+      const esDesinstalacion = cambioAEstadoRetirado;
+      const idTipoEvento = esDesinstalacion ? 13 : 12;
+      const descripcion = esDesinstalacion
+        ? `Desinstalación de software: ${nombreSoftware}. Equipo: ${numeroInventario}.`
+        : `Nueva instalación de software: ${nombreSoftware}. Equipo: ${numeroInventario}.`;
+
+      const solicitudEvento = new sql.Request(transaccion)
+        .input("id_activo", sql.BigInt, idActivo)
+        .input("id_tipo_evento", sql.BigInt, idTipoEvento)
+        .input("id_usuario", sql.BigInt, idUsuario)
+        .input("descripcion", sql.NVarChar(1000), descripcion);
+
+              solicitudEvento
+        .input(
+          "valor_anterior",
+          sql.NVarChar(500),
+          esDesinstalacion ? nombreSoftware : null
+        )
+        .input(
+          "valor_nuevo",
+          sql.NVarChar(500),
+          esDesinstalacion ? null : nombreSoftware
+        );
+
+      await solicitudEvento.query(`
+        INSERT INTO dbo.SIS_EVENTO_ACTIVO (
+          id_activo,
+          id_tipo_evento,
+          id_usuario,
+          fecha_evento,
+          descripcion,
+          valor_anterior,
+          valor_nuevo
+        )
+        VALUES (
+          @id_activo,
+          @id_tipo_evento,
+          @id_usuario,
+          SYSDATETIME(),
+          @descripcion,
+          @valor_anterior,
+          @valor_nuevo
+        );
+      `);
+    }
+
+    await transaccion.commit();
+    transaccion = null;
+
     return res.json({
-      mensaje: "Instalación actualizada.",
+      mensaje: cambioAEstadoRetirado
+        ? "Instalación retirada y desinstalación registrada en Kardex."
+        : cambioAEstadoActivo
+          ? "Instalación reactivada y nuevo movimiento registrado en Kardex."
+          : "Instalación actualizada.",
     });
+
   } catch (error) {
+    if (transaccion) {
+      try {
+        await transaccion.rollback();
+      } catch (errorRollback) {
+        console.error("Error al revertir transacción:", errorRollback.message);
+      }
+    }
+
     console.error("Error al actualizar instalación:", error.message);
 
     return res.status(500).json({
@@ -603,9 +845,7 @@ router.put("/:id", async (req, res) => {
   }
 });
 
-// ============================================
 // ELIMINAR INSTALACIÓN
-// ============================================
 
 router.delete("/:id", async (req, res) => {
   try {
