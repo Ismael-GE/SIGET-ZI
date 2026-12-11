@@ -276,25 +276,25 @@ function Home({ usuario, onLogout }) {
       );
 
       // Consultas adicionales.
-  const extras = await Promise.allSettled([
-  obtenerInstalaciones(),
-  obtenerLicenciasSoftware(),
-  obtenerConfiguracionesRed(),
-  obtenerUsuarios(),
-  obtenerAuditoria(),
-  obtenerResumenReportes(),
-  obtenerUbicacionesGestion(),
-]);
+      const extras = await Promise.allSettled([
+        obtenerInstalaciones(),
+        obtenerLicenciasSoftware(),
+        obtenerConfiguracionesRed(),
+        obtenerUsuarios(),
+        obtenerAuditoria(),
+        obtenerResumenReportes(),
+        obtenerUbicacionesGestion(),
+      ]);
 
-  const nombresExtras = [
-  "Instalaciones de software",
-  "Licencias de software",
-  "Configuración de red",
-  "Usuarios",
-  "Auditoría",
-  "Reportes",
-  "Ubicaciones de gestión",
-];
+      const nombresExtras = [
+        "Instalaciones de software",
+        "Licencias de software",
+        "Configuración de red",
+        "Usuarios",
+        "Auditoría",
+        "Reportes",
+        "Ubicaciones de gestión",
+      ];
 
       extras.forEach((resultado, indice) => {
         if (resultado.status === "rejected") {
@@ -310,13 +310,18 @@ function Home({ usuario, onLogout }) {
           ? extras[i].value
           : fallback;
 
-    setInstalacionesSoftware(extra(0));
-    setLicenciasSoftware(extra(1));
-    setConfiguracionesRed(extra(2));
-    setUsuarios(extra(3));
-    setRegistrosAuditoria(extra(4));
-    setResumenReportes(extra(5, null));
-    setUbicaciones(extra(6));
+      setInstalacionesSoftware(extra(0));
+      setLicenciasSoftware(extra(1));
+      setConfiguracionesRed(extra(2));
+      setUsuarios(extra(3));
+
+      const datosAuditoria = extra(4);
+      setRegistrosAuditoria(
+        Array.isArray(datosAuditoria) ? datosAuditoria : []
+      );
+
+      setResumenReportes(extra(5, null));
+      setUbicaciones(extra(6));
     };
 
     cargarDatos().catch((error) => {
@@ -362,11 +367,6 @@ function Home({ usuario, onLogout }) {
   ).length;
 
   const totalAlertas = incidenciasAbiertas + mantenimientosActivos;
-
-  const formatoMoneda = new Intl.NumberFormat("es-MX", {
-    style: "currency",
-    currency: "MXN",
-  });
 
   const formatoImporte = new Intl.NumberFormat("es-MX", {
     minimumFractionDigits: 2,
@@ -731,18 +731,14 @@ function Home({ usuario, onLogout }) {
             categorias={categorias}
             setCategorias={setCategorias}
           />
-        ) : vista === "asignaciones" ? (
-          <Asignaciones
+        ) : vista === "instalacionesSoftware" ? (
+          <InstalacionesSoftware
             equipos={equipos}
-            setEquipos={setEquipos}
-            asignaciones={asignaciones}
-            setAsignaciones={setAsignaciones}
-            movimientosKardex={movimientosKardex}
+            instalaciones={instalacionesSoftware}
+            setInstalaciones={setInstalacionesSoftware}
+            licencias={licenciasSoftware}
+            setLicencias={setLicenciasSoftware}
             setMovimientosKardex={setMovimientosKardex}
-            departamentosInventario={departamentosInventario}
-            ubicacionesInventario={ubicacionesInventario}
-            colaboradores={colaboradores}
-            usuario={usuario}
           />
         ) : vista === "softwareLicencias" ? (
           <SoftwareLicencias
@@ -750,14 +746,8 @@ function Home({ usuario, onLogout }) {
             instalaciones={instalacionesSoftware}
             proveedores={proveedores}
             licencias={licenciasSoftware}
+            setLicencias={setLicenciasSoftware}
           />
-        ) : vista === "instalacionesSoftware" ? (
-          <InstalacionesSoftware
-          equipos={equipos}
-         instalaciones={instalacionesSoftware}
-         setInstalaciones={setInstalacionesSoftware}
-         setMovimientosKardex={setMovimientosKardex}
-         />
         ) : vista === "kardex" ? (
           <Kardex
             equipos={equipos}

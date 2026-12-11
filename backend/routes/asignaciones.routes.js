@@ -67,18 +67,21 @@ router.get("/", async (req, res) => {
 
 
 // Consultar el historial de eventos para el Kardex.
+
+// Consultar el historial de eventos para el Kardex.
 router.get("/kardex", async (req, res) => {
     try {
         const pool = await sql.connect();
+
         const resultado = await pool.request().query(`
             SELECT
                 e.id_evento,
                 e.id_activo,
                 a.numero_inventario,
                 e.id_tipo_evento,
-                t.nombre AS tipo_evento,
+                ISNULL(t.nombre, N'Evento sin catálogo') AS tipo_evento,
                 e.id_usuario,
-                u.nombre_usuario,
+                ISNULL(u.nombre_usuario, N'Usuario no disponible') AS nombre_usuario,
                 CONVERT(VARCHAR(19), e.fecha_evento, 120) AS fecha_evento,
                 e.descripcion,
                 e.estado_anterior,
@@ -87,15 +90,28 @@ router.get("/kardex", async (req, res) => {
                 e.valor_nuevo,
                 e.observaciones
             FROM dbo.SIS_EVENTO_ACTIVO e
-            INNER JOIN dbo.SIS_ACTIVO a ON a.id_activo = e.id_activo
-            INNER JOIN dbo.CAT_TIPO_EVENTO t ON t.id_tipo_evento = e.id_tipo_evento
-            INNER JOIN dbo.SIS_USUARIO u ON u.id_usuario = e.id_usuario
-            ORDER BY e.fecha_evento DESC, e.id_evento DESC;
+            LEFT JOIN dbo.SIS_ACTIVO a
+                ON a.id_activo = e.id_activo
+            LEFT JOIN dbo.CAT_TIPO_EVENTO t
+                ON t.id_tipo_evento = e.id_tipo_evento
+            LEFT JOIN dbo.SIS_USUARIO u
+                ON u.id_usuario = e.id_usuario
+            ORDER BY
+                e.fecha_evento DESC,
+                e.id_evento DESC;
         `);
-        return res.json({ movimientos: resultado.recordset });
+
+        return res.json({
+            movimientos: resultado.recordset
+        });
+
     } catch (error) {
-        console.error("Error al consultar el Kardex:", error.message);
-        return res.status(500).json({ mensaje: "No fue posible consultar el Kardex." });
+        console.error("Error al consultar el Kardex:", error);
+
+        return res.status(500).json({
+            mensaje: "No fue posible consultar el Kardex.",
+            error: error.message
+        });
     }
 });
 

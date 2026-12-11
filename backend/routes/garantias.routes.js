@@ -4,31 +4,171 @@ const router = express.Router();
 
 const { sql } = require("../config/database");
 
-// Consultar garantías registradas
+// ==========================================
+// FUNCIONES DE VALIDACIÓN
+// ==========================================
+
+function validarId(valor) {
+    const id = Number(valor);
+    return Number.isSafeInteger(id) && id > 0 ? id : null;
+}
+
+function validarFecha(fecha) {
+    if (typeof fecha !== "string") return false;
+
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
+        return false;
+    }
+
+    const [anio, mes, dia] = fecha.split("-").map(Number);
+    const fechaReal = new Date(Date.UTC(anio, mes - 1, dia));
+
+    return (
+        fechaReal.getUTCFullYear() === anio &&
+        fechaReal.getUTCMonth() === mes - 1 &&
+        fechaReal.getUTCDate() === dia
+    );
+}
+
+function validarTexto(valor, limite, nombre) {
+    if (valor === undefined || valor === null || valor === "") {
+        return null;
+    }
+
+    if (typeof valor !== "string") {
+        return `${nombre} debe ser texto.`;
+    }
+
+    if (valor.trim().length > limite) {
+        return `${nombre} no puede superar ${limite} caracteres.`;
+    }
+
+    return null;
+}
+
+function obtenerTexto(valor) {
+    return typeof valor === "string" && valor.trim()
+        ? valor.trim()
+        : null;
+}
+
+function validarDatosGarantia(datos) {
+    const {
+        id_activo,
+        id_proveedor,
+        fecha_inicio,
+        fecha_vencimiento,
+        numero_garantia,
+        numero_factura,
+        cobertura,
+        exclusiones,
+        observaciones
+    } = datos;
+
+    const activo = validarId(id_activo);
+    const proveedor = validarId(id_proveedor);
+
+    if (!activo || !proveedor) {
+        return {
+            error: "Debes seleccionar un activo y un proveedor válidos."
+        };
+    }
+
+    if (!validarFecha(fecha_inicio) || !validarFecha(fecha_vencimiento)) {
+        return {
+            error: "Debes proporcionar fechas válidas en formato AAAA-MM-DD."
+        };
+    }
+
+    if (fecha_vencimiento < fecha_inicio) {
+        return {
+            error: "La fecha de vencimiento no puede ser anterior a la fecha de inicio."
+        };
+    }
+
+    const camposTexto = [
+        [numero_garantia, 100, "Número de garantía"],
+        [numero_factura, 100, "Número de factura"],
+        [cobertura, 1000, "Cobertura"],
+        [exclusiones, 1000, "Exclusiones"],
+        [observaciones, 1000, "Observaciones"]
+    ];
+
+    for (const [valor, limite, nombre] of camposTexto) {
+        const error = validarTexto(valor, limite, nombre);
+
+        if (error) {
+            return { error };
+        }
+    }
+
+    return {
+        datos: {
+            activo,
+            proveedor,
+            fecha_inicio,
+            fecha_vencimiento,
+            numero_garantia: obtenerTexto(numero_garantia),
+            numero_factura: obtenerTexto(numero_factura),
+            cobertura: obtenerTexto(cobertura),
+            exclusiones: obtenerTexto(exclusiones),
+            observaciones: obtenerTexto(observaciones)
+        }
+    };
+}
+
+// ==========================================
+// CONSULTAR GARANTÍAS
+// ==========================================
+
 router.get("/", async (req, res) => {
     try {
         const pool = await sql.connect();
 
         const resultado = await pool.request().query(`
             SELECT
-                id_garantia,
-                id_activo,
-                id_proveedor,
-                fecha_inicio,
-                fecha_vencimiento,
-                numero_garantia,
-                numero_factura,
-                cobertura,
-                exclusiones,
-                observaciones
-            FROM dbo.SIS_GARANTIA_ACTIVO
-            ORDER BY fecha_vencimiento ASC;
+                G.id_garantia,
+                G.id_activo,
+                G.id_proveedor,
+
+                A.numero_inventario,
+                A.numero_serie,
+                A.marca,
+                A.modelo,
+
+                P.razon_social AS proveedor,
+
+                G.fecha_inicio,
+                G.fecha_vencimiento,
+                G.numero_garantia,
+                G.numero_factura,
+                G.cobertura,
+                G.exclusiones,
+                G.observaciones,
+
+                CASE
+                    WHEN G.fecha_vencimiento < CAST(GETDATE() AS DATE)
+                        THEN 'Vencida'
+                    WHEN G.fecha_vencimiento = CAST(GETDATE() AS DATE)
+                        THEN 'Vence hoy'
+                    ELSE 'Vigente'
+                END AS estado_garantia
+
+            FROM dbo.SIS_GARANTIA_ACTIVO G
+
+            INNER JOIN dbo.SIS_ACTIVO A
+                ON G.id_activo = A.id_activo
+
+            INNER JOIN dbo.SIS_PROVEEDOR P
+                ON G.id_proveedor = P.id_proveedor
+
+            ORDER BY G.fecha_vencimiento ASC;
         `);
 
         res.json(resultado.recordset);
 
     } catch (error) {
-        console.error("Error al consultar garantías:", error.message);
+        console.error("Error al consultar garantías:", error);
 
         res.status(500).json({
             mensaje: "Error al consultar garantías.",
@@ -37,73 +177,33 @@ router.get("/", async (req, res) => {
     }
 });
 
-// Registrar una garantía
+// ==========================================
+// REGISTRAR GARANTÍA
+// ==========================================
+
 router.post("/", async (req, res) => {
     try {
-        const {
-            id_activo,
-            id_proveedor,
-            fecha_inicio,
-            fecha_vencimiento,
-            numero_garantia,
-            numero_factura,
-            cobertura,
-            exclusiones,
-            observaciones
-        } = req.body;
-        
-        const activo = Number(id_activo);
-        const proveedor = Number(id_proveedor);
+        const validacion = validarDatosGarantia(req.body);
 
-        if (
-            !Number.isSafeInteger(activo) || activo <= 0 ||
-            !Number.isSafeInteger(proveedor) || proveedor <= 0
-        ) {
+        if (validacion.error) {
             return res.status(400).json({
-                mensaje: "Debes seleccionar un activo y un proveedor válidos."
+                mensaje: validacion.error
             });
         }
 
-        if (!fecha_inicio || !fecha_vencimiento) {
-            return res.status(400).json({
-                mensaje: "Las fechas de inicio y vencimiento son obligatorias."
-            });
-        }
-
-        if (fecha_vencimiento < fecha_inicio) {
-            return res.status(400).json({
-                mensaje: "La fecha de vencimiento no puede ser anterior a la fecha de inicio."
-            });
-        }
-
-        const camposTexto = [
-            [numero_garantia, 100, "Número de garantía"],
-            [numero_factura, 100, "Número de factura"],
-            [cobertura, 1000, "Cobertura"],
-            [exclusiones, 1000, "Exclusiones"],
-            [observaciones, 1000, "Observaciones"]
-        ];
-
-        for (const [valor, limite, nombre] of camposTexto) {
-            if (valor && valor.length > limite) {
-                return res.status(400).json({
-                    mensaje: `${nombre} no puede superar ${limite} caracteres.`
-                });
-            }
-        }
-
+        const datos = validacion.datos;
         const pool = await sql.connect();
 
         const resultado = await pool.request()
-            .input("id_activo", sql.BigInt, activo)
-            .input("id_proveedor", sql.BigInt, proveedor)
-            .input("fecha_inicio", sql.Date, fecha_inicio)
-            .input("fecha_vencimiento", sql.Date, fecha_vencimiento)
-            .input("numero_garantia", sql.NVarChar(100), numero_garantia?.trim() || null)
-            .input("numero_factura", sql.NVarChar(100), numero_factura?.trim() || null)
-            .input("cobertura", sql.NVarChar(1000), cobertura?.trim() || null)
-            .input("exclusiones", sql.NVarChar(1000), exclusiones?.trim() || null)
-            .input("observaciones", sql.NVarChar(1000), observaciones?.trim() || null)
+            .input("id_activo", sql.BigInt, datos.activo)
+            .input("id_proveedor", sql.BigInt, datos.proveedor)
+            .input("fecha_inicio", sql.Date, datos.fecha_inicio)
+            .input("fecha_vencimiento", sql.Date, datos.fecha_vencimiento)
+            .input("numero_garantia", sql.NVarChar(100), datos.numero_garantia)
+            .input("numero_factura", sql.NVarChar(100), datos.numero_factura)
+            .input("cobertura", sql.NVarChar(1000), datos.cobertura)
+            .input("exclusiones", sql.NVarChar(1000), datos.exclusiones)
+            .input("observaciones", sql.NVarChar(1000), datos.observaciones)
             .query(`
                 INSERT INTO dbo.SIS_GARANTIA_ACTIVO (
                     id_activo,
@@ -136,7 +236,13 @@ router.post("/", async (req, res) => {
         });
 
     } catch (error) {
-        console.error("Error al registrar garantía:", error.message);
+        console.error("Error al registrar garantía:", error);
+
+        if (error.number === 547) {
+            return res.status(400).json({
+                mensaje: "El activo o proveedor seleccionado no existe."
+            });
+        }
 
         res.status(500).json({
             mensaje: "Error al registrar garantía.",
@@ -145,81 +251,42 @@ router.post("/", async (req, res) => {
     }
 });
 
+// ==========================================
+// ACTUALIZAR GARANTÍA
+// ==========================================
 
-// Actualizar una garantía existente
 router.put("/:id", async (req, res) => {
     try {
-        const idGarantia = Number(req.params.id);
+        const idGarantia = validarId(req.params.id);
 
-        const {
-            id_activo,
-            id_proveedor,
-            fecha_inicio,
-            fecha_vencimiento,
-            numero_garantia,
-            numero_factura,
-            cobertura,
-            exclusiones,
-            observaciones
-        } = req.body;
-
-        const activo = Number(id_activo);
-        const proveedor = Number(id_proveedor);
-
-        // Validar identificadores
-        if (
-            !Number.isSafeInteger(idGarantia) || idGarantia <= 0 ||
-            !Number.isSafeInteger(activo) || activo <= 0 ||
-            !Number.isSafeInteger(proveedor) || proveedor <= 0
-        ) {
+        if (!idGarantia) {
             return res.status(400).json({
-                mensaje: "La garantía, el activo y el proveedor deben ser válidos."
+                mensaje: "El identificador de la garantía no es válido."
             });
         }
 
-        // Validar fechas
-        if (!fecha_inicio || !fecha_vencimiento) {
+        const validacion = validarDatosGarantia(req.body);
+
+        if (validacion.error) {
             return res.status(400).json({
-                mensaje: "Las fechas de inicio y vencimiento son obligatorias."
+                mensaje: validacion.error
             });
         }
 
-        if (fecha_vencimiento < fecha_inicio) {
-            return res.status(400).json({
-                mensaje: "La fecha de vencimiento no puede ser anterior a la fecha de inicio."
-            });
-        }
-
-        // Validar longitud de los campos
-        const camposTexto = [
-            [numero_garantia, 100, "Número de garantía"],
-            [numero_factura, 100, "Número de factura"],
-            [cobertura, 1000, "Cobertura"],
-            [exclusiones, 1000, "Exclusiones"],
-            [observaciones, 1000, "Observaciones"]
-        ];
-
-        for (const [valor, limite, nombre] of camposTexto) {
-            if (valor && valor.length > limite) {
-                return res.status(400).json({
-                    mensaje: `${nombre} no puede superar ${limite} caracteres.`
-                });
-            }
-        }
-
+        const datos = validacion.datos;
         const pool = await sql.connect();
 
         const resultado = await pool.request()
             .input("id_garantia", sql.BigInt, idGarantia)
-            .input("id_activo", sql.BigInt, activo)
-            .input("id_proveedor", sql.BigInt, proveedor)
-            .input("fecha_inicio", sql.Date, fecha_inicio)
-            .input("fecha_vencimiento", sql.Date, fecha_vencimiento)
-            .input("numero_garantia", sql.NVarChar(100), numero_garantia?.trim() || null)
-            .input("numero_factura", sql.NVarChar(100), numero_factura?.trim() || null)
-            .input("cobertura", sql.NVarChar(1000), cobertura?.trim() || null)
-            .input("exclusiones", sql.NVarChar(1000), exclusiones?.trim() || null)
-            .input("observaciones", sql.NVarChar(1000), observaciones?.trim() || null)
+            .input("id_activo", sql.BigInt, datos.activo)
+            .input("id_proveedor", sql.BigInt, datos.proveedor)
+            .input("fecha_inicio", sql.Date, datos.fecha_inicio)
+            .input("fecha_vencimiento", sql.Date, datos.fecha_vencimiento)
+            .input("numero_garantia", sql.NVarChar(100), datos.numero_garantia)
+            .input("numero_factura", sql.NVarChar(100), datos.numero_factura)
+            .input("cobertura", sql.NVarChar(1000), datos.cobertura)
+            .input("exclusiones", sql.NVarChar(1000), datos.exclusiones)
+            .input("observaciones", sql.NVarChar(1000), datos.observaciones)
             .query(`
                 UPDATE dbo.SIS_GARANTIA_ACTIVO
                 SET
@@ -246,7 +313,13 @@ router.put("/:id", async (req, res) => {
         });
 
     } catch (error) {
-        console.error("Error al actualizar garantía:", error.message);
+        console.error("Error al actualizar garantía:", error);
+
+        if (error.number === 547) {
+            return res.status(400).json({
+                mensaje: "El activo o proveedor seleccionado no existe."
+            });
+        }
 
         res.status(500).json({
             mensaje: "Error al actualizar la garantía.",
@@ -254,6 +327,5 @@ router.put("/:id", async (req, res) => {
         });
     }
 });
-
 
 module.exports = router;

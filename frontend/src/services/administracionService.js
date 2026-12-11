@@ -40,9 +40,9 @@ export const obtenerEstadoSistema = async () => {
   if (!response.ok) throw new Error(data.mensaje || "No se pudo comprobar la conexión.");
   return data;
 };
-// ======================================================
+
 // INVENTARIO DE SOFTWARE Y LICENCIAS
-// ======================================================
+
 
 export const obtenerLicenciasSoftware = () =>
   solicitar(
@@ -67,3 +67,60 @@ export const obtenerClaveLicencia = (id) =>
     null,
     "No se pudo consultar la clave de licencia."
   );
+  // ======================================================
+// ADMINISTRACIÓN E HISTORIAL DE LICENCIAS
+// ======================================================
+
+// Editar información de una licencia.
+export const actualizarLicenciaSoftware = (id, data) =>
+  solicitar(
+    `/software/${id}`,
+    {
+      method: "PUT",
+      body: JSON.stringify(data)
+    },
+    "No se pudo actualizar la licencia."
+  );
+
+// Dar de baja una licencia sin eliminar su registro.
+export const darDeBajaLicenciaSoftware = (id) =>
+  solicitar(
+    `/software/${id}/baja`,
+    {
+      method: "PATCH"
+    },
+    "No se pudo dar de baja la licencia."
+  );
+
+// Consultar el historial de movimientos de una licencia.
+export const obtenerMovimientosLicencia = async (id) => {
+  const response = await apiFetch(
+    apiUrl(`/software/${id}/movimientos`)
+  );
+
+  const texto = await response.text();
+
+  let data;
+
+  try {
+    data = JSON.parse(texto);
+  } catch {
+    console.error(
+      "Respuesta no JSON del historial:",
+      response.status,
+      texto
+    );
+
+    throw new Error(
+      `El servidor respondió con HTTP ${response.status}, pero no devolvió JSON. Revisa la consola (F12).`
+    );
+  }
+
+  if (!response.ok) {
+    throw new Error(
+      data.mensaje || "No se pudo consultar el historial."
+    );
+  }
+
+  return data;
+};

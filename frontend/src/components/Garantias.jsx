@@ -1,6 +1,7 @@
 
 import { useState } from "react";
 import "./Garantias.css";
+
 import {
   registrarGarantia,
   actualizarGarantia,
@@ -28,9 +29,106 @@ function Garantias({
   const [busqueda, setBusqueda] = useState("");
   const [mostrarFormulario, setMostrarFormulario] = useState(false);
   const [garantiaEditando, setGarantiaEditando] = useState(null);
-  // Obtiene el identificador correcto del activo.
+  const [guardando, setGuardando] = useState(false);
+
+  // ==========================================
+  // FUNCIONES AUXILIARES
+  // ==========================================
+
   const obtenerIdActivo = (equipo) =>
     equipo.id_activo ?? equipo.id;
+
+  const normalizarFecha = (fecha) => {
+    if (!fecha) return "";
+
+    return String(fecha).slice(0, 10);
+  };
+
+  const formatearFecha = (fecha) => {
+    const fechaNormalizada = normalizarFecha(fecha);
+
+    if (!fechaNormalizada) return "—";
+
+    const [anio, mes, dia] = fechaNormalizada.split("-");
+
+    return `${dia}/${mes}/${anio}`;
+  };
+
+  const obtenerActivo = (idActivo) =>
+    equipos.find(
+      (equipo) =>
+        String(obtenerIdActivo(equipo)) === String(idActivo)
+    );
+
+  const obtenerProveedor = (idProveedor) =>
+    proveedores.find(
+      (proveedor) =>
+        String(proveedor.id_proveedor) === String(idProveedor)
+    );
+
+  const obtenerNombreActivo = (garantia) => {
+    const activo = obtenerActivo(garantia.id_activo);
+
+    if (!activo) {
+      return garantia.numero_inventario || "Activo no encontrado";
+    }
+
+    return [
+      activo.numero_inventario,
+      activo.marca,
+      activo.modelo,
+    ]
+      .filter(Boolean)
+      .join(" - ");
+  };
+
+  const obtenerNombreProveedor = (garantia) => {
+    const proveedor = obtenerProveedor(garantia.id_proveedor);
+
+    return (
+      proveedor?.razon_social ||
+      garantia.proveedor ||
+      "Proveedor no encontrado"
+    );
+  };
+
+  // ==========================================
+  // ESTADO DE GARANTÍAS
+  // ==========================================
+
+  const obtenerEstadoGarantia = (fechaVencimiento) => {
+    const fecha = normalizarFecha(fechaVencimiento);
+
+    if (!fecha) return "Sin fecha";
+
+    const [anio, mes, dia] = fecha.split("-").map(Number);
+
+    const vencimiento = Date.UTC(anio, mes - 1, dia);
+
+    const hoy = new Date();
+
+    const fechaHoy = Date.UTC(
+      hoy.getFullYear(),
+      hoy.getMonth(),
+      hoy.getDate()
+    );
+
+    const diasRestantes = Math.round(
+      (vencimiento - fechaHoy) / 86400000
+    );
+
+    if (diasRestantes < 0) return "Vencida";
+
+    if (diasRestantes === 0) return "Vence hoy";
+
+    if (diasRestantes <= 30) return "Próxima a vencer";
+
+    return "Vigente";
+  };
+
+  // ==========================================
+  // FORMULARIO
+  // ==========================================
 
   const manejarCambio = (e) => {
     const { name, value } = e.target;
@@ -42,160 +140,195 @@ function Garantias({
   };
 
   const cerrarFormulario = () => {
-  setFormulario(formularioInicial);
-  setGarantiaEditando(null);
-  setMostrarFormulario(false);
-};
-  // Abre el formulario con los datos de la garantía seleccionada.
-const abrirEdicion = (garantia) => {
-  setGarantiaEditando(garantia.id_garantia);
+    if (guardando) return;
 
-  setFormulario({
-    id_activo: String(garantia.id_activo ?? ""),
-    id_proveedor: String(garantia.id_proveedor ?? ""),
-    fecha_inicio: normalizarFecha(garantia.fecha_inicio),
-    fecha_vencimiento: normalizarFecha(garantia.fecha_vencimiento),
-    numero_garantia: garantia.numero_garantia || "",
-    numero_factura: garantia.numero_factura || "",
-    cobertura: garantia.cobertura || "",
-    exclusiones: garantia.exclusiones || "",
-    observaciones: garantia.observaciones || "",
-  });
+    setFormulario(formularioInicial);
+    setGarantiaEditando(null);
+    setMostrarFormulario(false);
+  };
 
-  setMostrarFormulario(true);
-};
   const abrirFormulario = () => {
     setFormulario(formularioInicial);
+    setGarantiaEditando(null);
     setMostrarFormulario(true);
   };
 
-  // Registra o actualiza una garantía en SQL Server.
-const guardarGarantia = async (e) => {
-  e.preventDefault();
+  const abrirEdicion = (garantia) => {
+    setGarantiaEditando(garantia.id_garantia);
 
-  if (
-    !formulario.id_activo ||
-    !formulario.id_proveedor ||
-    !formulario.fecha_inicio ||
-    !formulario.fecha_vencimiento
-  ) {
-    alert("Completa los campos obligatorios.");
-    return;
-  }
+    setFormulario({
+      id_activo: String(garantia.id_activo ?? ""),
+      id_proveedor: String(garantia.id_proveedor ?? ""),
+      fecha_inicio: normalizarFecha(garantia.fecha_inicio),
+      fecha_vencimiento: normalizarFecha(
+        garantia.fecha_vencimiento
+      ),
+      numero_garantia: garantia.numero_garantia || "",
+      numero_factura: garantia.numero_factura || "",
+      cobertura: garantia.cobertura || "",
+      exclusiones: garantia.exclusiones || "",
+      observaciones: garantia.observaciones || "",
+    });
 
-  if (formulario.fecha_vencimiento < formulario.fecha_inicio) {
-    alert(
-      "La fecha de vencimiento no puede ser anterior a la fecha de inicio."
-    );
-    return;
-  }
+    setMostrarFormulario(true);
+  };
 
-  try {
-    const datosGarantia = {
-      ...formulario,
-      id_activo: Number(formulario.id_activo),
-      id_proveedor: Number(formulario.id_proveedor),
-    };
+  // ==========================================
+  // VALIDAR FORMULARIO
+  // ==========================================
 
-    if (garantiaEditando !== null) {
-      await actualizarGarantia(garantiaEditando, datosGarantia);
+  const validarFormulario = () => {
+    if (
+      !formulario.id_activo ||
+      !formulario.id_proveedor ||
+      !formulario.fecha_inicio ||
+      !formulario.fecha_vencimiento
+    ) {
+      alert("Completa todos los campos obligatorios.");
+      return false;
+    }
 
-      setGarantias((anteriores) =>
-        anteriores.map((garantia) =>
-          String(garantia.id_garantia) === String(garantiaEditando)
-            ? {
-                ...garantia,
-                ...datosGarantia,
-              }
-            : garantia
-        )
+    if (
+      formulario.fecha_vencimiento <
+      formulario.fecha_inicio
+    ) {
+      alert(
+        "La fecha de vencimiento no puede ser anterior a la fecha de inicio."
       );
+      return false;
+    }
 
-      alert("Garantía actualizada correctamente.");
-    } else {
-      const respuesta = await registrarGarantia(datosGarantia);
+    const campos = [
+      [formulario.numero_garantia, 100, "Número de garantía"],
+      [formulario.numero_factura, 100, "Número de factura"],
+      [formulario.cobertura, 1000, "Cobertura"],
+      [formulario.exclusiones, 1000, "Exclusiones"],
+      [formulario.observaciones, 1000, "Observaciones"],
+    ];
 
-      const nuevaGarantia = {
-        ...datosGarantia,
-        id_garantia: respuesta.id_garantia,
+    for (const [valor, limite, nombre] of campos) {
+      if (valor.length > limite) {
+        alert(`${nombre} no puede superar ${limite} caracteres.`);
+        return false;
+      }
+    }
+
+    return true;
+  };
+
+  // ==========================================
+  // REGISTRAR Y ACTUALIZAR
+  // ==========================================
+
+  const guardarGarantia = async (e) => {
+    e.preventDefault();
+
+    if (guardando || !validarFormulario()) return;
+
+    if (typeof setGarantias !== "function") {
+      alert("No se encuentra disponible la actualización de garantías.");
+      return;
+    }
+
+    setGuardando(true);
+
+    try {
+      const datosGarantia = {
+        ...formulario,
+        id_activo: Number(formulario.id_activo),
+        id_proveedor: Number(formulario.id_proveedor),
       };
 
-      setGarantias((anteriores) => [
-        ...anteriores,
-        nuevaGarantia,
-      ]);
+      if (garantiaEditando !== null) {
+        await actualizarGarantia(
+          garantiaEditando,
+          datosGarantia
+        );
 
-      alert("Garantía registrada correctamente.");
+        setGarantias((anteriores) =>
+          anteriores.map((garantia) =>
+            String(garantia.id_garantia) ===
+            String(garantiaEditando)
+              ? {
+                  ...garantia,
+                  ...datosGarantia,
+                  proveedor: obtenerProveedor(
+                    datosGarantia.id_proveedor
+                  )?.razon_social,
+                  numero_inventario: obtenerActivo(
+                    datosGarantia.id_activo
+                  )?.numero_inventario,
+                }
+              : garantia
+          )
+        );
+
+        alert("Garantía actualizada correctamente.");
+      } else {
+        const respuesta = await registrarGarantia(datosGarantia);
+
+        const nuevaGarantia = {
+          ...datosGarantia,
+          id_garantia: respuesta.id_garantia,
+          proveedor: obtenerProveedor(
+            datosGarantia.id_proveedor
+          )?.razon_social,
+          numero_inventario: obtenerActivo(
+            datosGarantia.id_activo
+          )?.numero_inventario,
+        };
+
+        setGarantias((anteriores) => [
+          ...anteriores,
+          nuevaGarantia,
+        ]);
+
+        alert("Garantía registrada correctamente.");
+      }
+
+      setFormulario(formularioInicial);
+      setGarantiaEditando(null);
+      setMostrarFormulario(false);
+
+    } catch (error) {
+      console.error("Error al guardar garantía:", error);
+
+      alert(
+        error.message ||
+        "No fue posible guardar la garantía."
+      );
+    } finally {
+      setGuardando(false);
     }
-
-    cerrarFormulario();
-  } catch (error) {
-    console.error("Error al guardar garantía:", error);
-    alert(error.message || "No fue posible guardar la garantía.");
-  }
-};
-  // Normaliza las fechas recibidas desde SQL Server.
-  const normalizarFecha = (fecha) => {
-    if (!fecha) return "";
-
-    return String(fecha).slice(0, 10);
   };
 
-  // Calcula el estado de una garantía.
-  const obtenerEstadoGarantia = (fechaVencimiento) => {
-    const fecha = normalizarFecha(fechaVencimiento);
+  // ==========================================
+  // BÚSQUEDA Y FILTROS
+  // ==========================================
 
-    if (!fecha) return "Sin fecha";
-
-    const vencimiento = new Date(`${fecha}T00:00:00`);
-
-    const hoy = new Date();
-    hoy.setHours(0, 0, 0, 0);
-
-    const diasRestantes = Math.ceil(
-      (vencimiento - hoy) / (1000 * 60 * 60 * 24)
-    );
-
-    if (diasRestantes < 0) {
-      return "Vencida";
-    }
-
-    if (diasRestantes <= 30) {
-      return "Próxima a vencer";
-    }
-
-    return "Vigente";
-  };
-
-  // Busca garantías por activo, proveedor, número o factura.
   const garantiasFiltradas = garantias.filter((garantia) => {
-    const activo = equipos.find(
-      (equipo) =>
-        String(obtenerIdActivo(equipo)) ===
-        String(garantia.id_activo)
-    );
-
-    const proveedor = proveedores.find(
-      (elemento) =>
-        String(elemento.id_proveedor) ===
-        String(garantia.id_proveedor)
-    );
-
     const texto = [
-      activo?.numero_inventario,
-      activo?.marca,
-      activo?.modelo,
-      proveedor?.razon_social,
+      obtenerNombreActivo(garantia),
+      obtenerNombreProveedor(garantia),
+      garantia.numero_inventario,
+      garantia.numero_serie,
+      garantia.marca,
+      garantia.modelo,
       garantia.numero_garantia,
       garantia.numero_factura,
+      garantia.cobertura,
     ]
+      .filter(Boolean)
       .join(" ")
       .toLowerCase();
 
-    return texto.includes(busqueda.toLowerCase());
+    return texto.includes(busqueda.trim().toLowerCase());
   });
 
-  // Indicadores de garantías.
+  // ==========================================
+  // INDICADORES
+  // ==========================================
+
   const totalGarantias = garantias.length;
 
   const garantiasVencidas = garantias.filter(
@@ -214,8 +347,18 @@ const guardarGarantia = async (e) => {
       obtenerEstadoGarantia(garantia.fecha_vencimiento) === "Vigente"
   ).length;
 
+  const garantiasVencenHoy = garantias.filter(
+    (garantia) =>
+      obtenerEstadoGarantia(garantia.fecha_vencimiento) === "Vence hoy"
+  ).length;
+
+  // ==========================================
+  // RENDERIZADO
+  // ==========================================
+
   return (
     <section className="garantias-container">
+
       {/* ENCABEZADO */}
       <div className="garantias-header">
         <div>
@@ -236,6 +379,7 @@ const guardarGarantia = async (e) => {
 
       {/* INDICADORES */}
       <div className="garantias-indicadores">
+
         <article>
           <div className="garantias-indicador-icono total">▤</div>
           <div>
@@ -267,9 +411,16 @@ const guardarGarantia = async (e) => {
             <p>Vencidas</p>
           </div>
         </article>
+
       </div>
 
-      {/* MODAL DE REGISTRO */}
+      {garantiasVencenHoy > 0 && (
+        <div className="garantias-aviso">
+          Hay {garantiasVencenHoy} garantía(s) que vencen hoy.
+        </div>
+      )}
+
+      {/* MODAL */}
       {mostrarFormulario && (
         <div
           className="garantias-modal-overlay"
@@ -279,15 +430,20 @@ const guardarGarantia = async (e) => {
             className="garantias-modal"
             onClick={(e) => e.stopPropagation()}
           >
+
             <div className="garantias-modal-header">
               <div>
                 <span className="garantias-modal-etiqueta">
-                  <span className="garantias-modal-etiqueta">
-                  {garantiaEditando !== null ? "MODIFICAR REGISTRO" : "NUEVO REGISTRO"}
-                  </span>
+                  {garantiaEditando !== null
+                    ? "MODIFICAR REGISTRO"
+                    : "NUEVO REGISTRO"}
                 </span>
 
-                <h3>{garantiaEditando !== null ? "Editar garantía" : "Registrar garantía"}</h3>
+                <h3>
+                  {garantiaEditando !== null
+                    ? "Editar garantía"
+                    : "Registrar garantía"}
+                </h3>
 
                 <p>
                   Completa la información de cobertura y vigencia del activo.
@@ -298,6 +454,7 @@ const guardarGarantia = async (e) => {
                 type="button"
                 className="garantias-modal-cerrar"
                 onClick={cerrarFormulario}
+                disabled={guardando}
                 aria-label="Cerrar ventana"
               >
                 ×
@@ -308,7 +465,9 @@ const guardarGarantia = async (e) => {
               className="garantias-formulario"
               onSubmit={guardarGarantia}
             >
+
               <div className="garantias-formulario-grid">
+
                 {/* ACTIVO */}
                 <div className="garantias-campo">
                   <label htmlFor="garantia-activo">
@@ -332,8 +491,9 @@ const guardarGarantia = async (e) => {
                           key={idActivo}
                           value={idActivo}
                         >
-                          {equipo.numero_inventario} - {equipo.marca}{" "}
-                          {equipo.modelo}
+                          {equipo.numero_inventario} -{" "}
+                          {equipo.marca || ""}{" "}
+                          {equipo.modelo || ""}
                         </option>
                       );
                     })}
@@ -356,10 +516,10 @@ const guardarGarantia = async (e) => {
                     <option value="">Selecciona un proveedor</option>
 
                     {proveedores
-                      .filter(
-                        (proveedor) =>
-                          String(proveedor.estado_proveedor).toLowerCase() ===
-                          "activo"
+                      .filter((proveedor) =>
+                        String(proveedor.estado_proveedor)
+                          .toLowerCase()
+                          .trim() === "activo"
                       )
                       .map((proveedor) => (
                         <option
@@ -372,7 +532,7 @@ const guardarGarantia = async (e) => {
                   </select>
                 </div>
 
-                {/* FECHA DE INICIO */}
+                {/* FECHAS */}
                 <div className="garantias-campo">
                   <label htmlFor="garantia-inicio">
                     Fecha de inicio <span>*</span>
@@ -388,7 +548,6 @@ const guardarGarantia = async (e) => {
                   />
                 </div>
 
-                {/* FECHA DE VENCIMIENTO */}
                 <div className="garantias-campo">
                   <label htmlFor="garantia-vencimiento">
                     Fecha de vencimiento <span>*</span>
@@ -404,7 +563,7 @@ const guardarGarantia = async (e) => {
                   />
                 </div>
 
-                {/* NÚMERO DE GARANTÍA */}
+                {/* NÚMEROS */}
                 <div className="garantias-campo">
                   <label htmlFor="garantia-numero">
                     Número de garantía
@@ -414,13 +573,13 @@ const guardarGarantia = async (e) => {
                     id="garantia-numero"
                     type="text"
                     name="numero_garantia"
+                    maxLength={100}
                     value={formulario.numero_garantia}
                     onChange={manejarCambio}
                     placeholder="Número de garantía"
                   />
                 </div>
 
-                {/* NÚMERO DE FACTURA */}
                 <div className="garantias-campo">
                   <label htmlFor="garantia-factura">
                     Número de factura
@@ -430,6 +589,7 @@ const guardarGarantia = async (e) => {
                     id="garantia-factura"
                     type="text"
                     name="numero_factura"
+                    maxLength={100}
                     value={formulario.numero_factura}
                     onChange={manejarCambio}
                     placeholder="Número de factura"
@@ -438,11 +598,14 @@ const guardarGarantia = async (e) => {
 
                 {/* COBERTURA */}
                 <div className="garantias-campo">
-                  <label htmlFor="garantia-cobertura">Cobertura</label>
+                  <label htmlFor="garantia-cobertura">
+                    Cobertura
+                  </label>
 
                   <textarea
                     id="garantia-cobertura"
                     name="cobertura"
+                    maxLength={1000}
                     value={formulario.cobertura}
                     onChange={manejarCambio}
                     placeholder="Describe qué cubre la garantía..."
@@ -452,11 +615,14 @@ const guardarGarantia = async (e) => {
 
                 {/* EXCLUSIONES */}
                 <div className="garantias-campo">
-                  <label htmlFor="garantia-exclusiones">Exclusiones</label>
+                  <label htmlFor="garantia-exclusiones">
+                    Exclusiones
+                  </label>
 
                   <textarea
                     id="garantia-exclusiones"
                     name="exclusiones"
+                    maxLength={1000}
                     value={formulario.exclusiones}
                     onChange={manejarCambio}
                     placeholder="Describe las exclusiones..."
@@ -473,15 +639,17 @@ const guardarGarantia = async (e) => {
                   <textarea
                     id="garantia-observaciones"
                     name="observaciones"
+                    maxLength={1000}
                     value={formulario.observaciones}
                     onChange={manejarCambio}
                     placeholder="Información adicional..."
                     rows="3"
                   />
                 </div>
+
               </div>
 
-              {/* BOTONES */}
+              {/* PIE DEL FORMULARIO */}
               <div className="garantias-modal-footer">
                 <p><span>*</span> Campos obligatorios</p>
 
@@ -490,6 +658,7 @@ const guardarGarantia = async (e) => {
                     type="button"
                     className="garantias-btn-secundario"
                     onClick={cerrarFormulario}
+                    disabled={guardando}
                   >
                     Cancelar
                   </button>
@@ -497,11 +666,17 @@ const guardarGarantia = async (e) => {
                   <button
                     type="submit"
                     className="garantias-btn-principal"
+                    disabled={guardando}
                   >
-                    {garantiaEditando !== null ? "Guardar cambios" : "Registrar garantía"}
+                    {guardando
+                      ? "Guardando..."
+                      : garantiaEditando !== null
+                        ? "Guardar cambios"
+                        : "Registrar garantía"}
                   </button>
                 </div>
               </div>
+
             </form>
           </div>
         </div>
@@ -530,8 +705,9 @@ const guardarGarantia = async (e) => {
         )}
       </div>
 
-      {/* TABLA DE GARANTÍAS */}
+      {/* TABLA */}
       <div className="garantias-tabla-contenedor">
+
         <div className="garantias-tabla-header">
           <div>
             <h3>Garantías registradas</h3>
@@ -547,11 +723,13 @@ const guardarGarantia = async (e) => {
 
         <div className="garantias-tabla-scroll">
           <table className="garantias-tabla">
+
             <thead>
               <tr>
                 <th>Activo</th>
                 <th>Proveedor</th>
                 <th>Número de garantía</th>
+                <th>Factura</th>
                 <th>Fecha de inicio</th>
                 <th>Vencimiento</th>
                 <th>Estado</th>
@@ -562,44 +740,35 @@ const guardarGarantia = async (e) => {
             <tbody>
               {garantiasFiltradas.length > 0 ? (
                 garantiasFiltradas.map((garantia) => {
-                  const activo = equipos.find(
-                    (equipo) =>
-                      String(obtenerIdActivo(equipo)) ===
-                      String(garantia.id_activo)
-                  );
-
-                  const proveedor = proveedores.find(
-                    (elemento) =>
-                      String(elemento.id_proveedor) ===
-                      String(garantia.id_proveedor)
-                  );
-
                   const estado = obtenerEstadoGarantia(
                     garantia.fecha_vencimiento
                   );
 
                   return (
                     <tr key={garantia.id_garantia}>
+
                       <td className="garantias-activo">
-                        {activo
-                          ? `${activo.numero_inventario} - ${activo.marca} ${activo.modelo}`
-                          : "Activo no encontrado"}
+                        {obtenerNombreActivo(garantia)}
                       </td>
 
                       <td>
-                        {proveedor
-                          ? proveedor.razon_social
-                          : "Proveedor no encontrado"}
-                      </td>
-
-                      <td>{garantia.numero_garantia || "—"}</td>
-
-                      <td>
-                        {normalizarFecha(garantia.fecha_inicio)}
+                        {obtenerNombreProveedor(garantia)}
                       </td>
 
                       <td>
-                        {normalizarFecha(garantia.fecha_vencimiento)}
+                        {garantia.numero_garantia || "—"}
+                      </td>
+
+                      <td>
+                        {garantia.numero_factura || "—"}
+                      </td>
+
+                      <td>
+                        {formatearFecha(garantia.fecha_inicio)}
+                      </td>
+
+                      <td>
+                        {formatearFecha(garantia.fecha_vencimiento)}
                       </td>
 
                       <td>
@@ -611,17 +780,24 @@ const guardarGarantia = async (e) => {
                           {estado}
                         </span>
                       </td>
+
                       <td>
-                     <button type="button" className="garantias-btn-principal"onClick={() => abrirEdicion(garantia)}>
-                      Editar
-                    </button>
-                  </td>
+                        <button
+                          type="button"
+                          className="garantias-btn-principal"
+                          onClick={() => abrirEdicion(garantia)}
+                        >
+                          Editar
+                        </button>
+                      </td>
+
                     </tr>
                   );
                 })
               ) : (
                 <tr>
-                  <td colSpan="7" className="garantias-vacio">
+                  <td colSpan="8" className="garantias-vacio">
+
                     <div className="garantias-vacio-icono">▤</div>
 
                     <strong>
@@ -635,10 +811,12 @@ const guardarGarantia = async (e) => {
                         ? "Intenta con otro activo, proveedor o número de garantía."
                         : "Las garantías que registres aparecerán en esta tabla."}
                     </p>
+
                   </td>
                 </tr>
               )}
             </tbody>
+
           </table>
         </div>
       </div>
@@ -646,6 +824,7 @@ const guardarGarantia = async (e) => {
       <p className="garantias-total">
         Mostrando {garantiasFiltradas.length} de {totalGarantias} garantías
       </p>
+
     </section>
   );
 }

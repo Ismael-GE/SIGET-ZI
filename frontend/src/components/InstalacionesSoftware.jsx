@@ -3,21 +3,36 @@ import { useState } from "react";
 import {
   registrarInstalacion,
   actualizarInstalacion,
-  eliminarInstalacion as eliminarInstalacionSQL,
   obtenerInstalaciones,
   obtenerClaveInstalacion,
+  obtenerLicenciasSoftware,
 } from "../services/administracionService";
 import { obtenerMovimientosKardex } from "../services/asignacionesService";
 import "./InstalacionesSoftware.css";
+
+function fechaLocal() {
+  const fecha = new Date();
+  const anio = fecha.getFullYear();
+  const mes = String(fecha.getMonth() + 1).padStart(2, "0");
+  const dia = String(fecha.getDate()).padStart(2, "0");
+  return `${anio}-${mes}-${dia}`;
+}
+
+function convertirFecha(fecha) {
+  return fecha ? String(fecha).substring(0, 10) : "";
+}
 
 function InstalacionesSoftware({
   equipos = [],
   instalaciones = [],
   setInstalaciones,
+  licencias = [],
+  setLicencias,
   setMovimientosKardex,
 }) {
   const formularioInicial = {
     id_activo: "",
+    id_licencia: "",
     nombre: "",
     fabricante: "",
     version: "",
@@ -27,7 +42,7 @@ function InstalacionesSoftware({
     fecha_instalacion: "",
     fecha_vencimiento: "",
     fecha_retiro: "",
-    estado_instalacion: "",
+    estado_instalacion: "Activa",
   };
 
   const [formulario, setFormulario] = useState(formularioInicial);
@@ -35,13 +50,138 @@ function InstalacionesSoftware({
   const [idEdicion, setIdEdicion] = useState(null);
   const [busqueda, setBusqueda] = useState("");
   const [mensaje, setMensaje] = useState("");
+  const [guardando, setGuardando] = useState(false);
 
-  // Estados para consultar las claves de licencia
   const [claveVisible, setClaveVisible] = useState(null);
   const [cargandoClaveId, setCargandoClaveId] = useState(null);
   const [errorClave, setErrorClave] = useState(null);
 
-  // Consultar u ocultar una clave de licencia
+  const esEdicion = idEdicion !== null;
+  const tieneLicenciaVinculada = Boolean(formulario.id_licencia);
+
+  const licenciasDisponibles = licencias.filter((licencia) => {
+    const disponible =
+      String(licencia.estado_licencia || "").toLowerCase() === "disponible";
+
+    const noVencida =
+      !licencia.fecha_vencimiento ||
+      convertirFecha(licencia.fecha_vencimiento) >= fechaLocal();
+
+    const esLicenciaActual =
+      esEdicion &&
+      String(licencia.id_licencia) === String(formulario.id_licencia);
+
+    return (disponible && noVencida) || esLicenciaActual;
+  });
+
+  const actualizarCampo = (e) => {
+    const { name, value } = e.target;
+
+    setFormulario((actual) => ({
+      ...actual,
+      [name]: value,
+    }));
+  };
+
+const actualizarInventarios = async () => {
+  const resultados = await Promise.allSettled([
+    obtenerInstalaciones(),
+    obtenerLicenciasSoftware(),
+    setMovimientosKardex
+      ? obtenerMovimientosKardex()
+      : Promise.resolve(null),
+  ]);
+
+  const [resultadoInstalaciones, resultadoLicencias, resultadoKardex] =
+    resultados;
+
+  if (resultadoInstalaciones.status === "fulfilled") {
+    setInstalaciones(resultadoInstalaciones.value);
+  } else {
+    console.error(
+      "No se pudieron actualizar las instalaciones:",
+      resultadoInstalaciones.reason
+    );
+  }
+
+  if (resultadoLicencias.status === "fulfilled" && setLicencias) {
+    setLicencias(resultadoLicencias.value);
+  } else if (resultadoLicencias.status === "rejected") {
+    console.error(
+      "No se pudo actualizar el inventario de licencias:",
+      resultadoLicencias.reason
+    );
+  }
+
+  if (resultadoKardex.status === "fulfilled" && setMovimientosKardex) {
+    setMovimientosKardex(resultadoKardex.value);
+  } else if (resultadoKardex.status === "rejected") {
+    console.error(
+      "No se pudo actualizar el Kardex:",
+      resultadoKardex.reason
+    );
+  }
+};
+
+  const abrirFormulario = () => {
+    setFormulario({
+      ...formularioInicial,
+      fecha_instalacion: fechaLocal(),
+    });
+    setIdEdicion(null);
+    setMensaje("");
+    setClaveVisible(null);
+    setErrorClave(null);
+    setMostrarFormulario(true);
+  };
+
+  const cerrarFormulario = () => {
+    setFormulario(formularioInicial);
+    setIdEdicion(null);
+    setMensaje("");
+    setMostrarFormulario(false);
+  };
+
+  const seleccionarLicencia = (e) => {
+    const idLicencia = e.target.value;
+
+    if (!idLicencia) {
+      setFormulario((actual) => ({
+        ...actual,
+        id_licencia: "",
+        nombre: "",
+        fabricante: "",
+        version: "",
+        tipo_licencia: "",
+        fecha_vencimiento: "",
+        clave_protegida: "",
+      }));
+      return;
+    }
+
+    const licencia = licencias.find(
+      (item) => String(item.id_licencia) === String(idLicencia)
+    );
+
+    if (!licencia) {
+      setMensaje("No se encontró la licencia seleccionada.");
+      return;
+    }
+
+    setFormulario((actual) => ({
+      ...actual,
+      id_licencia: idLicencia,
+      nombre: licencia.nombre_software || "",
+      fabricante: licencia.fabricante || "",
+      version: licencia.version || "",
+      tipo_licencia: licencia.tipo_licencia || "",
+      fecha_vencimiento: convertirFecha(licencia.fecha_vencimiento),
+      clave_protegida: "",
+    }));
+
+    setMensaje("");
+  };
+
   const consultarClave = async (id) => {
     if (claveVisible?.id === id) {
       setClaveVisible(null);
@@ -70,31 +210,9 @@ function InstalacionesSoftware({
     }
   };
 
-  const actualizarCampo = (e) => {
-    const { name, value } = e.target;
-
-    setFormulario((actual) => ({
-      ...actual,
-      [name]: value,
-    }));
-  };
-
-  const abrirFormulario = () => {
-    setFormulario(formularioInicial);
-    setIdEdicion(null);
-    setMensaje("");
-    setMostrarFormulario(true);
-  };
-
-  const cerrarFormulario = () => {
-    setFormulario(formularioInicial);
-    setIdEdicion(null);
-    setMensaje("");
-    setMostrarFormulario(false);
-  };
-
   const guardarInstalacion = async (e) => {
     e.preventDefault();
+    setMensaje("");
 
     if (
       !formulario.id_activo ||
@@ -117,6 +235,14 @@ function InstalacionesSoftware({
     }
 
     if (
+      formulario.estado_instalacion === "Retirada" &&
+      !formulario.fecha_retiro
+    ) {
+      setMensaje("Registra la fecha de retiro de la instalación.");
+      return;
+    }
+
+    if (
       formulario.fecha_retiro &&
       formulario.fecha_retiro < formulario.fecha_instalacion
     ) {
@@ -126,78 +252,106 @@ function InstalacionesSoftware({
       return;
     }
 
-    if (
-      formulario.estado_instalacion === "Retirada" &&
-      !formulario.fecha_retiro
-    ) {
-      setMensaje(
-        "Registra la fecha de retiro cuando la instalación esté retirada."
-      );
-      return;
-    }
+if (!esEdicion && formulario.id_licencia) {
+  const licencia = licencias.find(
+    (item) => String(item.id_licencia) === String(formulario.id_licencia)
+  );
+
+if (
+  !licencia ||
+  String(licencia.estado_licencia || "").trim().toLowerCase() !==
+    "disponible"
+) {
+  setMensaje("La licencia seleccionada ya no está disponible.");
+  return;
+}
+
+  if (
+    licencia.fecha_vencimiento &&
+    convertirFecha(licencia.fecha_vencimiento) < fechaLocal()
+  ) {
+    setMensaje("No puedes instalar software con una licencia vencida.");
+    return;
+  }
+}
+
+    const datos = {
+      ...formulario,
+      id_activo: Number(formulario.id_activo),
+      id_licencia: formulario.id_licencia
+        ? Number(formulario.id_licencia)
+        : null,
+      fecha_retiro:
+        formulario.estado_instalacion === "Retirada"
+          ? formulario.fecha_retiro
+          : null,
+    };
 
     try {
-      if (idEdicion !== null) {
-        await actualizarInstalacion(idEdicion, formulario);
+      setGuardando(true);
+
+      if (esEdicion) {
+        await actualizarInstalacion(idEdicion, datos);
       } else {
-        await registrarInstalacion(formulario);
+        await registrarInstalacion(datos);
       }
 
-      setInstalaciones(await obtenerInstalaciones());
-
-      if (setMovimientosKardex) {
-        setMovimientosKardex(await obtenerMovimientosKardex());
-      }
+      await actualizarInventarios();
 
       setClaveVisible(null);
       cerrarFormulario();
     } catch (error) {
       setMensaje(error.message || "No fue posible guardar la instalación.");
+    } finally {
+      setGuardando(false);
     }
   };
 
-  
   const editarInstalacion = (instalacion) => {
-  const convertirFecha = (fecha) => {
-    if (!fecha) return "";
+    setFormulario({
+      id_activo: instalacion.id_activo ?? "",
+      id_licencia: instalacion.id_licencia ?? "",
+      nombre: instalacion.nombre ?? "",
+      fabricante: instalacion.fabricante ?? "",
+      version: instalacion.version ?? "",
+      arquitectura: instalacion.arquitectura ?? "",
+      tipo_licencia: instalacion.tipo_licencia ?? "",
+      clave_protegida: "",
+      fecha_instalacion: convertirFecha(instalacion.fecha_instalacion),
+      fecha_vencimiento: convertirFecha(instalacion.fecha_vencimiento),
+      fecha_retiro: convertirFecha(instalacion.fecha_retiro),
+      estado_instalacion: instalacion.estado_instalacion ?? "Activa",
+    });
 
-    return String(fecha).substring(0, 10);
+    setIdEdicion(instalacion.id);
+    setMensaje("");
+    setClaveVisible(null);
+    setMostrarFormulario(true);
   };
 
-  setFormulario({
-    id_activo: instalacion.id_activo ?? "",
-    nombre: instalacion.nombre ?? "",
-    fabricante: instalacion.fabricante ?? "",
-    version: instalacion.version ?? "",
-    arquitectura: instalacion.arquitectura ?? "",
-    tipo_licencia: instalacion.tipo_licencia ?? "",
-    clave_protegida: "",
-    fecha_instalacion: convertirFecha(instalacion.fecha_instalacion),
-    fecha_vencimiento: convertirFecha(instalacion.fecha_vencimiento),
-    fecha_retiro: convertirFecha(instalacion.fecha_retiro),
-    estado_instalacion: instalacion.estado_instalacion ?? "",
-  });
+  const cambiarEstadoInstalacion = (instalacion, nuevoEstado) => {
+    setFormulario({
+      id_activo: instalacion.id_activo ?? "",
+      id_licencia: instalacion.id_licencia ?? "",
+      nombre: instalacion.nombre ?? "",
+      fabricante: instalacion.fabricante ?? "",
+      version: instalacion.version ?? "",
+      arquitectura: instalacion.arquitectura ?? "",
+      tipo_licencia: instalacion.tipo_licencia ?? "",
+      clave_protegida: "",
+      fecha_instalacion: convertirFecha(instalacion.fecha_instalacion),
+      fecha_vencimiento: convertirFecha(instalacion.fecha_vencimiento),
+      fecha_retiro:
+        nuevoEstado === "Retirada"
+          ? fechaLocal()
+          : "",
+      estado_instalacion: nuevoEstado,
+    });
 
-  setIdEdicion(instalacion.id);
-  setMensaje("");
-  setMostrarFormulario(true);
-};
-
-
-  const eliminarInstalacion = async (id) => {
-    const confirmar = window.confirm(
-      "¿Estás seguro de eliminar esta instalación?"
-    );
-
-    if (!confirmar) return;
-
-    try {
-      await eliminarInstalacionSQL(id);
-      setInstalaciones(await obtenerInstalaciones());
-      setClaveVisible(null);
-    } catch (error) {
-      setMensaje(error.message || "No fue posible eliminar la instalación.");
-    }
+    setIdEdicion(instalacion.id);
+    setMensaje("");
+    setClaveVisible(null);
+    setMostrarFormulario(true);
   };
 
   const obtenerEquipo = (idActivo) =>
@@ -285,6 +439,7 @@ function InstalacionesSoftware({
               <th>Versión</th>
               <th>Fecha de instalación</th>
               <th>Estado</th>
+              <th>Licencia</th>
               <th>Clave</th>
               <th>Acciones</th>
             </tr>
@@ -302,17 +457,20 @@ function InstalacionesSoftware({
                     </td>
 
                     <td>{instalacion.nombre}</td>
-
                     <td>{instalacion.fabricante || "No especificado"}</td>
-
                     <td>{instalacion.version || "No especificada"}</td>
-
-                    <td>{instalacion.fecha_instalacion}</td>
+                    <td>{convertirFecha(instalacion.fecha_instalacion)}</td>
 
                     <td>
                       <span className="estado-instalacion">
                         {instalacion.estado_instalacion}
                       </span>
+                    </td>
+
+                    <td>
+                      {instalacion.id_licencia
+                        ? `Licencia #${instalacion.id_licencia}`
+                        : "Registro histórico / sin vínculo"}
                     </td>
 
                     <td>
@@ -337,8 +495,7 @@ function InstalacionesSoftware({
 
                           {claveVisible?.id === instalacion.id && (
                             <p>
-                              <strong>Clave:</strong>{" "}
-                              {claveVisible.clave}
+                              <strong>Clave:</strong> {claveVisible.clave}
                             </p>
                           )}
 
@@ -362,12 +519,31 @@ function InstalacionesSoftware({
                           Editar
                         </button>
 
-                        <button
-                          className="btn-eliminar-instalacion"
-                          onClick={() => eliminarInstalacion(instalacion.id)}
-                        >
-                          Eliminar
-                        </button>
+                        {instalacion.estado_instalacion === "Activa" ? (
+                          <button
+                            className="btn-eliminar-instalacion"
+                            onClick={() =>
+                              cambiarEstadoInstalacion(
+                                instalacion,
+                                "Retirada"
+                              )
+                            }
+                          >
+                            Retirar
+                          </button>
+                        ) : (
+                          <button
+                            className="btn-editar-instalacion"
+                            onClick={() =>
+                              cambiarEstadoInstalacion(
+                                instalacion,
+                                "Activa"
+                              )
+                            }
+                          >
+                            Reactivar
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -375,7 +551,7 @@ function InstalacionesSoftware({
               })
             ) : (
               <tr>
-                <td colSpan="8" className="sin-instalaciones">
+                <td colSpan="9" className="sin-instalaciones">
                   {busqueda
                     ? "No se encontraron instalaciones."
                     : "Aún no hay instalaciones registradas."}
@@ -391,9 +567,7 @@ function InstalacionesSoftware({
           <div className="instalaciones-modal">
             <div className="instalaciones-modal-encabezado">
               <h2>
-                {idEdicion !== null
-                  ? "Editar instalación"
-                  : "Nueva instalación"}
+                {esEdicion ? "Editar instalación" : "Nueva instalación"}
               </h2>
 
               <button type="button" onClick={cerrarFormulario}>
@@ -411,6 +585,7 @@ function InstalacionesSoftware({
                     name="id_activo"
                     value={formulario.id_activo}
                     onChange={actualizarCampo}
+                    disabled={esEdicion}
                     required
                   >
                     <option value="">Selecciona un equipo</option>
@@ -427,6 +602,48 @@ function InstalacionesSoftware({
                   </select>
                 </div>
 
+                {!esEdicion && (
+                  <div>
+                    <label>Licencia del inventario</label>
+                    <select
+                      name="id_licencia"
+                      value={formulario.id_licencia}
+                      onChange={seleccionarLicencia}
+                    >
+                      <option value="">
+                        Sin vincular licencia del inventario
+                      </option>
+
+                      {licenciasDisponibles.map((licencia) => (
+                        <option
+                          key={licencia.id_licencia}
+                          value={licencia.id_licencia}
+                        >
+                          {licencia.nombre_software} - Licencia #
+                          {licencia.id_licencia}
+                        </option>
+                      ))}
+                    </select>
+                    <small>
+                      Solo aparecen licencias disponibles y no vencidas.
+                    </small>
+                  </div>
+                )}
+
+                {esEdicion && tieneLicenciaVinculada && (
+                  <div>
+                    <label>Licencia vinculada</label>
+                    <input
+                      value={`Licencia #${formulario.id_licencia}`}
+                      disabled
+                    />
+                    <small>
+                      La licencia vinculada no se puede cambiar desde la
+                      edición de la instalación.
+                    </small>
+                  </div>
+                )}
+
                 <div>
                   <label>Nombre del software *</label>
                   <input
@@ -434,6 +651,7 @@ function InstalacionesSoftware({
                     value={formulario.nombre}
                     onChange={actualizarCampo}
                     placeholder="Nombre del programa"
+                    disabled={tieneLicenciaVinculada}
                     required
                   />
                 </div>
@@ -445,6 +663,7 @@ function InstalacionesSoftware({
                     value={formulario.fabricante}
                     onChange={actualizarCampo}
                     placeholder="Fabricante"
+                    disabled={tieneLicenciaVinculada}
                   />
                 </div>
 
@@ -455,6 +674,7 @@ function InstalacionesSoftware({
                     value={formulario.version}
                     onChange={actualizarCampo}
                     placeholder="Versión del software"
+                    disabled={tieneLicenciaVinculada}
                   />
                 </div>
 
@@ -475,24 +695,31 @@ function InstalacionesSoftware({
                     value={formulario.tipo_licencia}
                     onChange={actualizarCampo}
                     placeholder="Tipo de licencia"
+                    disabled={tieneLicenciaVinculada}
                   />
                 </div>
 
-                <div>
-                  <label>Clave de licencia (se guarda cifrada)</label>
-                  <input
-                    type="password"
-                    name="clave_protegida"
-                    value={formulario.clave_protegida}
-                    onChange={actualizarCampo}
-                    placeholder={
-                      idEdicion !== null
-                        ? "Vacío para conservar la clave actual"
-                        : "Introduce la clave de licencia"
-                    }
-                    autoComplete="new-password"
-                  />
-                </div>
+                {!tieneLicenciaVinculada && (
+                  <div>
+                    <label>Clave de licencia</label>
+                    <input
+                      type="password"
+                      name="clave_protegida"
+                      value={formulario.clave_protegida}
+                      onChange={actualizarCampo}
+                      placeholder={
+                        esEdicion
+                          ? "Vacío para conservar la clave actual"
+                          : "Clave histórica o independiente"
+                      }
+                      autoComplete="new-password"
+                    />
+                    <small>
+                      Si seleccionas una licencia del inventario, no necesitas
+                      capturar su clave aquí.
+                    </small>
+                  </div>
+                )}
 
                 <div>
                   <label>Estado de instalación *</label>
@@ -502,7 +729,6 @@ function InstalacionesSoftware({
                     onChange={actualizarCampo}
                     required
                   >
-                    <option value="">Selecciona un estado</option>
                     <option value="Activa">Activa</option>
                     <option value="Retirada">Retirada</option>
                   </select>
@@ -519,7 +745,7 @@ function InstalacionesSoftware({
                     name="fecha_instalacion"
                     value={formulario.fecha_instalacion}
                     onChange={actualizarCampo}
-                    disabled={idEdicion !== null}
+                    disabled={esEdicion}
                     required
                   />
                 </div>
@@ -531,7 +757,7 @@ function InstalacionesSoftware({
                     name="fecha_vencimiento"
                     value={formulario.fecha_vencimiento}
                     onChange={actualizarCampo}
-                    disabled={idEdicion !== null}
+                    disabled={esEdicion || tieneLicenciaVinculada}
                   />
                 </div>
 
@@ -554,12 +780,18 @@ function InstalacionesSoftware({
               )}
 
               <div className="instalaciones-modal-acciones">
-                <button type="button" onClick={cerrarFormulario}>
+                <button
+                  type="button"
+                  onClick={cerrarFormulario}
+                  disabled={guardando}
+                >
                   Cancelar
                 </button>
 
-                <button type="submit">
-                  {idEdicion !== null
+                <button type="submit" disabled={guardando}>
+                  {guardando
+                    ? "Guardando..."
+                    : esEdicion
                     ? "Guardar cambios"
                     : "Registrar instalación"}
                 </button>

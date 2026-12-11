@@ -4,6 +4,7 @@
   flex-direction: column;
   gap: 22px;
   width: 100%;
+  min-width: 0;
   color: #263445;
 }
 
@@ -18,7 +19,10 @@
   margin: 0;
   color: #687789;
   font-size: 14px;
+  line-height: 1.5;
 }
+
+/* RESÚMENES */
 
 .software-resumen {
   display: grid;
@@ -30,6 +34,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+  min-width: 0;
   padding: 19px;
   background: #fff;
   border: 1px solid #e2e8ef;
@@ -53,6 +58,8 @@
   font-size: 12px;
 }
 
+/* PANELES */
+
 .software-panel {
   min-width: 0;
   padding: 20px;
@@ -63,6 +70,11 @@
 }
 
 .software-panel-encabezado {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  flex-wrap: wrap;
   margin-bottom: 18px;
 }
 
@@ -71,6 +83,31 @@
   color: #20344a;
   font-size: 18px;
 }
+
+/* BOTÓN DE REGISTRO */
+
+.btn-registrar-licencia {
+  padding: 10px 16px;
+  color: #fff;
+  background: #294f73;
+  border: 1px solid #294f73;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.btn-registrar-licencia:hover {
+  background: #203e5c;
+}
+
+.btn-registrar-licencia:focus-visible {
+  outline: 3px solid rgba(66, 107, 145, 0.35);
+  outline-offset: 2px;
+}
+
+/* FILTROS */
 
 .software-filtros {
   display: grid;
@@ -98,9 +135,13 @@
   box-shadow: 0 0 0 3px rgba(66, 107, 145, 0.12);
 }
 
+/* TABLAS */
+
 .software-tabla-contenedor {
   width: 100%;
+  min-width: 0;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .software-tabla {
@@ -136,6 +177,15 @@
   color: #263c53;
 }
 
+.software-tabla button:focus-visible,
+.software-acciones-licencia button:focus-visible,
+.software-clave-visible button:focus-visible {
+  outline: 3px solid rgba(66, 107, 145, 0.3);
+  outline-offset: 2px;
+}
+
+/* ESTADOS */
+
 .software-estado,
 .software-situacion,
 .software-clave-si,
@@ -162,7 +212,9 @@
   color: #805c19;
   background: #fff3d8;
 }
-/* Estados del inventario independiente de licencias */
+
+/* ESTADOS DEL INVENTARIO DE LICENCIAS */
+
 .software-licencia-disponible {
   color: #176b45;
   background: #e5f5ec;
@@ -182,6 +234,8 @@
   color: #687383;
   background: #edf0f3;
 }
+
+/* SITUACIÓN DE LAS INSTALACIONES */
 
 .software-situacion-vigente {
   color: #176b45;
@@ -208,6 +262,8 @@
   background: #edf2f7;
 }
 
+/* ESTADO DE CLAVE */
+
 .software-clave-si {
   color: #176b45;
   background: #e5f5ec;
@@ -218,11 +274,15 @@
   background: #edf0f3;
 }
 
+/* CELDAS VACÍAS */
+
 .software-vacio {
   padding: 35px 15px !important;
   color: #7b8795 !important;
   text-align: center;
 }
+
+/* PIE DE TABLA */
 
 .software-pie-tabla {
   padding-top: 13px;
@@ -230,6 +290,8 @@
   font-size: 12px;
   text-align: right;
 }
+
+/* NOTA DE SEGURIDAD */
 
 .software-nota-seguridad {
   margin: 0;
@@ -242,7 +304,268 @@
   line-height: 1.5;
 }
 
+/* ACCIONES DEL INVENTARIO */
+
+.software-acciones-licencia {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 95px;
+}
+
+.software-acciones-licencia button,
+.software-tabla td > button,
+.software-clave-visible button {
+  padding: 6px 10px;
+  color: #294f73;
+  background: #f0f5fa;
+  border: 1px solid #d4e0eb;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.software-acciones-licencia button:hover,
+.software-tabla td > button:hover,
+.software-clave-visible button:hover {
+  background: #e1ebf5;
+}
+
+.software-acciones-licencia button:disabled,
+.software-tabla button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* CLAVE DE LICENCIA VISIBLE */
+
+.software-clave-visible {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  max-width: 220px;
+}
+
+.software-clave-visible code {
+  display: block;
+  max-width: 220px;
+  padding: 7px;
+  color: #263445;
+  background: #f1f4f7;
+  border: 1px solid #dce3ea;
+  border-radius: 5px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+/* VENTANAS MODALES */
+
+.software-formulario-fondo {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+  background: rgba(19, 33, 48, 0.58);
+  overflow-y: auto;
+}
+
+.software-formulario-modal {
+  width: 100%;
+  max-width: 850px;
+  max-height: 90vh;
+  padding: 24px;
+  background: #fff;
+  border: 1px solid #e0e6ed;
+  border-radius: 12px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.2);
+  overflow-y: auto;
+}
+
+.software-formulario-encabezado {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 15px;
+  margin-bottom: 22px;
+}
+
+.software-formulario-encabezado h3 {
+  margin: 0;
+  color: #20344a;
+  font-size: 19px;
+}
+
+.software-formulario-encabezado p {
+  margin: 7px 0 0;
+  color: #687789;
+  font-size: 13px;
+}
+
+.software-formulario-encabezado button {
+  padding: 7px 12px;
+  color: #526477;
+  background: #f3f6f9;
+  border: 1px solid #dce3ea;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.software-formulario-encabezado button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* FORMULARIO DE REGISTRO Y EDICIÓN */
+
+.software-formulario-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.software-formulario-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  color: #425267;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.software-formulario-grid input,
+.software-formulario-grid select,
+.software-formulario-grid textarea {
+  width: 100%;
+  min-height: 40px;
+  padding: 9px 11px;
+  color: #263445;
+  background: #fff;
+  border: 1px solid #d5dee8;
+  border-radius: 6px;
+  font: inherit;
+  font-weight: 400;
+  outline: none;
+}
+
+.software-formulario-grid textarea {
+  min-height: 85px;
+  resize: vertical;
+}
+
+.software-formulario-grid input:focus,
+.software-formulario-grid select:focus,
+.software-formulario-grid textarea:focus {
+  border-color: #426b91;
+  box-shadow: 0 0 0 3px rgba(66, 107, 145, 0.12);
+}
+
+.software-formulario-grid small {
+  color: #7b8795;
+  font-size: 11px;
+  font-weight: 400;
+}
+
+/* BOTONES DEL FORMULARIO */
+
+.software-formulario-acciones {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.software-formulario-acciones button {
+  padding: 9px 16px;
+  color: #425267;
+  background: #f3f6f9;
+  border: 1px solid #d5dee8;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.software-formulario-acciones button[type="submit"] {
+  color: #fff;
+  background: #294f73;
+  border-color: #294f73;
+}
+
+.software-formulario-acciones button:hover:not(:disabled) {
+  filter: brightness(0.96);
+}
+
+.software-formulario-acciones button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* MENSAJES */
+
+.software-formulario-error,
+.software-formulario-exito {
+  padding: 11px 14px;
+  border-radius: 6px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.software-formulario-error {
+  color: #a52e35;
+  background: #fde9e9;
+  border: 1px solid #f3caca;
+}
+
+.software-formulario-exito {
+  color: #176b45;
+  background: #e5f5ec;
+  border: 1px solid #c5e8d3;
+}
+
+/* BOTÓN PARA CERRAR MENSAJES */
+
+.software-page > .software-formulario-error button,
+.software-page > .software-formulario-exito button {
+  float: right;
+  margin-left: 10px;
+  color: inherit;
+  background: transparent;
+  border: none;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+/* HISTORIAL DE MOVIMIENTOS */
+
+.software-formulario-modal .software-tabla {
+  min-width: 850px;
+}
+
+.software-formulario-modal .software-vacio {
+  text-align: center;
+}
+
+/* RESPONSIVE */
+
 @media (max-width: 700px) {
+  .software-page {
+    gap: 16px;
+  }
+
+  .software-encabezado h2 {
+    font-size: 21px;
+  }
+
   .software-filtros {
     grid-template-columns: 1fr;
   }
@@ -251,7 +574,46 @@
     padding: 14px;
   }
 
-  .software-encabezado h2 {
-    font-size: 21px;
+  .software-panel-encabezado {
+    align-items: flex-start;
+  }
+
+  .software-resumen {
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 10px;
+  }
+
+  .software-indicador {
+    padding: 14px;
+  }
+
+  .software-formulario-fondo {
+    align-items: flex-start;
+    padding: 10px;
+  }
+
+  .software-formulario-modal {
+    max-height: 95vh;
+    padding: 16px;
+  }
+
+  .software-formulario-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .software-formulario-encabezado {
+    flex-wrap: wrap;
+  }
+
+  .software-formulario-acciones {
+    flex-wrap: wrap;
+  }
+
+  .software-formulario-acciones button {
+    flex: 1;
+  }
+
+  .btn-registrar-licencia {
+    width: 100%;
   }
 }

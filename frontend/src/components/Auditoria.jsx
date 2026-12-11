@@ -1,6 +1,9 @@
+
 import React from "react";
 import "./Auditoria.css";
-function Auditoria({ registros }) {
+
+function Auditoria({ registros = [] }) {
+  const listaRegistros = Array.isArray(registros) ? registros : [];
 
   return (
     <div className="auditoria-container">
@@ -22,16 +25,22 @@ function Auditoria({ registros }) {
           </thead>
 
           <tbody>
-            {registros.length > 0 ? (
-              registros.map((registro) => (
+            {listaRegistros.length > 0 ? (
+              listaRegistros.map((registro) => (
                 <tr key={registro.id_registro_actividad}>
-                  <td>{registro.fecha_hora}</td>
-                  <td>{registro.nombre_usuario || registro.id_usuario || "Sistema"}</td>
-                  <td>{registro.modulo}</td>
-                  <td>{registro.accion}</td>
-                  <td>{registro.tabla_afectada}</td>
-                  <td>{registro.id_registro_afectado}</td>
-                  <td>{registro.resultado}</td>
+                  <td>
+                    {registro.fecha_hora
+                      ? new Date(registro.fecha_hora).toLocaleString("es-MX")
+                      : "Sin fecha"}
+                  </td>
+                  <td>
+                    {registro.nombre_usuario || registro.id_usuario || "Sistema"}
+                  </td>
+                  <td>{registro.modulo || "—"}</td>
+                  <td>{registro.accion || "—"}</td>
+                  <td>{registro.tabla_afectada || "—"}</td>
+                  <td>{registro.id_registro_afectado ?? "—"}</td>
+                  <td>{registro.resultado || "—"}</td>
                 </tr>
               ))
             ) : (
@@ -46,7 +55,6 @@ function Auditoria({ registros }) {
       </div>
     </div>
   );
-
 }
 
 export default Auditoria;
