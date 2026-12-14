@@ -1,10 +1,17 @@
-
 const express = require("express");
 const bcrypt = require("bcryptjs");
 const router = express.Router();
 const { connectDB, sql } = require("../config/database");
 
 const CODIGO_PERMISO_CLAVES = "INSTALACIONES_SOFTWARE_VER_CLAVES";
+const DEPARTAMENTO_TECNICO = "SOPORTE E INFRAESTRUCTURA";
+
+class ErrorValidacion extends Error {
+  constructor(mensaje, status = 400) {
+    super(mensaje);
+    this.status = status;
+  }
+}
 
 // Comprueba directamente en SQL Server si el usuario es administrador.
 async function esAdministrador(request, idUsuario) {
@@ -24,10 +31,103 @@ async function esAdministrador(request, idUsuario) {
           AND u.estado_usuario = N'Activo'
           AND c.estado_colaborador = N'Activo'
           AND ur.estado_asignacion = N'Activo'
-          AND (ur.fecha_finalizacion IS NULL
-               OR ur.fecha_finalizacion > SYSDATETIME())
+          AND (
+            ur.fecha_finalizacion IS NULL
+            OR ur.fecha_finalizacion > SYSDATETIME()
+          )
           AND r.nombre = N'Administrador'
           AND r.habilitado = 1
+      ) THEN 1 ELSE 0 END AS es_administrador;
+    `);
+
+  return resultado.recordset[0]?.es_administrador === 1;
+}
+
+// Exige que la operación sea realizada por un administrador.
+async function exigirAdministrador(request, idUsuario) {
+  const autorizado = await esAdministrador(request, idUsuario);
+
+  if (!autorizado) {
+    throw new ErrorValidacion(
+      "Solo el Administrador puede gestionar las cuentas de usuario.",
+      403
+    );
+  }
+}
+
+// Comprueba que el colaborador esté activo y pertenezca al departamento técnico.
+async function validarColaboradorTecnico(request, idColaborador) {
+  const resultado = await request
+    .input("id_colaborador", sql.BigInt, idColaborador)
+    .input("departamento", sql.NVarChar(100), DEPARTAMENTO_TECNICO)
+    .query(`
+      SELECT
+        c.id_colaborador,
+        c.nombre,
+        c.apellidos,
+        c.estado_colaborador,
+        d.nombre AS departamento
+      FROM dbo.SIS_COLABORADOR c
+      INNER JOIN dbo.CAT_DEPARTAMENTO d
+        ON d.id_departamento = c.id_departamento
+      WHERE c.id_colaborador = @id_colaborador
+        AND c.estado_colaborador = N'Activo'
+        AND UPPER(LTRIM(RTRIM(d.nombre))) = @departamento;
+    `);
+
+  if (!resultado.recordset.length) {
+    throw new ErrorValidacion(
+      "Solo se pueden crear cuentas para colaboradores activos de Soporte e Infraestructura."
+    );
+  }
+
+  return resultado.recordset[0];
+}
+
+// Comprueba que el rol esté habilitado y sea técnico.
+// Nunca permite asignar el rol protegido Administrador desde este módulo.
+async function validarRolTecnico(request, idRol) {
+  const resultado = await request
+    .input("id_rol", sql.BigInt, idRol)
+    .query(`
+      SELECT
+        id_rol,
+        nombre,
+        habilitado,
+        es_rol_tecnico
+      FROM dbo.SIS_ROL
+      WHERE id_rol = @id_rol
+        AND habilitado = 1
+        AND es_rol_tecnico = 1
+        AND nombre <> N'Administrador';
+    `);
+
+  if (!resultado.recordset.length) {
+    throw new ErrorValidacion(
+      "El rol seleccionado no está habilitado o no corresponde a un rol técnico."
+    );
+  }
+
+  return resultado.recordset[0];
+}
+
+// Comprueba si la cuenta pertenece al rol protegido Administrador.
+async function esCuentaAdministrador(request, idUsuario) {
+  const resultado = await request
+    .input("id_usuario", sql.BigInt, idUsuario)
+    .query(`
+      SELECT CASE WHEN EXISTS (
+        SELECT 1
+        FROM dbo.SIS_USUARIO_ROL ur
+        INNER JOIN dbo.SIS_ROL r
+          ON r.id_rol = ur.id_rol
+        WHERE ur.id_usuario = @id_usuario
+          AND ur.estado_asignacion = N'Activo'
+          AND (
+            ur.fecha_finalizacion IS NULL
+            OR ur.fecha_finalizacion > SYSDATETIME()
+          )
+          AND r.nombre = N'Administrador'
       ) THEN 1 ELSE 0 END AS es_administrador;
     `);
 
@@ -46,11 +146,14 @@ async function guardarPermisoClaves(
     .query(`
       SELECT id_permiso
       FROM dbo.SIS_PERMISO
-      WHERE codigo = @codigo AND habilitado = 1;
+      WHERE codigo = @codigo
+        AND habilitado = 1;
     `);
 
   if (!permiso.recordset.length) {
-    throw new Error("No se encontró el permiso para visualizar claves.");
+    throw new ErrorValidacion(
+      "No se encontró el permiso habilitado para visualizar claves."
+    );
   }
 
   const idPermiso = permiso.recordset[0].id_permiso;
@@ -62,9 +165,10 @@ async function guardarPermisoClaves(
     .input("asignador", sql.BigInt, idAsignador)
     .query(`
       UPDATE dbo.SIS_USUARIO_PERMISO
-      SET autorizado = @autorizado,
-          id_usuario_asignador = @asignador,
-          fecha_asignacion = SYSDATETIME()
+      SET
+        autorizado = @autorizado,
+        id_usuario_asignador = @asignador,
+        fecha_asignacion = SYSDATETIME()
       WHERE id_usuario = @id_usuario
         AND id_permiso = @id_permiso;
     `);
@@ -76,13 +180,25 @@ async function guardarPermisoClaves(
       .input("autorizado", sql.Bit, autorizado)
       .input("asignador", sql.BigInt, idAsignador)
       .query(`
-        INSERT INTO dbo.SIS_USUARIO_PERMISO
-          (id_usuario, id_permiso, autorizado, id_usuario_asignador)
-        VALUES
-          (@id_usuario, @id_permiso, @autorizado, @asignador);
+        INSERT INTO dbo.SIS_USUARIO_PERMISO (
+          id_usuario,
+          id_permiso,
+          autorizado,
+          id_usuario_asignador
+        )
+        VALUES (
+          @id_usuario,
+          @id_permiso,
+          @autorizado,
+          @asignador
+        );
       `);
   }
 }
+
+// ============================================
+// CONSULTAR USUARIOS
+// ============================================
 
 router.get("/", async (_req, res) => {
   try {
@@ -100,36 +216,43 @@ router.get("/", async (_req, res) => {
         c.apellidos,
         c.correo,
         d.nombre AS departamento,
-        r.id_rol AS rolId,
-        r.nombre AS rol,
+        rolActual.id_rol AS rolId,
+        rolActual.nombre AS rol,
         CAST(
           CASE
-            WHEN EXISTS (
-              SELECT 1
-              FROM dbo.SIS_USUARIO_ROL ur2
-              INNER JOIN dbo.SIS_ROL r2
-                ON r2.id_rol = ur2.id_rol
-              WHERE ur2.id_usuario = u.id_usuario
-                AND ur2.estado_asignacion = N'Activo'
-                AND (ur2.fecha_finalizacion IS NULL
-                     OR ur2.fecha_finalizacion > SYSDATETIME())
-                AND r2.nombre = N'Administrador'
-                AND r2.habilitado = 1
-            ) THEN 1
+            WHEN rolActual.nombre = N'Administrador' THEN 1
             ELSE ISNULL(up.autorizado, 0)
           END AS BIT
-        ) AS ver_claves_licencia
+        ) AS ver_claves_licencia,
+        CAST(
+          CASE
+            WHEN rolActual.nombre = N'Administrador' THEN 1
+            ELSE 0
+          END AS BIT
+        ) AS protegido
       FROM dbo.SIS_USUARIO u
       INNER JOIN dbo.SIS_COLABORADOR c
         ON c.id_colaborador = u.id_colaborador
       LEFT JOIN dbo.CAT_DEPARTAMENTO d
         ON d.id_departamento = c.id_departamento
-      LEFT JOIN dbo.SIS_USUARIO_ROL ur
-        ON ur.id_usuario = u.id_usuario
-        AND ur.estado_asignacion = N'Activo'
-      LEFT JOIN dbo.SIS_ROL r
-        ON r.id_rol = ur.id_rol
-        AND r.habilitado = 1
+      OUTER APPLY (
+        SELECT TOP 1
+          r.id_rol,
+          r.nombre
+        FROM dbo.SIS_USUARIO_ROL ur
+        INNER JOIN dbo.SIS_ROL r
+          ON r.id_rol = ur.id_rol
+        WHERE ur.id_usuario = u.id_usuario
+          AND ur.estado_asignacion = N'Activo'
+          AND (
+            ur.fecha_finalizacion IS NULL
+            OR ur.fecha_finalizacion > SYSDATETIME()
+          )
+          AND r.habilitado = 1
+        ORDER BY
+          ur.fecha_asignacion DESC,
+          ur.id_rol DESC
+      ) rolActual
       LEFT JOIN dbo.SIS_PERMISO p
         ON p.codigo = N'${CODIGO_PERMISO_CLAVES}'
         AND p.habilitado = 1
@@ -142,16 +265,25 @@ router.get("/", async (_req, res) => {
     return res.json(result.recordset);
   } catch (error) {
     console.error("Error al consultar usuarios:", error.message);
+
     return res.status(500).json({
       mensaje: "No fue posible consultar los usuarios."
     });
   }
 });
 
+// ============================================
+// CREAR CUENTA DE USUARIO
+// ============================================
+
 router.post("/", async (req, res) => {
-  const b = req.body;
+  const b = req.body || {};
+
   const idColaborador = Number(b.id_colaborador);
   const idRol = Number(b.id_rol);
+  const nombreUsuario = String(b.nombre_usuario || "").trim();
+  const contrasena = b.contrasena;
+
   const incluyePermiso = Object.prototype.hasOwnProperty.call(
     b,
     "ver_claves_licencia"
@@ -162,12 +294,13 @@ router.post("/", async (req, res) => {
     idColaborador <= 0 ||
     !Number.isSafeInteger(idRol) ||
     idRol <= 0 ||
-    !b.nombre_usuario?.trim() ||
-    !b.contrasena ||
-    b.contrasena.length < 10
+    !nombreUsuario ||
+    nombreUsuario.length > 50 ||
+    typeof contrasena !== "string" ||
+    contrasena.length < 10
   ) {
     return res.status(400).json({
-      mensaje: "Selecciona un colaborador y rol válidos, un usuario y una contraseña de al menos 10 caracteres."
+      mensaje: "Selecciona un colaborador y rol válidos, indica un nombre de usuario de máximo 50 caracteres y una contraseña de al menos 10 caracteres."
     });
   }
 
@@ -180,43 +313,29 @@ router.post("/", async (req, res) => {
     });
   }
 
+  let transaction;
+
   try {
     const pool = await connectDB();
-    const transaction = new sql.Transaction(pool);
+    transaction = new sql.Transaction(pool);
+
     await transaction.begin();
 
     try {
-      if (incluyePermiso) {
-        const admin = await esAdministrador(
-          new sql.Request(transaction),
-          req.usuario.id_usuario
-        );
+      await exigirAdministrador(
+        new sql.Request(transaction),
+        req.usuario.id_usuario
+      );
 
-        if (!admin) {
-          throw new Error("Solo un administrador puede asignar este permiso.");
-        }
-      }
+      await validarColaboradorTecnico(
+        new sql.Request(transaction),
+        idColaborador
+      );
 
-      const colaborador = await new sql.Request(transaction)
-        .input("id", sql.BigInt, idColaborador)
-        .query(`
-          SELECT id_colaborador
-          FROM dbo.SIS_COLABORADOR
-          WHERE id_colaborador = @id
-            AND estado_colaborador = N'Activo';
-        `);
-
-      const rol = await new sql.Request(transaction)
-        .input("id", sql.BigInt, idRol)
-        .query(`
-          SELECT id_rol
-          FROM dbo.SIS_ROL
-          WHERE id_rol = @id AND habilitado = 1;
-        `);
-
-      if (!colaborador.recordset.length || !rol.recordset.length) {
-        throw new Error("El colaborador o el rol no están activos.");
-      }
+      await validarRolTecnico(
+        new sql.Request(transaction),
+        idRol
+      );
 
       const cuentaExistente = await new sql.Request(transaction)
         .input("id_colaborador", sql.BigInt, idColaborador)
@@ -227,22 +346,48 @@ router.post("/", async (req, res) => {
         `);
 
       if (cuentaExistente.recordset.length) {
-        throw new Error("Este colaborador ya tiene una cuenta de acceso.");
+        throw new ErrorValidacion(
+          "Este colaborador ya tiene una cuenta de acceso.",
+          409
+        );
       }
 
-      const hash = await bcrypt.hash(b.contrasena, 12);
+      const usuarioExistente = await new sql.Request(transaction)
+        .input("nombre_usuario", sql.NVarChar(50), nombreUsuario)
+        .query(`
+          SELECT id_usuario
+          FROM dbo.SIS_USUARIO
+          WHERE nombre_usuario = @nombre_usuario;
+        `);
+
+      if (usuarioExistente.recordset.length) {
+        throw new ErrorValidacion(
+          "Ese nombre de usuario ya está registrado.",
+          409
+        );
+      }
+
+      const hash = await bcrypt.hash(contrasena, 12);
 
       const inserted = await new sql.Request(transaction)
         .input("id_colaborador", sql.BigInt, idColaborador)
-        .input("nombre_usuario", sql.NVarChar(50), b.nombre_usuario.trim())
+        .input("nombre_usuario", sql.NVarChar(50), nombreUsuario)
         .input("password_hash", sql.NVarChar(255), hash)
         .input("estado_usuario", sql.NVarChar(20), "Activo")
         .query(`
-          INSERT INTO dbo.SIS_USUARIO
-            (id_colaborador, nombre_usuario, password_hash, estado_usuario)
+          INSERT INTO dbo.SIS_USUARIO (
+            id_colaborador,
+            nombre_usuario,
+            password_hash,
+            estado_usuario
+          )
           OUTPUT INSERTED.id_usuario
-          VALUES
-            (@id_colaborador, @nombre_usuario, @password_hash, @estado_usuario);
+          VALUES (
+            @id_colaborador,
+            @nombre_usuario,
+            @password_hash,
+            @estado_usuario
+          );
         `);
 
       const idUsuario = inserted.recordset[0].id_usuario;
@@ -251,10 +396,18 @@ router.post("/", async (req, res) => {
         .input("id_usuario", sql.BigInt, idUsuario)
         .input("id_rol", sql.BigInt, idRol)
         .query(`
-          INSERT INTO dbo.SIS_USUARIO_ROL
-            (id_usuario, id_rol, fecha_asignacion, estado_asignacion)
-          VALUES
-            (@id_usuario, @id_rol, SYSDATETIME(), N'Activo');
+          INSERT INTO dbo.SIS_USUARIO_ROL (
+            id_usuario,
+            id_rol,
+            fecha_asignacion,
+            estado_asignacion
+          )
+          VALUES (
+            @id_usuario,
+            @id_rol,
+            SYSDATETIME(),
+            N'Activo'
+          );
         `);
 
       if (incluyePermiso) {
@@ -269,7 +422,7 @@ router.post("/", async (req, res) => {
       await transaction.commit();
 
       return res.status(201).json({
-        mensaje: "Cuenta creada y rol asignado.",
+        mensaje: "Cuenta creada y rol técnico asignado.",
         id_usuario: idUsuario
       });
     } catch (error) {
@@ -283,17 +436,40 @@ router.post("/", async (req, res) => {
       });
     }
 
+    if (error instanceof ErrorValidacion) {
+      return res.status(error.status).json({
+        mensaje: error.message
+      });
+    }
+
     console.error("Error al crear usuario:", error.message);
+
     return res.status(500).json({
-      mensaje: error.message || "No fue posible crear la cuenta."
+      mensaje: "No fue posible crear la cuenta."
     });
   }
 });
 
+// ============================================
+// ACTUALIZAR CUENTA DE USUARIO
+// ============================================
+
 router.put("/:id", async (req, res) => {
   const id = Number(req.params.id);
-  const b = req.body;
+  const b = req.body || {};
 
+  const incluyeEstado = Object.prototype.hasOwnProperty.call(
+    b,
+    "estado_usuario"
+  );
+  const incluyeRol = Object.prototype.hasOwnProperty.call(
+    b,
+    "id_rol"
+  );
+  const incluyeContrasena = Object.prototype.hasOwnProperty.call(
+    b,
+    "contrasena"
+  );
   const incluyePermiso = Object.prototype.hasOwnProperty.call(
     b,
     "ver_claves_licencia"
@@ -306,9 +482,9 @@ router.put("/:id", async (req, res) => {
   }
 
   if (
-    !b.estado_usuario &&
-    !b.id_rol &&
-    !b.contrasena &&
+    !incluyeEstado &&
+    !incluyeRol &&
+    !incluyeContrasena &&
     !incluyePermiso
   ) {
     return res.status(400).json({
@@ -317,7 +493,7 @@ router.put("/:id", async (req, res) => {
   }
 
   if (
-    b.estado_usuario &&
+    incluyeEstado &&
     !["Activo", "Inactivo"].includes(b.estado_usuario)
   ) {
     return res.status(400).json({
@@ -325,7 +501,13 @@ router.put("/:id", async (req, res) => {
     });
   }
 
-  if (b.contrasena && b.contrasena.length < 10) {
+  if (
+    incluyeContrasena &&
+    (
+      typeof b.contrasena !== "string" ||
+      b.contrasena.length < 10
+    )
+  ) {
     return res.status(400).json({
       mensaje: "La contraseña debe tener al menos 10 caracteres."
     });
@@ -340,22 +522,32 @@ router.put("/:id", async (req, res) => {
     });
   }
 
-  if (b.id_rol) {
-    const rolId = Number(b.id_rol);
-    if (!Number.isSafeInteger(rolId) || rolId <= 0) {
-      return res.status(400).json({
-        mensaje: "El rol seleccionado no es válido."
-      });
-    }
+  const rolId = incluyeRol ? Number(b.id_rol) : null;
+
+  if (
+    incluyeRol &&
+    (!Number.isSafeInteger(rolId) || rolId <= 0)
+  ) {
+    return res.status(400).json({
+      mensaje: "El rol seleccionado no es válido."
+    });
   }
+
+  let transaction;
 
   try {
     const pool = await connectDB();
-    const transaction = new sql.Transaction(pool);
+    transaction = new sql.Transaction(pool);
+
     await transaction.begin();
 
     try {
-      const exists = await new sql.Request(transaction)
+      await exigirAdministrador(
+        new sql.Request(transaction),
+        req.usuario.id_usuario
+      );
+
+      const existe = await new sql.Request(transaction)
         .input("id", sql.BigInt, id)
         .query(`
           SELECT id_usuario
@@ -363,20 +555,33 @@ router.put("/:id", async (req, res) => {
           WHERE id_usuario = @id;
         `);
 
-      if (!exists.recordset.length) {
-        throw new Error("No se encontró la cuenta.");
+      if (!existe.recordset.length) {
+        throw new ErrorValidacion(
+          "No se encontró la cuenta.",
+          404
+        );
+      }
+
+      const cuentaProtegida = await esCuentaAdministrador(
+        new sql.Request(transaction),
+        id
+      );
+
+      if (cuentaProtegida) {
+        throw new ErrorValidacion(
+          "La cuenta del Administrador está protegida y no puede modificarse desde este módulo.",
+          403
+        );
+      }
+
+      if (incluyeRol) {
+        await validarRolTecnico(
+          new sql.Request(transaction),
+          rolId
+        );
       }
 
       if (incluyePermiso) {
-        const admin = await esAdministrador(
-          new sql.Request(transaction),
-          req.usuario.id_usuario
-        );
-
-        if (!admin) {
-          throw new Error("Solo un administrador puede modificar este permiso.");
-        }
-
         await guardarPermisoClaves(
           transaction,
           id,
@@ -385,7 +590,7 @@ router.put("/:id", async (req, res) => {
         );
       }
 
-      if (b.estado_usuario) {
+      if (incluyeEstado) {
         await new sql.Request(transaction)
           .input("id", sql.BigInt, id)
           .input("estado", sql.NVarChar(20), b.estado_usuario)
@@ -396,7 +601,7 @@ router.put("/:id", async (req, res) => {
           `);
       }
 
-      if (b.contrasena) {
+      if (incluyeContrasena) {
         const hash = await bcrypt.hash(b.contrasena, 12);
 
         await new sql.Request(transaction)
@@ -409,27 +614,14 @@ router.put("/:id", async (req, res) => {
           `);
       }
 
-      if (b.id_rol) {
-        const rolId = Number(b.id_rol);
-
-        const rol = await new sql.Request(transaction)
-          .input("rol", sql.BigInt, rolId)
-          .query(`
-            SELECT id_rol
-            FROM dbo.SIS_ROL
-            WHERE id_rol = @rol AND habilitado = 1;
-          `);
-
-        if (!rol.recordset.length) {
-          throw new Error("El rol seleccionado no está habilitado.");
-        }
-
+      if (incluyeRol) {
         await new sql.Request(transaction)
           .input("id", sql.BigInt, id)
           .query(`
             UPDATE dbo.SIS_USUARIO_ROL
-            SET estado_asignacion = N'Inactivo',
-                fecha_finalizacion = SYSDATETIME()
+            SET
+              estado_asignacion = N'Inactivo',
+              fecha_finalizacion = SYSDATETIME()
             WHERE id_usuario = @id
               AND estado_asignacion = N'Activo';
           `);
@@ -438,26 +630,47 @@ router.put("/:id", async (req, res) => {
           .input("id", sql.BigInt, id)
           .input("rol", sql.BigInt, rolId)
           .query(`
-            INSERT INTO dbo.SIS_USUARIO_ROL
-              (id_usuario, id_rol, fecha_asignacion, estado_asignacion)
-            VALUES
-              (@id, @rol, SYSDATETIME(), N'Activo');
+            INSERT INTO dbo.SIS_USUARIO_ROL (
+              id_usuario,
+              id_rol,
+              fecha_asignacion,
+              estado_asignacion
+            )
+            VALUES (
+              @id,
+              @rol,
+              SYSDATETIME(),
+              N'Activo'
+            );
           `);
       }
 
       await transaction.commit();
 
       return res.json({
-        mensaje: "Cuenta actualizada."
+        mensaje: "Cuenta actualizada correctamente."
       });
     } catch (error) {
       await transaction.rollback();
       throw error;
     }
   } catch (error) {
+    if (error.number === 2601 || error.number === 2627) {
+      return res.status(409).json({
+        mensaje: "No fue posible guardar los cambios por un registro duplicado."
+      });
+    }
+
+    if (error instanceof ErrorValidacion) {
+      return res.status(error.status).json({
+        mensaje: error.message
+      });
+    }
+
     console.error("Error al actualizar usuario:", error.message);
+
     return res.status(500).json({
-      mensaje: error.message || "No fue posible actualizar la cuenta."
+      mensaje: "No fue posible actualizar la cuenta."
     });
   }
 });

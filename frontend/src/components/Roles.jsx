@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import {
   obtenerPermisos,
@@ -7,7 +8,8 @@ import {
 } from "../services/rolesService";
 import "./Roles.css";
 
-// Catálogo de módulos de SIGET-ZI
+// Catálogo de módulos disponibles en SIGET-ZI.
+// Configuración se retiró de la interfaz.
 const modulos = [
   "Inventario",
   "Componentes",
@@ -26,28 +28,54 @@ const modulos = [
   "Auditoría",
   "Usuarios",
   "Roles",
-  "Configuración",
   "Garantías",
   "Configuración de red",
 ];
 
 const acciones = ["Consultar", "Registrar", "Editar", "Eliminar"];
 
-// Crear permisos vacíos
-const crearPermisosVacios = () => {
-  return modulos.reduce((resultado, modulo) => {
+// Normalizar textos para comparar módulos y nombres.
+const normalizarTexto = (texto) =>
+  String(texto || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .toLowerCase();
+
+// Interpretar correctamente valores BIT de SQL Server.
+const esValorActivo = (valor) =>
+  valor === true ||
+  valor === 1 ||
+  valor === "1" ||
+  String(valor).toLowerCase() === "true";
+
+// Identificar el rol Administrador independientemente de espacios
+// o de la propiedad protegido recibida desde Home.
+const rolEsProtegido = (rol) =>
+  Boolean(
+    rol &&
+    (
+      esValorActivo(rol.protegido) ||
+      normalizarTexto(rol.nombre) === "administrador"
+    )
+  );
+
+// Crear permisos vacíos.
+const crearPermisosVacios = () =>
+  modulos.reduce((resultado, modulo) => {
     resultado[modulo] = [];
     return resultado;
   }, {});
-};
 
-// Normalizar permisos
+// Normalizar permisos recibidos.
 const normalizarPermisos = (permisos = {}) => {
   const resultado = crearPermisosVacios();
 
   modulos.forEach((modulo) => {
     resultado[modulo] = Array.isArray(permisos[modulo])
-      ? permisos[modulo].filter((accion) => acciones.includes(accion))
+      ? permisos[modulo].filter((accion) =>
+          acciones.includes(accion)
+        )
       : [];
   });
 
@@ -69,45 +97,69 @@ function Roles({
   const [modoEdicion, setModoEdicion] = useState(false);
   const [catalogoPermisos, setCatalogoPermisos] = useState([]);
 
-  // Cargar catálogo de permisos
+  // Cargar catálogo de permisos.
   useEffect(() => {
+    let activo = true;
+
     const cargarPermisos = async () => {
       try {
         const datos = await obtenerPermisos();
-        setCatalogoPermisos(datos);
+
+        if (activo) {
+          setCatalogoPermisos(
+            Array.isArray(datos) ? datos : []
+          );
+        }
       } catch (error) {
         console.error("Error al cargar permisos:", error);
-        alert("No se pudieron cargar los permisos desde SQL Server.");
+
+        if (activo) {
+          setCatalogoPermisos([]);
+          alert("No se pudieron cargar los permisos desde SQL Server.");
+        }
       }
     };
 
     cargarPermisos();
+
+    return () => {
+      activo = false;
+    };
   }, []);
 
-  // Identificar rol seleccionado
+  // Identificar rol seleccionado.
   const rolActual = roles.find(
     (rol) => String(rol.id) === String(rolSeleccionado)
   );
 
-  // Identificar rol protegido
-  const esProtegido = rolActual?.protegido === true;
+  // Protección del Administrador.
+  const esProtegido = rolEsProtegido(rolActual);
 
-  // El Administrador nunca puede ser clasificado como técnico
+  // Identificar el rol Administrador.
   const esRolAdministrador = (rol) =>
-    String(rol?.nombre || "").trim().toLowerCase() === "administrador";
+    normalizarTexto(rol?.nombre) === "administrador";
 
-  // Estado de los roles
-  const rolHabilitado = (rol) => rol.habilitado !== false;
+  // Estado de los roles.
+  const rolHabilitado = (rol) => {
+    if (!rol) return false;
 
-  // Convertir permisos a registros de SQL Server
+    const estado = rol.habilitado;
+
+    return !(
+      estado === false ||
+      estado === 0 ||
+      estado === "0" ||
+      String(estado).toLowerCase() === "false"
+    );
+  };
+
+  // Convertir permisos seleccionados a registros para SQL Server.
   const prepararPermisosSQL = (permisosSeleccionados) => {
-    const normalizar = (texto) =>
-      texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-
     return catalogoPermisos.map((permiso) => {
       const moduloUI = modulos.find(
         (modulo) =>
-          normalizar(modulo) === normalizar(permiso.modulo)
+          normalizarTexto(modulo) ===
+          normalizarTexto(permiso.modulo)
       );
 
       const accionesSeleccionadas = moduloUI
@@ -121,19 +173,22 @@ function Roles({
     });
   };
 
-  // Seleccionar rol
+  // Seleccionar rol.
   const seleccionarRol = (rol) => {
     setRolSeleccionado(rol.id);
     setNombre(rol.nombre || "");
     setDescripcion(rol.descripcion || "");
+
     setEsRolTecnico(
-      !esRolAdministrador(rol) && rol.es_rol_tecnico === true
+      !rolEsProtegido(rol) &&
+      esValorActivo(rol.es_rol_tecnico)
     );
+
     setPermisos(normalizarPermisos(rol.permisos));
     setModoEdicion(true);
   };
 
-  // Limpiar formulario
+  // Limpiar formulario.
   const nuevoRol = () => {
     setRolSeleccionado(null);
     setNombre("");
@@ -143,7 +198,7 @@ function Roles({
     setModoEdicion(false);
   };
 
-  // Cambiar permiso individual
+  // Cambiar permiso individual.
   const cambiarPermiso = (modulo, accion, marcado) => {
     if (esProtegido) return;
 
@@ -152,7 +207,9 @@ function Roles({
 
       const nuevosPermisos = marcado
         ? [...permisosModulo, accion]
-        : permisosModulo.filter((permiso) => permiso !== accion);
+        : permisosModulo.filter(
+            (permiso) => permiso !== accion
+          );
 
       return {
         ...permisosActuales,
@@ -161,19 +218,18 @@ function Roles({
     });
   };
 
-  // Seleccionar todos los permisos de un módulo
+  // Seleccionar todos los permisos de un módulo.
   const cambiarTodosLosPermisos = (modulo, marcado) => {
     if (esProtegido) return;
-
-    const normalizar = (texto) =>
-      texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
     const accionesDisponibles = catalogoPermisos
       .filter(
         (permiso) =>
-          normalizar(permiso.modulo) === normalizar(modulo)
+          normalizarTexto(permiso.modulo) ===
+          normalizarTexto(modulo)
       )
-      .map((permiso) => permiso.nombre);
+      .map((permiso) => permiso.nombre)
+      .filter((accion) => acciones.includes(accion));
 
     setPermisos((permisosActuales) => ({
       ...permisosActuales,
@@ -181,14 +237,26 @@ function Roles({
     }));
   };
 
-  // Crear rol
+  // Validar nombre del rol.
+  const validarNombreRol = (nombreLimpio) => {
+    if (!nombreLimpio) {
+      alert("Ingresa el nombre del rol.");
+      return false;
+    }
+
+    if (normalizarTexto(nombreLimpio) === "administrador") {
+      alert("El rol Administrador está reservado y no puede crearse ni modificarse.");
+      return false;
+    }
+
+    return true;
+  };
+
+  // Crear rol.
   const crearRol = async () => {
     const nombreLimpio = nombre.trim();
 
-    if (!nombreLimpio) {
-      alert("Ingresa el nombre del rol.");
-      return;
-    }
+    if (!validarNombreRol(nombreLimpio)) return;
 
     if (catalogoPermisos.length === 0) {
       alert("El catálogo de permisos todavía no está disponible.");
@@ -197,16 +265,12 @@ function Roles({
 
     const existe = roles.some(
       (rol) =>
-        rol.nombre.toLowerCase() === nombreLimpio.toLowerCase()
+        normalizarTexto(rol.nombre) ===
+        normalizarTexto(nombreLimpio)
     );
 
     if (existe) {
       alert("Ya existe un rol con ese nombre.");
-      return;
-    }
-
-    if (nombreLimpio.toLowerCase() === "administrador" && esRolTecnico) {
-      alert("El rol Administrador no puede clasificarse como técnico.");
       return;
     }
 
@@ -228,7 +292,10 @@ function Roles({
         protegido: false,
       };
 
-      setRoles((rolesActuales) => [...rolesActuales, nuevo]);
+      setRoles((rolesActuales) => [
+        ...rolesActuales,
+        nuevo,
+      ]);
 
       alert("El rol se registró correctamente en SQL Server.");
       nuevoRol();
@@ -238,7 +305,7 @@ function Roles({
     }
   };
 
-  // Guardar cambios de rol
+  // Guardar cambios de rol.
   const guardarCambios = async () => {
     if (!rolActual) {
       alert("Selecciona un rol para modificarlo.");
@@ -252,25 +319,18 @@ function Roles({
 
     const nombreLimpio = nombre.trim();
 
-    if (!nombreLimpio) {
-      alert("Ingresa el nombre del rol.");
-      return;
-    }
+    if (!validarNombreRol(nombreLimpio)) return;
 
     if (catalogoPermisos.length === 0) {
       alert("El catálogo de permisos todavía no está disponible.");
       return;
     }
 
-    if (nombreLimpio.toLowerCase() === "administrador" && esRolTecnico) {
-      alert("El rol Administrador no puede clasificarse como técnico.");
-      return;
-    }
-
     const nombreDuplicado = roles.some(
       (rol) =>
         String(rol.id) !== String(rolSeleccionado) &&
-        rol.nombre.toLowerCase() === nombreLimpio.toLowerCase()
+        normalizarTexto(rol.nombre) ===
+          normalizarTexto(nombreLimpio)
     );
 
     if (nombreDuplicado) {
@@ -302,7 +362,11 @@ function Roles({
         )
       );
 
-      if (nombreAnterior !== nombreLimpio && setUsuarios) {
+      if (
+        normalizarTexto(nombreAnterior) !==
+          normalizarTexto(nombreLimpio) &&
+        setUsuarios
+      ) {
         setUsuarios((usuariosActuales) =>
           usuariosActuales.map((usuario) =>
             String(usuario.rolId) === String(rolSeleccionado)
@@ -319,9 +383,9 @@ function Roles({
     }
   };
 
-  // Habilitar o deshabilitar rol
+  // Habilitar o deshabilitar rol.
   const cambiarEstadoRol = async (rol) => {
-    if (rol.protegido) {
+    if (rolEsProtegido(rol)) {
       alert("El rol Administrador está protegido.");
       return;
     }
@@ -336,7 +400,7 @@ function Roles({
 
       const mensaje =
         usuariosAsignados > 0
-          ? `Este rol está asignado a ${usuariosAsignados} usuario(s). Si lo deshabilitas, no aparecerá disponible para nuevas asignaciones. ¿Deseas continuar?`
+          ? `Este rol está asignado a ${usuariosAsignados} usuario(s). Si lo deshabilitas, sus permisos de rol dejarán de concederse y no estará disponible para nuevas asignaciones. ¿Deseas continuar?`
           : "¿Deseas deshabilitar este rol?";
 
       if (!window.confirm(mensaje)) return;
@@ -367,9 +431,11 @@ function Roles({
     }
   };
 
-  // Filtrar roles
+  // Filtrar roles.
   const rolesFiltrados = roles.filter((rol) =>
-    rol.nombre.toLowerCase().includes(busqueda.toLowerCase())
+    String(rol.nombre || "")
+      .toLowerCase()
+      .includes(busqueda.toLowerCase())
   );
 
   const totalHabilitados = roles.filter(rolHabilitado).length;
@@ -437,62 +503,66 @@ function Roles({
                 No se encontraron roles.
               </div>
             ) : (
-              rolesFiltrados.map((rol) => (
-                <div
-                  key={rol.id}
-                  className={`roles-elemento ${
-                    String(rolSeleccionado) === String(rol.id)
-                      ? "roles-elemento-seleccionado"
-                      : ""
-                  }`}
-                >
-                  <button
-                    type="button"
-                    className="roles-elemento-seleccionar"
-                    onClick={() => seleccionarRol(rol)}
+              rolesFiltrados.map((rol) => {
+                const protegido = rolEsProtegido(rol);
+
+                return (
+                  <div
+                    key={rol.id}
+                    className={`roles-elemento ${
+                      String(rolSeleccionado) === String(rol.id)
+                        ? "roles-elemento-seleccionado"
+                        : ""
+                    }`}
                   >
-                    <div className="roles-elemento-info">
-                      <strong>{rol.nombre}</strong>
-
-                      <span>
-                        {rol.protegido
-                          ? "Rol protegido"
-                          : rol.es_rol_tecnico
-                            ? "Rol de técnicos de soporte"
-                            : rol.descripcion || "Sin descripción"}
-                      </span>
-                    </div>
-
-                    <span
-                      className={`roles-estado ${
-                        rolHabilitado(rol)
-                          ? "roles-estado-activo"
-                          : "roles-estado-inactivo"
-                      }`}
-                    >
-                      {rolHabilitado(rol)
-                        ? "Habilitado"
-                        : "Deshabilitado"}
-                    </span>
-                  </button>
-
-                  {!rol.protegido && (
                     <button
                       type="button"
-                      className={`roles-btn-estado ${
-                        rolHabilitado(rol)
-                          ? "roles-btn-deshabilitar"
-                          : "roles-btn-habilitar"
-                      }`}
-                      onClick={() => cambiarEstadoRol(rol)}
+                      className="roles-elemento-seleccionar"
+                      onClick={() => seleccionarRol(rol)}
                     >
-                      {rolHabilitado(rol)
-                        ? "Deshabilitar"
-                        : "Habilitar"}
+                      <div className="roles-elemento-info">
+                        <strong>{rol.nombre}</strong>
+
+                        <span>
+                          {protegido
+                            ? "Rol protegido"
+                            : esValorActivo(rol.es_rol_tecnico)
+                              ? "Rol de técnicos de soporte"
+                              : rol.descripcion || "Sin descripción"}
+                        </span>
+                      </div>
+
+                      <span
+                        className={`roles-estado ${
+                          rolHabilitado(rol)
+                            ? "roles-estado-activo"
+                            : "roles-estado-inactivo"
+                        }`}
+                      >
+                        {rolHabilitado(rol)
+                          ? "Habilitado"
+                          : "Deshabilitado"}
+                      </span>
                     </button>
-                  )}
-                </div>
-              ))
+
+                    {!protegido && (
+                      <button
+                        type="button"
+                        className={`roles-btn-estado ${
+                          rolHabilitado(rol)
+                            ? "roles-btn-deshabilitar"
+                            : "roles-btn-habilitar"
+                        }`}
+                        onClick={() => cambiarEstadoRol(rol)}
+                      >
+                        {rolHabilitado(rol)
+                          ? "Deshabilitar"
+                          : "Habilitar"}
+                      </button>
+                    )}
+                  </div>
+                );
+              })
             )}
           </div>
         </section>
@@ -604,17 +674,14 @@ function Roles({
             {modulos.map((modulo) => {
               const permisosModulo = permisos[modulo] || [];
 
-              const normalizar = (texto) =>
-                texto.normalize("NFD")
-                  .replace(/[\u0300-\u036f]/g, "")
-                  .toLowerCase();
-
               const accionesDisponibles = catalogoPermisos
                 .filter(
                   (permiso) =>
-                    normalizar(permiso.modulo) === normalizar(modulo)
+                    normalizarTexto(permiso.modulo) ===
+                    normalizarTexto(modulo)
                 )
-                .map((permiso) => permiso.nombre);
+                .map((permiso) => permiso.nombre)
+                .filter((accion) => acciones.includes(accion));
 
               const todosSeleccionados =
                 accionesDisponibles.length > 0 &&
@@ -685,6 +752,7 @@ function Roles({
                 type="button"
                 className="roles-btn-guardar"
                 onClick={guardarCambios}
+                disabled={esProtegido}
               >
                 Guardar cambios
               </button>

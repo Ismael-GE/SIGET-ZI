@@ -1,15 +1,55 @@
 
 import { useState } from "react";
-import { registrarConfiguracionRed, actualizarConfiguracionRed, eliminarConfiguracionRed, obtenerConfiguracionesRed } from "../services/administracionService";
+import {
+  registrarConfiguracionRed,
+  actualizarConfiguracionRed,
+  finalizarConfiguracionRed,
+  obtenerConfiguracionesRed,
+} from "../services/administracionService";
 import "./ConfiguracionRed.css";
 
-function ConfiguracionRed({ equipos = [], configuraciones = [], setConfiguraciones }) {
+const ESTADO_VIGENTE = "Vigente";
+const ESTADO_FINALIZADA = "Finalizada";
 
-  // Identifica el registro que se está editando.
-  const [idEdicion, setIdEdicion] = useState(null);
+function obtenerFechaInput(fecha) {
+  if (!fecha) return "";
 
-  // Datos del formulario.
-  const [datosFormulario, setDatosFormulario] = useState({
+  if (typeof fecha === "string") {
+    return fecha.slice(0, 10);
+  }
+
+  const anio = fecha.getFullYear();
+  const mes = String(fecha.getMonth() + 1).padStart(2, "0");
+  const dia = String(fecha.getDate()).padStart(2, "0");
+
+  return `${anio}-${mes}-${dia}`;
+}
+
+function validarIP(ip) {
+  if (!ip) return true;
+
+  const ipv4 =
+    /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;
+
+  if (ipv4.test(ip)) return true;
+
+  if (ip.includes(":")) {
+    try {
+      return new URL(`http://[${ip}]/`).hostname !== "";
+    } catch {
+      return false;
+    }
+  }
+
+  return false;
+}
+
+function ConfiguracionRed({
+  equipos = [],
+  configuraciones = [],
+  setConfiguraciones,
+}) {
+  const formularioInicial = {
     id_activo: "",
     direccion_ip: "",
     direccion_mac: "",
@@ -17,11 +57,11 @@ function ConfiguracionRed({ equipos = [], configuraciones = [], setConfiguracion
     vlan: "",
     dominio: "",
     fecha_inicio: "",
-    fecha_fin: "",
-    estado_configuracion: "",
-  });
+  };
 
-  // Actualiza el campo que el usuario modifica.
+  const [idEdicion, setIdEdicion] = useState(null);
+  const [datosFormulario, setDatosFormulario] = useState(formularioInicial);
+
   const manejarCambio = (e) => {
     const { name, value } = e.target;
 
@@ -31,79 +71,74 @@ function ConfiguracionRed({ equipos = [], configuraciones = [], setConfiguracion
     }));
   };
 
-  // Limpia el formulario y cancela cualquier edición.
   const limpiarFormulario = () => {
-    setDatosFormulario({
-      id_activo: "",
-      direccion_ip: "",
-      direccion_mac: "",
-      nombre_host: "",
-      vlan: "",
-      dominio: "",
-      fecha_inicio: "",
-      fecha_fin: "",
-      estado_configuracion: "",
-    });
-
+    setDatosFormulario(formularioInicial);
     setIdEdicion(null);
   };
 
-  // Registra una configuración nueva o actualiza una existente.
   const guardarConfiguracion = async (e) => {
     e.preventDefault();
 
     if (!datosFormulario.id_activo) {
-        // Validar formato de dirección IPv4, si se proporcionó.
-const ip = datosFormulario.direccion_ip.trim();
-
-if (ip !== "") {
-  const formatoIP =
-    /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;
-
-  if (!formatoIP.test(ip)) {
-    alert("La dirección IP no tiene un formato IPv4 válido.");
-    return;
-  }
-}
-
-// Validar formato de dirección MAC, si se proporcionó.
-const mac = datosFormulario.direccion_mac.trim();
-
-if (mac !== "") {
-  const formatoMAC =
-    /^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$/;
-
-  if (!formatoMAC.test(mac)) {
-    alert("La dirección MAC no tiene un formato válido.");
-    return;
-  }
-}
       alert("Selecciona un activo tecnológico.");
       return;
     }
 
-    if (
-      datosFormulario.fecha_inicio &&
-      datosFormulario.fecha_fin &&
-      datosFormulario.fecha_fin < datosFormulario.fecha_inicio
-    ) {
-      alert("La fecha de fin no puede ser anterior a la fecha de inicio.");
+    if (!datosFormulario.fecha_inicio) {
+      alert("La fecha de inicio es obligatoria.");
+      return;
+    }
+
+    const ip = datosFormulario.direccion_ip.trim();
+
+    if (ip && !validarIP(ip)) {
+      alert("La dirección IP no tiene un formato IPv4 o IPv6 válido.");
+      return;
+    }
+
+    const mac = datosFormulario.direccion_mac.trim();
+
+    if (mac && !/^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$/.test(mac)) {
+      alert("La dirección MAC no tiene un formato válido.");
       return;
     }
 
     try {
-      const datos = { ...datosFormulario, id_activo: Number(datosFormulario.id_activo) };
-      if (idEdicion !== null) await actualizarConfiguracionRed(idEdicion, datos);
-      else await registrarConfiguracionRed(datos);
+      const datos = {
+        ...datosFormulario,
+        id_activo: Number(datosFormulario.id_activo),
+        direccion_ip: ip,
+        direccion_mac: mac,
+      };
+
+      if (idEdicion !== null) {
+        await actualizarConfiguracionRed(idEdicion, datos);
+      } else {
+        await registrarConfiguracionRed(datos);
+      }
+
       setConfiguraciones(await obtenerConfiguracionesRed());
       limpiarFormulario();
+
+      alert(
+        idEdicion !== null
+          ? "Configuración actualizada correctamente."
+          : "Configuración registrada correctamente."
+      );
     } catch (error) {
-      alert(error.message || "No fue posible guardar la configuración de red.");
+      alert(error.message || "No fue posible guardar la configuración.");
     }
   };
 
-  // Carga los datos de una configuración en el formulario.
   const editarConfiguracion = (configuracion) => {
+    if (
+      configuracion.fecha_fin ||
+      configuracion.estado_configuracion !== ESTADO_VIGENTE
+    ) {
+      alert("Las configuraciones finalizadas no se pueden editar.");
+      return;
+    }
+
     setDatosFormulario({
       id_activo: String(configuracion.id_activo),
       direccion_ip: configuracion.direccion_ip || "",
@@ -111,61 +146,62 @@ if (mac !== "") {
       nombre_host: configuracion.nombre_host || "",
       vlan: configuracion.vlan || "",
       dominio: configuracion.dominio || "",
-      fecha_inicio: configuracion.fecha_inicio || "",
-      fecha_fin: configuracion.fecha_fin || "",
-      estado_configuracion: configuracion.estado_configuracion || "",
+      fecha_inicio: obtenerFechaInput(configuracion.fecha_inicio),
     });
 
     setIdEdicion(configuracion.id);
   };
 
-  // Elimina una configuración después de solicitar confirmación.
-  const eliminarConfiguracion = async (id) => {
+  const finalizarConfiguracion = async (configuracion) => {
+    if (
+      configuracion.fecha_fin ||
+      configuracion.estado_configuracion !== ESTADO_VIGENTE
+    ) {
+      return;
+    }
+
     const confirmar = window.confirm(
-      "¿Estás seguro de eliminar esta configuración de red?"
+      "¿Deseas finalizar esta configuración de red?\n\n" +
+        "Se registrará la fecha actual como fecha de fin y el registro " +
+        "se conservará en el historial. Esta acción no se puede deshacer."
     );
 
-    if (!confirmar) {
-      return;
-    }
+    if (!confirmar) return;
 
     try {
-      await eliminarConfiguracionRed(id);
+      await finalizarConfiguracionRed(configuracion.id);
+
       setConfiguraciones(await obtenerConfiguracionesRed());
+
+      if (idEdicion === configuracion.id) {
+        limpiarFormulario();
+      }
+
+      alert("Configuración finalizada correctamente.");
     } catch (error) {
-      alert(error.message || "No fue posible eliminar la configuración.");
-      return;
+      alert(error.message || "No fue posible finalizar la configuración.");
     }
-
-    // Si se elimina el registro que estaba en edición,
-    // también se limpia el formulario.
-    if (idEdicion === id) {
-      limpiarFormulario();
-    }
-
-    alert("Configuración eliminada correctamente.");
   };
 
   return (
     <div className="configuracion-red">
-      {/* ENCABEZADO */}
       <div className="configuracion-red__encabezado">
         <div>
           <h1>Configuración de red</h1>
           <p>
-            Administración de configuraciones de red de los activos tecnológicos.
+            Administración e historial de configuraciones de red de los
+            activos tecnológicos.
           </p>
         </div>
       </div>
 
-      {/* FORMULARIO */}
       <form
         className="configuracion-red__formulario"
         onSubmit={guardarConfiguracion}
       >
         <h2>
           {idEdicion !== null
-            ? "Editar configuración"
+            ? "Editar configuración vigente"
             : "Registrar configuración"}
         </h2>
 
@@ -197,7 +233,8 @@ if (mac !== "") {
               name="direccion_ip"
               value={datosFormulario.direccion_ip}
               onChange={manejarCambio}
-              placeholder="Ej. 192.168.1.10"
+              maxLength={45}
+              placeholder="Ej. 192.168.1.10 o IPv6"
             />
           </div>
 
@@ -209,6 +246,7 @@ if (mac !== "") {
               name="direccion_mac"
               value={datosFormulario.direccion_mac}
               onChange={manejarCambio}
+              maxLength={17}
               placeholder="Ej. 00:1A:2B:3C:4D:5E"
             />
           </div>
@@ -221,6 +259,7 @@ if (mac !== "") {
               name="nombre_host"
               value={datosFormulario.nombre_host}
               onChange={manejarCambio}
+              maxLength={100}
               placeholder="Nombre del equipo en la red"
             />
           </div>
@@ -233,6 +272,7 @@ if (mac !== "") {
               name="vlan"
               value={datosFormulario.vlan}
               onChange={manejarCambio}
+              maxLength={50}
               placeholder="Identificador VLAN"
             />
           </div>
@@ -245,48 +285,30 @@ if (mac !== "") {
               name="dominio"
               value={datosFormulario.dominio}
               onChange={manejarCambio}
+              maxLength={150}
               placeholder="Dominio de red"
             />
           </div>
 
           <div className="configuracion-red__campo">
-            <label htmlFor="fecha_inicio">Fecha de inicio</label>
+            <label htmlFor="fecha_inicio">Fecha de inicio *</label>
             <input
               id="fecha_inicio"
               type="date"
               name="fecha_inicio"
               value={datosFormulario.fecha_inicio}
               onChange={manejarCambio}
-            />
-          </div>
-
-          <div className="configuracion-red__campo">
-            <label htmlFor="fecha_fin">Fecha de fin</label>
-            <input
-              id="fecha_fin"
-              type="date"
-              name="fecha_fin"
-              value={datosFormulario.fecha_fin}
-              onChange={manejarCambio}
-            />
-          </div>
-
-          <div className="configuracion-red__campo">
-            <label htmlFor="estado_configuracion">
-              Estado de configuración
-            </label>
-            <input
-              id="estado_configuracion"
-              type="text"
-              name="estado_configuracion"
-              value={datosFormulario.estado_configuracion}
-              onChange={manejarCambio}
-              placeholder="Estado de la configuración"
+              required
             />
           </div>
         </div>
 
-        {/* BOTONES DEL FORMULARIO */}
+        <div className="configuracion-red__nota">
+          Las nuevas configuraciones se registran automáticamente como
+          <strong> Vigentes</strong>. La fecha de fin se establece al
+          finalizar una configuración.
+        </div>
+
         <div className="configuracion-red__acciones">
           <button type="button" onClick={limpiarFormulario}>
             {idEdicion !== null ? "Cancelar edición" : "Limpiar"}
@@ -300,10 +322,9 @@ if (mac !== "") {
         </div>
       </form>
 
-      {/* LISTADO DE CONFIGURACIONES */}
       <div className="configuracion-red__listado">
         <div className="configuracion-red__listado-encabezado">
-          <h2>Configuraciones registradas</h2>
+          <h2>Historial de configuraciones</h2>
           <span>{configuraciones.length} registros</span>
         </div>
 
@@ -332,14 +353,19 @@ if (mac !== "") {
               <tbody>
                 {configuraciones.map((configuracion) => {
                   const activo = equipos.find(
-                    (equipo) => equipo.id === configuracion.id_activo
+                    (equipo) =>
+                      String(equipo.id) === String(configuracion.id_activo)
                   );
+
+                  const vigente =
+                    !configuracion.fecha_fin &&
+                    configuracion.estado_configuracion === ESTADO_VIGENTE;
 
                   return (
                     <tr key={configuracion.id}>
                       <td>
                         {activo
-                          ? `${activo.numero_inventario} - ${activo.marca} ${activo.modelo}`
+                          ? `${activo.numero_inventario} - ${activo.marca || ""} ${activo.modelo || ""}`
                           : "Activo no disponible"}
                       </td>
 
@@ -348,27 +374,50 @@ if (mac !== "") {
                       <td>{configuracion.nombre_host || "—"}</td>
                       <td>{configuracion.vlan || "—"}</td>
                       <td>{configuracion.dominio || "—"}</td>
-                      <td>{configuracion.fecha_inicio || "—"}</td>
-                      <td>{configuracion.fecha_fin || "—"}</td>
-                      <td>{configuracion.estado_configuracion || "—"}</td>
+                      <td>{obtenerFechaInput(configuracion.fecha_inicio) || "—"}</td>
+                      <td>{obtenerFechaInput(configuracion.fecha_fin) || "—"}</td>
+
+                      <td>
+                        <span
+                          className={`configuracion-red__estado ${
+                            vigente
+                              ? "configuracion-red__estado--vigente"
+                              : "configuracion-red__estado--finalizada"
+                          }`}
+                        >
+                          {configuracion.estado_configuracion || "Sin estado"}
+                        </span>
+                      </td>
 
                       <td>
                         <div className="configuracion-red__acciones-tabla">
-                          <button
-                            type="button"
-                            onClick={() => editarConfiguracion(configuracion)}
-                          >
-                            Editar
-                          </button>
+                          {vigente ? (
+                            <>
+                              <button
+                                type="button"
+                                className="configuracion-red__boton-editar"
+                                onClick={() =>
+                                  editarConfiguracion(configuracion)
+                                }
+                              >
+                                Editar
+                              </button>
 
-                          <button
-                            type="button"
-                            onClick={() =>
-                              eliminarConfiguracion(configuracion.id)
-                            }
-                          >
-                            Eliminar
-                          </button>
+                              <button
+                                type="button"
+                                className="configuracion-red__boton-finalizar"
+                                onClick={() =>
+                                  finalizarConfiguracion(configuracion)
+                                }
+                              >
+                                Finalizar
+                              </button>
+                            </>
+                          ) : (
+                            <span className="configuracion-red__sin-acciones">
+                              Histórico
+                            </span>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -384,4 +433,3 @@ if (mac !== "") {
 }
 
 export default ConfiguracionRed;
-

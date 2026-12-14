@@ -21,7 +21,6 @@ import ConfiguracionRed from "../components/ConfiguracionRed";
 import InstalacionesSoftware from "../components/InstalacionesSoftware";
 import Auditoria from "../components/Auditoria";
 import Reportes from "../components/Reportes";
-import Configuracion from "../components/Configuracion";
 
 import {
   obtenerActivos,
@@ -66,8 +65,26 @@ import {
   obtenerCategorias,
 } from "../services/catalogosService";
 
+// ======================================================
+// FUNCIONES DE NORMALIZACIÓN
+// ======================================================
+
+// Normalizar valores BIT de SQL Server (0/1) y booleanos.
+const esValorActivo = (valor) =>
+  valor === true ||
+  valor === 1 ||
+  valor === "1" ||
+  String(valor).toLowerCase() === "true";
+
+// Normalizar nombres y módulos.
+const normalizarTexto = (texto) =>
+  String(texto || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .toLowerCase();
+
 function Home({ usuario, onLogout }) {
-  // Controla qué pantalla se muestra.
   const [vista, setVista] = useState("inicio");
 
   // Estados generales del sistema.
@@ -102,9 +119,10 @@ function Home({ usuario, onLogout }) {
   const [configuracionesRed, setConfiguracionesRed] = useState([]);
   const [resumenReportes, setResumenReportes] = useState(null);
 
-  // Cargar información desde el backend.
-  // Cada consulta se aísla para que los permisos de un módulo
-  // no bloqueen los módulos autorizados.
+  // ======================================================
+  // CARGAR INFORMACIÓN DESDE EL BACKEND
+  // ======================================================
+
   useEffect(() => {
     const cargarDatos = async () => {
       const nombresConsultas = [
@@ -149,7 +167,6 @@ function Home({ usuario, onLogout }) {
         obtenerCategorias(),
       ]);
 
-      // Mostrar errores de las consultas fallidas.
       resultados.forEach((resultado, indice) => {
         if (resultado.status === "rejected") {
           console.error(
@@ -159,7 +176,6 @@ function Home({ usuario, onLogout }) {
         }
       });
 
-      // Obtener resultados sin detener los demás módulos.
       const valor = (i, fallback = []) =>
         resultados[i]?.status === "fulfilled"
           ? resultados[i].value
@@ -184,7 +200,6 @@ function Home({ usuario, onLogout }) {
       const datosComponentes = valor(16);
       const datosCategorias = valor(17);
 
-      // Actualizar estados de los módulos.
       setEquipos(datosActivos);
       setAsignaciones(datosAsignaciones);
       setMovimientosKardex(datosMovimientosKardex);
@@ -211,50 +226,63 @@ function Home({ usuario, onLogout }) {
         datosColaboradores
       );
 
-      // Cargar permisos de cada rol.
+      // ======================================================
+      // CARGAR PERMISOS DE CADA ROL
+      // ======================================================
+
       const rolesResultados = await Promise.allSettled(
         datosRoles.map(async (rol) => {
           const permisosSQL = await obtenerPermisosPorRol(rol.id_rol);
           const permisosAgrupados = {};
 
-          permisosSQL.forEach((permiso) => {
-            const partes = permiso.codigo.split("_");
-            const accion = partes.pop();
-            const codigoModulo = partes.join("_");
+          const equivalencias = {
+            CATEGORIAS: "Categorías",
+            AUDITORIA: "Auditoría",
+            GARANTIAS: "Garantías",
+            CONFIGURACION_DE_RED: "Configuración de red",
+          };
 
-            const equivalencias = {
-              CATEGORIAS: "Categorías",
-              AUDITORIA: "Auditoría",
-              CONFIGURACION: "Configuración",
-              GARANTIAS: "Garantías",
-              CONFIGURACION_DE_RED: "Configuración de red",
-            };
+          (Array.isArray(permisosSQL) ? permisosSQL : []).forEach(
+            (permiso) => {
+              if (!permiso.codigo || !permiso.nombre) return;
 
-            const modulo =
-              equivalencias[codigoModulo] || permiso.modulo;
+              const partes = permiso.codigo.split("_");
+              const accion = partes.pop();
+              const codigoModulo = partes.join("_");
 
-            if (!permisosAgrupados[modulo]) {
-              permisosAgrupados[modulo] = [];
+              const modulo =
+                equivalencias[codigoModulo] || permiso.modulo;
+
+              if (!modulo || !accion) return;
+
+              if (!permisosAgrupados[modulo]) {
+                permisosAgrupados[modulo] = [];
+              }
+
+              const nombreAccion =
+                accion.charAt(0) +
+                accion.slice(1).toLowerCase();
+
+              if (
+                esValorActivo(permiso.autorizado) &&
+                !permisosAgrupados[modulo].includes(nombreAccion)
+              ) {
+                permisosAgrupados[modulo].push(nombreAccion);
+              }
             }
+          );
 
-            const nombreAccion =
-              accion.charAt(0) + accion.slice(1).toLowerCase();
-
-            if (
-              permiso.autorizado &&
-              !permisosAgrupados[modulo].includes(nombreAccion)
-            ) {
-              permisosAgrupados[modulo].push(nombreAccion);
-            }
-          });
+          const nombreNormalizado = normalizarTexto(rol.nombre);
 
           return {
             id: rol.id_rol,
             nombre: rol.nombre,
             descripcion: rol.descripcion,
-            habilitado: rol.habilitado,
-            es_rol_tecnico: rol.es_rol_tecnico === true,
-            protegido: rol.nombre.toLowerCase() === "administrador",
+            habilitado: esValorActivo(rol.habilitado),
+            es_rol_tecnico:
+              nombreNormalizado !== "administrador" &&
+              esValorActivo(rol.es_rol_tecnico),
+            protegido: nombreNormalizado === "administrador",
             permisos: permisosAgrupados,
           };
         })
@@ -271,11 +299,14 @@ function Home({ usuario, onLogout }) {
 
       setRoles(
         rolesResultados
-          .filter((r) => r.status === "fulfilled")
-          .map((r) => r.value)
+          .filter((resultado) => resultado.status === "fulfilled")
+          .map((resultado) => resultado.value)
       );
 
-      // Consultas adicionales.
+      // ======================================================
+      // CONSULTAS ADICIONALES
+      // ======================================================
+
       const extras = await Promise.allSettled([
         obtenerInstalaciones(),
         obtenerLicenciasSoftware(),
@@ -316,6 +347,7 @@ function Home({ usuario, onLogout }) {
       setUsuarios(extra(3));
 
       const datosAuditoria = extra(4);
+
       setRegistrosAuditoria(
         Array.isArray(datosAuditoria) ? datosAuditoria : []
       );
@@ -329,7 +361,10 @@ function Home({ usuario, onLogout }) {
     });
   }, []);
 
-  // Indicadores del inventario.
+  // ======================================================
+  // INDICADORES DEL INVENTARIO
+  // ======================================================
+
   const totalEquipos = equipos.length;
 
   const totalGastos = gastosMantenimiento.reduce(
@@ -373,14 +408,34 @@ function Home({ usuario, onLogout }) {
     maximumFractionDigits: 2,
   });
 
-  const puedeConsultar = (modulo) =>
-    usuario?.roles?.some((rol) => rol.nombre === "Administrador") ||
-    usuario?.permisos?.some(
-      (permiso) =>
-        permiso.modulo === modulo && permiso.nombre === "Consultar"
+  // ======================================================
+  // VALIDACIÓN DE PERMISOS EFECTIVOS
+  // ======================================================
+
+  const puedeConsultar = (modulo) => {
+    const esAdministrador = usuario?.roles?.some(
+      (rol) =>
+        normalizarTexto(rol.nombre) === "administrador"
     );
 
-  // Nombre de cada pantalla.
+    if (esAdministrador) return true;
+
+    const moduloBuscado = normalizarTexto(modulo);
+
+    return (
+      usuario?.permisos?.some(
+        (permiso) =>
+          normalizarTexto(permiso.modulo) === moduloBuscado &&
+          normalizarTexto(permiso.nombre) === "consultar" &&
+          esValorActivo(permiso.autorizado)
+      ) || false
+    );
+  };
+
+  // ======================================================
+  // NOMBRE DE CADA PANTALLA
+  // ======================================================
+
   const nombresVistas = {
     inicio: "Panel principal",
     inventario: "Inventario de activos",
@@ -393,7 +448,6 @@ function Home({ usuario, onLogout }) {
     mantenimiento: "Control de mantenimiento",
     incidencias: "Control de incidencias",
     reportes: "Reportes",
-    configuracion: "Configuración",
     gastos: "Gestión de gastos",
     proveedores: "Proveedores",
     garantias: "Administración de garantías",
@@ -633,18 +687,6 @@ function Home({ usuario, onLogout }) {
           </a>
 
           <a
-            href="#configuracion"
-            style={{ display: puedeConsultar("Configuración") ? "flex" : "none" }}
-            className={vista === "configuracion" ? "active" : ""}
-            onClick={(e) => {
-              e.preventDefault();
-              setVista("configuracion");
-            }}
-          >
-            <span></span> Configuración
-          </a>
-
-          <a
             href="#usuarios"
             style={{ display: puedeConsultar("Usuarios") ? "flex" : "none" }}
             className={vista === "usuarios" ? "active" : ""}
@@ -707,7 +749,8 @@ function Home({ usuario, onLogout }) {
             setEquipos={setEquipos}
             categorias={categorias.filter(
               (categoria) =>
-                categoria.habilitado === true || categoria.habilitado === 1
+                categoria.habilitado === true ||
+                categoria.habilitado === 1
             )}
             estadosActivos={estadosActivos}
             asignacionesSoftware={asignacionesSoftware}
@@ -773,11 +816,10 @@ function Home({ usuario, onLogout }) {
           />
         ) : vista === "gastos" ? (
           <Gastos
-            equipos={equipos}
             mantenimientos={mantenimientos}
+            proveedores={proveedores}
             gastosMantenimiento={gastosMantenimiento}
             setGastosMantenimiento={setGastosMantenimiento}
-            setMovimientosKardex={setMovimientosKardex}
           />
         ) : vista === "incidencias" ? (
           <Incidencias
@@ -834,8 +876,6 @@ function Home({ usuario, onLogout }) {
           />
         ) : vista === "reportes" ? (
           <Reportes />
-        ) : vista === "configuracion" ? (
-          <Configuracion />
         ) : (
           <>
             <div className="welcome-card">

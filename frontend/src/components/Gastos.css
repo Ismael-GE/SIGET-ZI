@@ -1,3 +1,4 @@
+
 .gastos-page {
   display: flex;
   flex-direction: column;
@@ -71,16 +72,6 @@
   color: #718096;
 }
 
-@media (max-width: 650px) {
-  .gastos-header {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .gastos-resumen {
-    grid-template-columns: 1fr;
-  }
-}
 .gastos-tabla-contenedor {
   width: 100%;
   overflow-x: auto;
@@ -111,7 +102,21 @@
 .gastos-tabla tbody tr:hover {
   background: #f8faff;
 }
-/* Fondo de la ventana modal */
+
+.gastos-btn-editar {
+  border: none;
+  border-radius: 7px;
+  background: #eaf0ff;
+  color: #2854c7;
+  padding: 8px 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.gastos-btn-editar:hover {
+  background: #dbe5ff;
+}
+
 .gastos-modal-overlay {
   position: fixed;
   inset: 0;
@@ -123,7 +128,6 @@
   z-index: 9999;
 }
 
-/* Ventana principal */
 .gastos-modal {
   background: #ffffff;
   width: 100%;
@@ -135,7 +139,6 @@
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
 }
 
-/* Encabezado */
 .gastos-modal-header {
   display: flex;
   justify-content: space-between;
@@ -158,7 +161,6 @@
   font-size: 14px;
 }
 
-/* Botón cerrar */
 .gastos-modal-cerrar {
   border: none;
   background: #f1f5f9;
@@ -174,17 +176,27 @@
   background: #e2e8f0;
 }
 
-@media (max-width: 600px) {
-  .gastos-modal-overlay {
-    padding: 10px;
-  }
-
-  .gastos-modal {
-    padding: 20px;
-    max-height: 95vh;
-  }
+.gastos-modal-cerrar:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
-/* Campos del formulario: diseño limpio */
+
+.gastos-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.gastos-form-group {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.gastos-form-completo {
+  grid-column: 1 / -1;
+}
+
 .gastos-modal input:not([type="checkbox"]),
 .gastos-modal select,
 .gastos-modal textarea {
@@ -200,13 +212,11 @@
   box-sizing: border-box;
 }
 
-/* Texto de ayuda */
 .gastos-modal input::placeholder,
 .gastos-modal textarea::placeholder {
   color: #a0aaba;
 }
 
-/* Cuando seleccionas un campo */
 .gastos-modal input:focus,
 .gastos-modal select:focus,
 .gastos-modal textarea:focus {
@@ -215,7 +225,6 @@
   box-shadow: 0 0 0 3px rgba(56, 103, 232, 0.10);
 }
 
-/* Etiquetas */
 .gastos-modal .gastos-form-group label {
   display: block;
   margin-bottom: 8px;
@@ -224,15 +233,138 @@
   font-weight: 600;
 }
 
-/* Área de descripción */
 .gastos-modal textarea {
   min-height: 90px;
   resize: vertical;
 }
 
-/* Evitar fondos grises en los campos */
 .gastos-modal input:not([type="checkbox"]):disabled,
 .gastos-modal select:disabled,
 .gastos-modal textarea:disabled {
-  background: #ffffff;
+  background: #f8fafc;
+  cursor: not-allowed;
+}
+
+.gastos-checkbox {
+  display: flex !important;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  cursor: pointer;
+}
+
+.gastos-checkbox input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: #3867e8;
+}
+
+.gastos-calculo {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 25px;
+  padding: 18px;
+  background: #f8faff;
+  border: 1px solid #e5eaf2;
+  border-radius: 12px;
+}
+
+.gastos-calculo > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 15px;
+  color: #52627a;
+  font-size: 14px;
+}
+
+.gastos-calculo strong {
+  color: #17243b;
+}
+
+.gastos-calculo .gastos-total {
+  padding-top: 12px;
+  border-top: 1px solid #dce3ed;
+  color: #17243b;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.gastos-calculo .gastos-total strong {
+  color: #2854c7;
+  font-size: 18px;
+}
+
+.gastos-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 25px;
+}
+
+.gastos-form-actions button {
+  border: none;
+  border-radius: 9px;
+  padding: 12px 20px;
+  background: #3867e8;
+  color: white;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.gastos-form-actions button:hover {
+  background: #2854c7;
+}
+
+.gastos-form-actions button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.gastos-form-actions .gastos-btn-secundario {
+  background: #edf1f7;
+  color: #475569;
+}
+
+.gastos-form-actions .gastos-btn-secundario:hover {
+  background: #dfe6ef;
+}
+
+@media (max-width: 650px) {
+  .gastos-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .gastos-resumen {
+    grid-template-columns: 1fr;
+  }
+
+  .gastos-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .gastos-form-completo {
+    grid-column: auto;
+  }
+}
+
+@media (max-width: 600px) {
+  .gastos-modal-overlay {
+    padding: 10px;
+  }
+
+  .gastos-modal {
+    padding: 20px;
+    max-height: 95vh;
+  }
+
+  .gastos-form-actions {
+    flex-direction: column;
+  }
+
+  .gastos-form-actions button {
+    width: 100%;
+  }
 }

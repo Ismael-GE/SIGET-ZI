@@ -1,9 +1,10 @@
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   crearColaborador,
   actualizarColaborador,
 } from "../services/administracionService";
+import { obtenerColaboradores } from "../services/catalogosService";
 import "./Colaboradores.css";
 
 function Colaboradores({
@@ -26,6 +27,30 @@ function Colaboradores({
   const [mostrarFormulario, setMostrarFormulario] = useState(false);
   const [modoEdicion, setModoEdicion] = useState(false);
   const [colaboradorEditando, setColaboradorEditando] = useState(null);
+  const [procesando, setProcesando] = useState(false);
+
+  const operacionEnCurso = useRef(false);
+
+  const esActivo = (estado) =>
+    String(estado || "").trim().toLowerCase() === "activo";
+
+  // ======================================================
+  // RECARGAR LISTADO
+  // ======================================================
+
+  const recargarColaboradores = async () => {
+    if (typeof setColaboradores !== "function") {
+      throw new Error("No está disponible la actualización del listado.");
+    }
+
+    const resultado = await obtenerColaboradores();
+
+    setColaboradores(Array.isArray(resultado) ? resultado : []);
+  };
+
+  // ======================================================
+  // MANEJAR CAMBIOS DEL FORMULARIO
+  // ======================================================
 
   const manejarCambio = (e) => {
     const { name, value } = e.target;
@@ -36,38 +61,114 @@ function Colaboradores({
     }));
   };
 
+  // ======================================================
+  // CERRAR Y LIMPIAR FORMULARIO
+  // ======================================================
+
   const limpiarFormulario = () => {
-    setFormulario(formularioInicial);
+    if (operacionEnCurso.current) return;
+
+    setFormulario({ ...formularioInicial });
     setModoEdicion(false);
     setColaboradorEditando(null);
     setMostrarFormulario(false);
   };
 
+  // ======================================================
+  // ABRIR FORMULARIO NUEVO
+  // ======================================================
+
   const abrirNuevoColaborador = () => {
-    setFormulario(formularioInicial);
+    if (operacionEnCurso.current) return;
+
+    setFormulario({ ...formularioInicial });
     setModoEdicion(false);
     setColaboradorEditando(null);
     setMostrarFormulario(true);
   };
 
+  // ======================================================
+  // VALIDAR FORMULARIO
+  // ======================================================
+
+  const validarFormulario = () => {
+    const nombre = String(formulario.nombre || "").trim();
+    const apellidos = String(formulario.apellidos || "").trim();
+    const departamento = String(formulario.id_departamento || "").trim();
+    const correo = String(formulario.correo || "").trim();
+    const puesto = String(formulario.puesto || "").trim();
+    const telefono = String(formulario.telefono || "").trim();
+    const estado = String(formulario.estado_colaborador || "").trim();
+
+    if (
+      !departamento ||
+      !Number.isSafeInteger(Number(departamento)) ||
+      Number(departamento) <= 0
+    ) {
+      return "Selecciona un departamento válido.";
+    }
+
+    if (!nombre || !apellidos) {
+      return "El nombre y los apellidos son obligatorios.";
+    }
+
+    if (nombre.length > 100) {
+      return "El nombre no puede superar 100 caracteres.";
+    }
+
+    if (apellidos.length > 150) {
+      return "Los apellidos no pueden superar 150 caracteres.";
+    }
+
+    if (correo.length > 254) {
+      return "El correo no puede superar 254 caracteres.";
+    }
+
+    if (puesto.length > 100) {
+      return "El puesto no puede superar 100 caracteres.";
+    }
+
+    if (telefono.length > 30) {
+      return "El teléfono no puede superar 30 caracteres.";
+    }
+
+    if (!["Activo", "Inactivo"].includes(estado)) {
+      return "Selecciona un estado válido.";
+    }
+
+    return null;
+  };
+
+  // ======================================================
+  // GUARDAR COLABORADOR
+  // ======================================================
+
   const guardarColaborador = async (e) => {
     e.preventDefault();
 
-    if (
-      !formulario.id_departamento ||
-      !formulario.nombre.trim() ||
-      !formulario.apellidos.trim()
-    ) {
-      alert("Completa el departamento, nombre y apellidos.");
+    if (operacionEnCurso.current) return;
+
+    const errorValidacion = validarFormulario();
+
+    if (errorValidacion) {
+      alert(errorValidacion);
       return;
     }
 
     const datosColaborador = {
-      ...formulario,
       id_departamento: Number(formulario.id_departamento),
+      nombre: formulario.nombre.trim(),
+      apellidos: formulario.apellidos.trim(),
+      correo: formulario.correo.trim(),
+      puesto: formulario.puesto.trim(),
+      telefono: formulario.telefono.trim(),
+      estado_colaborador: formulario.estado_colaborador,
     };
 
     try {
+      operacionEnCurso.current = true;
+      setProcesando(true);
+
       if (modoEdicion) {
         await actualizarColaborador(
           colaboradorEditando,
@@ -77,20 +178,33 @@ function Colaboradores({
         await crearColaborador(datosColaborador);
       }
 
-      const { obtenerColaboradores } = await import(
-        "../services/catalogosService"
+      await recargarColaboradores();
+
+      alert(
+        modoEdicion
+          ? "Colaborador actualizado correctamente."
+          : "Colaborador registrado correctamente."
       );
 
-      setColaboradores(await obtenerColaboradores());
-
-      alert("Colaborador guardado correctamente.");
-      limpiarFormulario();
+      setFormulario({ ...formularioInicial });
+      setModoEdicion(false);
+      setColaboradorEditando(null);
+      setMostrarFormulario(false);
     } catch (error) {
       alert(error.message || "No fue posible guardar el colaborador.");
+    } finally {
+      operacionEnCurso.current = false;
+      setProcesando(false);
     }
   };
 
+  // ======================================================
+  // EDITAR COLABORADOR
+  // ======================================================
+
   const editarColaborador = (colaborador) => {
+    if (operacionEnCurso.current) return;
+
     setFormulario({
       id_departamento: String(colaborador.id_departamento || ""),
       nombre: colaborador.nombre || "",
@@ -98,7 +212,9 @@ function Colaboradores({
       correo: colaborador.correo || "",
       puesto: colaborador.puesto || "",
       telefono: colaborador.telefono || "",
-      estado_colaborador: colaborador.estado_colaborador || "Activo",
+      estado_colaborador: esActivo(colaborador.estado_colaborador)
+        ? "Activo"
+        : "Inactivo",
     });
 
     setColaboradorEditando(colaborador.id_colaborador);
@@ -106,48 +222,98 @@ function Colaboradores({
     setMostrarFormulario(true);
   };
 
+  // ======================================================
+  // DESACTIVAR COLABORADOR
+  // ======================================================
+
   const eliminarColaborador = async (id) => {
+    if (operacionEnCurso.current) return;
+
+    const colaborador = colaboradores.find(
+      (item) => String(item.id_colaborador) === String(id)
+    );
+
+    if (!colaborador) {
+      alert("No se encontró el colaborador seleccionado.");
+      return;
+    }
+
+    if (!esActivo(colaborador.estado_colaborador)) {
+      alert("Este colaborador ya se encuentra inactivo.");
+      return;
+    }
+
     const confirmar = window.confirm(
-      "¿Deseas desactivar este colaborador?"
+      `¿Deseas desactivar a ${colaborador.nombre} ${colaborador.apellidos}?`
     );
 
     if (!confirmar) return;
 
-    const colaborador = colaboradores.find(
-      (item) => item.id_colaborador === id
-    );
-
-    if (!colaborador) return;
-
     try {
+      operacionEnCurso.current = true;
+      setProcesando(true);
+
       await actualizarColaborador(id, {
-        ...colaborador,
+        id_departamento: colaborador.id_departamento
+          ? Number(colaborador.id_departamento)
+          : null,
+        nombre: colaborador.nombre,
+        apellidos: colaborador.apellidos,
+        correo: colaborador.correo || "",
+        puesto: colaborador.puesto || "",
+        telefono: colaborador.telefono || "",
         estado_colaborador: "Inactivo",
       });
 
-      const { obtenerColaboradores } = await import(
-        "../services/catalogosService"
-      );
+      await recargarColaboradores();
 
-      setColaboradores(await obtenerColaboradores());
       alert("Colaborador desactivado correctamente.");
     } catch (error) {
       alert(error.message || "No fue posible desactivar el colaborador.");
+    } finally {
+      operacionEnCurso.current = false;
+      setProcesando(false);
     }
   };
 
-  const colaboradoresFiltrados = colaboradores.filter((colaborador) =>
-    [
-      colaborador.nombre,
-      colaborador.apellidos,
-      colaborador.departamento,
-      colaborador.correo,
-      colaborador.puesto,
-    ]
-      .join(" ")
-      .toLowerCase()
-      .includes(busqueda.toLowerCase())
+  // ======================================================
+  // BUSCAR Y FILTRAR COLABORADORES
+  // ======================================================
+
+  const colaboradoresLista = Array.isArray(colaboradores)
+    ? colaboradores
+    : [];
+
+  const departamentosLista = Array.isArray(departamentos)
+    ? departamentos
+    : [];
+
+  const textoBusqueda = busqueda.trim().toLowerCase();
+
+  const colaboradoresFiltrados = colaboradoresLista.filter(
+    (colaborador) => {
+      const datos = [
+        colaborador.id_colaborador,
+        colaborador.nombre,
+        colaborador.apellidos,
+        colaborador.departamento,
+        colaborador.correo,
+        colaborador.puesto,
+        colaborador.telefono,
+        colaborador.estado_colaborador,
+      ];
+
+      return datos
+        .map((dato) => String(dato ?? ""))
+        .join(" ")
+        .toLowerCase()
+        .includes(textoBusqueda);
+    }
   );
+
+  // ======================================================
+  // INTERFAZ
+  // ======================================================
 
   return (
     <section className="colaboradores-container">
@@ -156,7 +322,9 @@ function Colaboradores({
           <span className="colaboradores-etiqueta">
             GESTIÓN DE PERSONAL
           </span>
+
           <h2>Colaboradores</h2>
+
           <p>
             Administra la información del personal de la organización.
           </p>
@@ -166,6 +334,7 @@ function Colaboradores({
           type="button"
           className="colaboradores-btn-principal"
           onClick={abrirNuevoColaborador}
+          disabled={procesando}
         >
           <span>+</span> Nuevo colaborador
         </button>
@@ -173,9 +342,10 @@ function Colaboradores({
 
       <div className="colaboradores-resumen">
         <div className="colaboradores-resumen-icono">♙</div>
+
         <div>
           <span>Total de colaboradores</span>
-          <strong>{colaboradores.length}</strong>
+          <strong>{colaboradoresLista.length}</strong>
         </div>
       </div>
 
@@ -188,11 +358,13 @@ function Colaboradores({
 
           <div className="colaboradores-busqueda">
             <span>⌕</span>
+
             <input
               type="text"
               placeholder="Buscar colaborador..."
               value={busqueda}
               onChange={(e) => setBusqueda(e.target.value)}
+              aria-label="Buscar colaboradores"
             />
           </div>
         </div>
@@ -214,72 +386,91 @@ function Colaboradores({
 
             <tbody>
               {colaboradoresFiltrados.length > 0 ? (
-                colaboradoresFiltrados.map((colaborador) => (
-                  <tr key={colaborador.id_colaborador}>
-                    <td>
-                      <strong className="colaborador-numero">
-                        {colaborador.id_colaborador}
-                      </strong>
-                    </td>
+                colaboradoresFiltrados.map((colaborador) => {
+                  const activo = esActivo(
+                    colaborador.estado_colaborador
+                  );
 
-                    <td>
-                      <div className="colaborador-identidad">
-                        <span className="colaborador-avatar">
-                          {colaborador.nombre?.charAt(0).toUpperCase()}
-                        </span>
-                        <strong>
-                          {colaborador.nombre} {colaborador.apellidos}
+                  return (
+                    <tr key={colaborador.id_colaborador}>
+                      <td>
+                        <strong className="colaborador-numero">
+                          {colaborador.id_colaborador}
                         </strong>
-                      </div>
-                    </td>
+                      </td>
 
-                    <td>{colaborador.departamento || "—"}</td>
-                    <td>{colaborador.correo || "—"}</td>
-                    <td>{colaborador.puesto || "—"}</td>
-                    <td>{colaborador.telefono || "—"}</td>
+                      <td>
+                        <div className="colaborador-identidad">
+                          <span className="colaborador-avatar">
+                            {colaborador.nombre?.charAt(0).toUpperCase() || "?"}
+                          </span>
 
-                    <td>
-                      <span
-                        className={
-                          colaborador.estado_colaborador === "Activo"
-                            ? "colaborador-estado activo"
-                            : "colaborador-estado inactivo"
-                        }
-                      >
-                        {colaborador.estado_colaborador}
-                      </span>
-                    </td>
+                          <strong>
+                            {colaborador.nombre} {colaborador.apellidos}
+                          </strong>
+                        </div>
+                      </td>
 
-                    <td>
-                      <div className="colaborador-acciones-tabla">
-                        <button
-                          type="button"
-                          className="colaborador-btn-editar"
-                          onClick={() => editarColaborador(colaborador)}
-                        >
-                          Editar
-                        </button>
+                      <td>{colaborador.departamento || "—"}</td>
+                      <td>{colaborador.correo || "—"}</td>
+                      <td>{colaborador.puesto || "—"}</td>
+                      <td>{colaborador.telefono || "—"}</td>
 
-                        <button
-                          type="button"
-                          className="colaborador-btn-eliminar"
-                          onClick={() =>
-                            eliminarColaborador(colaborador.id_colaborador)
+                      <td>
+                        <span
+                          className={
+                            activo
+                              ? "colaborador-estado activo"
+                              : "colaborador-estado inactivo"
                           }
                         >
-                          Desactivar
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
+                          {colaborador.estado_colaborador || "Sin estado"}
+                        </span>
+                      </td>
+
+                      <td>
+                        <div className="colaborador-acciones-tabla">
+                          <button
+                            type="button"
+                            className="colaborador-btn-editar"
+                            onClick={() => editarColaborador(colaborador)}
+                            disabled={procesando}
+                          >
+                            Editar
+                          </button>
+
+                          {activo && (
+                            <button
+                              type="button"
+                              className="colaborador-btn-eliminar"
+                              onClick={() =>
+                                eliminarColaborador(
+                                  colaborador.id_colaborador
+                                )
+                              }
+                              disabled={procesando}
+                            >
+                              Desactivar
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
               ) : (
                 <tr>
                   <td colSpan="8" className="colaboradores-vacio">
                     <span>♙</span>
-                    <strong>No se encontraron colaboradores</strong>
+
+                    <strong>
+                      No se encontraron colaboradores
+                    </strong>
+
                     <p>
-                      No hay registros que coincidan con tu búsqueda.
+                      {textoBusqueda
+                        ? "No hay registros que coincidan con tu búsqueda."
+                        : "Todavía no hay colaboradores registrados."}
                     </p>
                   </td>
                 </tr>
@@ -290,7 +481,7 @@ function Colaboradores({
 
         <div className="colaboradores-pie-listado">
           Mostrando {colaboradoresFiltrados.length} de{" "}
-          {colaboradores.length} colaboradores
+          {colaboradoresLista.length} colaboradores
         </div>
       </div>
 
@@ -298,7 +489,10 @@ function Colaboradores({
         <div
           className="colaboradores-modal-fondo"
           onMouseDown={(e) => {
-            if (e.target === e.currentTarget) {
+            if (
+              e.target === e.currentTarget &&
+              !operacionEnCurso.current
+            ) {
               limpiarFormulario();
             }
           }}
@@ -316,7 +510,9 @@ function Colaboradores({
                 </span>
 
                 <h2 id="titulo-modal-colaborador">
-                  {modoEdicion ? "Editar colaborador" : "Nuevo colaborador"}
+                  {modoEdicion
+                    ? "Editar colaborador"
+                    : "Nuevo colaborador"}
                 </h2>
 
                 <p>
@@ -330,6 +526,7 @@ function Colaboradores({
                 type="button"
                 className="colaboradores-modal-cerrar"
                 onClick={limpiarFormulario}
+                disabled={procesando}
                 aria-label="Cerrar ventana"
               >
                 ×
@@ -340,7 +537,10 @@ function Colaboradores({
               <div className="colaboradores-modal-contenido">
                 <div className="colaboradores-seccion">
                   <div className="colaboradores-seccion-titulo">
-                    <span className="colaboradores-seccion-icono">01</span>
+                    <span className="colaboradores-seccion-icono">
+                      01
+                    </span>
+
                     <div>
                       <h3>Identificación personal</h3>
                       <p>Datos principales del colaborador.</p>
@@ -352,11 +552,13 @@ function Colaboradores({
                       <label htmlFor="estado_colaborador">
                         Estado del colaborador
                       </label>
+
                       <select
                         id="estado_colaborador"
                         name="estado_colaborador"
                         value={formulario.estado_colaborador}
                         onChange={manejarCambio}
+                        disabled={procesando}
                       >
                         <option value="Activo">Activo</option>
                         <option value="Inactivo">Inactivo</option>
@@ -365,6 +567,7 @@ function Colaboradores({
 
                     <div className="colaborador-campo">
                       <label htmlFor="nombre">Nombre *</label>
+
                       <input
                         id="nombre"
                         type="text"
@@ -372,12 +575,15 @@ function Colaboradores({
                         value={formulario.nombre}
                         onChange={manejarCambio}
                         placeholder="Nombre(s)"
+                        maxLength={100}
                         required
+                        disabled={procesando}
                       />
                     </div>
 
                     <div className="colaborador-campo">
                       <label htmlFor="apellidos">Apellidos *</label>
+
                       <input
                         id="apellidos"
                         type="text"
@@ -385,7 +591,9 @@ function Colaboradores({
                         value={formulario.apellidos}
                         onChange={manejarCambio}
                         placeholder="Apellidos"
+                        maxLength={150}
                         required
+                        disabled={procesando}
                       />
                     </div>
                   </div>
@@ -395,7 +603,10 @@ function Colaboradores({
 
                 <div className="colaboradores-seccion">
                   <div className="colaboradores-seccion-titulo">
-                    <span className="colaboradores-seccion-icono">02</span>
+                    <span className="colaboradores-seccion-icono">
+                      02
+                    </span>
+
                     <div>
                       <h3>Información laboral</h3>
                       <p>Datos relacionados con su puesto de trabajo.</p>
@@ -404,18 +615,23 @@ function Colaboradores({
 
                   <div className="colaboradores-grid">
                     <div className="colaborador-campo">
-                      <label htmlFor="departamento">Departamento *</label>
+                      <label htmlFor="departamento">
+                        Departamento *
+                      </label>
+
                       <select
                         id="departamento"
                         name="id_departamento"
                         value={formulario.id_departamento}
                         onChange={manejarCambio}
                         required
+                        disabled={procesando}
                       >
                         <option value="">
                           Selecciona un departamento
                         </option>
-                        {departamentos.map((d) => (
+
+                        {departamentosLista.map((d) => (
                           <option
                             key={d.id_departamento}
                             value={d.id_departamento}
@@ -428,6 +644,7 @@ function Colaboradores({
 
                     <div className="colaborador-campo">
                       <label htmlFor="puesto">Puesto</label>
+
                       <input
                         id="puesto"
                         type="text"
@@ -435,6 +652,8 @@ function Colaboradores({
                         value={formulario.puesto}
                         onChange={manejarCambio}
                         placeholder="Puesto de trabajo"
+                        maxLength={100}
+                        disabled={procesando}
                       />
                     </div>
                   </div>
@@ -444,7 +663,10 @@ function Colaboradores({
 
                 <div className="colaboradores-seccion">
                   <div className="colaboradores-seccion-titulo">
-                    <span className="colaboradores-seccion-icono">03</span>
+                    <span className="colaboradores-seccion-icono">
+                      03
+                    </span>
+
                     <div>
                       <h3>Información de contacto</h3>
                       <p>Medios de contacto del colaborador.</p>
@@ -454,6 +676,7 @@ function Colaboradores({
                   <div className="colaboradores-grid">
                     <div className="colaborador-campo">
                       <label htmlFor="correo">Correo electrónico</label>
+
                       <input
                         id="correo"
                         type="email"
@@ -461,11 +684,14 @@ function Colaboradores({
                         value={formulario.correo}
                         onChange={manejarCambio}
                         placeholder="correo@empresa.com"
+                        maxLength={254}
+                        disabled={procesando}
                       />
                     </div>
 
                     <div className="colaborador-campo">
                       <label htmlFor="telefono">Teléfono</label>
+
                       <input
                         id="telefono"
                         type="tel"
@@ -473,6 +699,8 @@ function Colaboradores({
                         value={formulario.telefono}
                         onChange={manejarCambio}
                         placeholder="Número telefónico"
+                        maxLength={30}
+                        disabled={procesando}
                       />
                     </div>
                   </div>
@@ -484,6 +712,7 @@ function Colaboradores({
                   type="button"
                   className="colaboradores-btn-secundario"
                   onClick={limpiarFormulario}
+                  disabled={procesando}
                 >
                   Cancelar
                 </button>
@@ -491,8 +720,13 @@ function Colaboradores({
                 <button
                   type="submit"
                   className="colaboradores-btn-principal"
+                  disabled={procesando}
                 >
-                  {modoEdicion ? "Guardar cambios" : "Guardar colaborador"}
+                  {procesando
+                    ? "Procesando..."
+                    : modoEdicion
+                      ? "Guardar cambios"
+                      : "Guardar colaborador"}
                 </button>
               </div>
             </form>

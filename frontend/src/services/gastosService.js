@@ -1,24 +1,34 @@
+
 import { apiFetch, apiUrl } from "../config/api";
 
 const API_URL = apiUrl("/gastos");
 
-// Consultar gastos registrados.
-export const obtenerGastos = async () => {
-  const respuesta = await apiFetch(API_URL);
+const obtenerDatosRespuesta = async (respuesta, mensajeError) => {
   const datos = await respuesta.json();
 
   if (!respuesta.ok) {
-    throw new Error(datos.mensaje || "Error al consultar gastos.");
+    throw new Error(datos.mensaje || mensajeError);
   }
+
+  return datos;
+};
+
+export const obtenerGastos = async () => {
+  const respuesta = await apiFetch(API_URL);
+  const datos = await obtenerDatosRespuesta(
+    respuesta,
+    "Error al consultar gastos."
+  );
 
   return datos.map((gasto) => ({
     ...gasto,
     id: gasto.id_gasto || gasto.id,
-    fecha_gasto: gasto.fecha_gasto ? String(gasto.fecha_gasto).slice(0, 10) : "",
+    fecha_gasto: gasto.fecha_gasto
+      ? String(gasto.fecha_gasto).slice(0, 10)
+      : "",
   }));
 };
 
-// Registrar un gasto.
 export const registrarGasto = async (gasto) => {
   const respuesta = await apiFetch(API_URL, {
     method: "POST",
@@ -28,11 +38,23 @@ export const registrarGasto = async (gasto) => {
     body: JSON.stringify(gasto),
   });
 
-  const datos = await respuesta.json();
+  return obtenerDatosRespuesta(
+    respuesta,
+    "Error al registrar el gasto."
+  );
+};
 
-  if (!respuesta.ok) {
-    throw new Error(datos.mensaje || "Error al registrar el gasto.");
-  }
+export const actualizarGasto = async (id, gasto) => {
+  const respuesta = await apiFetch(`${API_URL}/${id}`, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(gasto),
+  });
 
-  return datos;
+  return obtenerDatosRespuesta(
+    respuesta,
+    "Error al actualizar el gasto."
+  );
 };

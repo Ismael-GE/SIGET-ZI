@@ -7,6 +7,51 @@ import {
 } from "../services/administracionService";
 import "./Usuarios.css";
 
+const DEPARTAMENTO_TECNICO = "soporte e infraestructura";
+
+function obtenerIdRol(rol) {
+  return rol?.id_rol ?? rol?.id ?? "";
+}
+
+function esRolAdministrador(rol) {
+  return String(rol?.nombre || "").trim().toLowerCase() === "administrador";
+}
+
+function esRolTecnico(rol) {
+  return (
+    rol?.es_rol_tecnico === true ||
+    rol?.es_rol_tecnico === 1 ||
+    rol?.es_rol_tecnico === "1"
+  );
+}
+
+function estaHabilitado(valor) {
+  return valor === true || valor === 1 || valor === "1";
+}
+
+function esColaboradorTecnico(colaborador) {
+  const estado = String(
+    colaborador?.estado_colaborador || ""
+  ).trim().toLowerCase();
+
+  const departamento = String(
+    colaborador?.departamento || ""
+  ).trim().toLowerCase();
+
+  return (
+    estado === "activo" &&
+    departamento === DEPARTAMENTO_TECNICO
+  );
+}
+
+function tieneAccesoClaves(valor) {
+  return (
+    valor === true ||
+    valor === 1 ||
+    valor === "1"
+  );
+}
+
 function Usuarios({
   usuarios = [],
   setUsuarios,
@@ -26,6 +71,18 @@ function Usuarios({
   const [busqueda, setBusqueda] = useState("");
   const [abierto, setAbierto] = useState(false);
   const [error, setError] = useState("");
+  const [guardando, setGuardando] = useState(false);
+
+  const rolesTecnicos = roles.filter(
+    (rol) =>
+      estaHabilitado(rol.habilitado) &&
+      esRolTecnico(rol) &&
+      !esRolAdministrador(rol)
+  );
+
+  const colaboradoresTecnicos = colaboradores.filter(
+    esColaboradorTecnico
+  );
 
   const cambiar = (e) => {
     const { name, value, type, checked } = e.target;
@@ -53,65 +110,149 @@ function Usuarios({
   };
 
   const editar = (usuario) => {
+    if (
+      usuario.protegido ||
+      String(usuario.rol || "").trim().toLowerCase() === "administrador"
+    ) {
+      return;
+    }
+
     setEditando(usuario.id_usuario);
     setError("");
 
     setFormulario({
-      id_colaborador: String(usuario.id_colaborador),
+      id_colaborador: String(usuario.id_colaborador || ""),
       nombre_usuario: usuario.usuario || "",
       contrasena: "",
-      id_rol: String(usuario.rolId || ""),
+      id_rol: String(usuario.rolId || usuario.id_rol || ""),
       estado_usuario: usuario.estado || "Activo",
-      ver_claves_licencia: Boolean(usuario.ver_claves_licencia)
+      ver_claves_licencia: tieneAccesoClaves(
+        usuario.ver_claves_licencia
+      )
     });
 
     setAbierto(true);
+  };
+
+  const cerrar = () => {
+    if (guardando) return;
+
+    setAbierto(false);
+    setEditando(null);
+    setError("");
   };
 
   const guardar = async (e) => {
     e.preventDefault();
     setError("");
 
+    if (guardando) return;
+
+    const rol = rolesTecnicos.find(
+      (r) =>
+        String(obtenerIdRol(r)) ===
+        String(formulario.id_rol)
+    );
+
+    if (!rol) {
+      setError("Selecciona un rol técnico habilitado.");
+      return;
+    }
+
+    if (!editando) {
+      const colaborador = colaboradoresTecnicos.find(
+        (c) =>
+          String(c.id_colaborador) ===
+          String(formulario.id_colaborador)
+      );
+
+      if (!colaborador) {
+        setError(
+          "Selecciona un colaborador activo de Soporte e Infraestructura."
+        );
+        return;
+      }
+
+      const nombreUsuario = formulario.nombre_usuario.trim();
+
+      if (!nombreUsuario) {
+        setError("Escribe el nombre de usuario.");
+        return;
+      }
+
+      if (nombreUsuario.length > 50) {
+        setError("El nombre de usuario no puede superar 50 caracteres.");
+        return;
+      }
+
+      if (!formulario.contrasena || formulario.contrasena.length < 10) {
+        setError(
+          "La contraseña inicial debe tener al menos 10 caracteres."
+        );
+        return;
+      }
+    }
+
+    if (
+      formulario.contrasena &&
+      formulario.contrasena.length < 10
+    ) {
+      setError(
+        "La contraseña debe tener al menos 10 caracteres."
+      );
+      return;
+    }
+
     try {
+      setGuardando(true);
+
+      const datos = {
+        id_rol: Number(formulario.id_rol),
+        ver_claves_licencia: formulario.ver_claves_licencia
+      };
+
       if (editando) {
         await actualizarUsuario(editando, {
-          id_rol: formulario.id_rol,
+          ...datos,
           estado_usuario: formulario.estado_usuario,
-          contrasena: formulario.contrasena || undefined,
-          ...(esAdministradorSeleccionado
-  ? {}
-  : { ver_claves_licencia: formulario.ver_claves_licencia })
+          contrasena: formulario.contrasena || undefined
         });
       } else {
         await crearUsuario({
           id_colaborador: Number(formulario.id_colaborador),
-          nombre_usuario: formulario.nombre_usuario,
+          nombre_usuario: formulario.nombre_usuario.trim(),
           contrasena: formulario.contrasena,
-          id_rol: Number(formulario.id_rol),
-          ...(esAdministradorSeleccionado
-  ? {}
-  : { ver_claves_licencia: formulario.ver_claves_licencia })
+          ...datos
         });
       }
 
       const respuesta = await obtenerUsuarios();
-      setUsuarios(respuesta);
+
+      if (typeof setUsuarios === "function") {
+        setUsuarios(respuesta);
+      }
+
       setAbierto(false);
+      setEditando(null);
+      setError("");
     } catch (err) {
-      setError(err.message);
+      setError(
+        err?.message ||
+        "No fue posible guardar la cuenta de usuario."
+      );
+    } finally {
+      setGuardando(false);
     }
   };
 
-	  const filtrados = usuarios.filter((u) =>
-    `${u.nombre || ""} ${u.apellidos || ""} ${u.usuario || ""} ${u.rol || ""}`
+  const filtrados = usuarios.filter((usuario) =>
+    `${usuario.nombre || ""} ${
+      usuario.apellidos || ""
+    } ${usuario.usuario || ""} ${
+      usuario.rol || ""
+    } ${usuario.departamento || ""}`
       .toLowerCase()
-      .includes(busqueda.toLowerCase())
-  );
-
-  const esAdministradorSeleccionado = roles.some(
-    (r) =>
-      String(r.id) === String(formulario.id_rol) &&
-      r.nombre === "Administrador"
+      .includes(busqueda.toLowerCase().trim())
   );
 
   return (
@@ -137,6 +278,7 @@ function Usuarios({
           value={busqueda}
           onChange={(e) => setBusqueda(e.target.value)}
           placeholder="Buscar usuario..."
+          aria-label="Buscar usuarios"
         />
 
         <button
@@ -165,37 +307,71 @@ function Usuarios({
             </thead>
 
             <tbody>
-              {filtrados.map((u) => (
-                <tr key={u.id_usuario}>
-                  <td>{u.nombre} {u.apellidos}</td>
-                  <td>{u.usuario}</td>
-                  <td>{u.correo || "—"}</td>
-                  <td>{u.departamento || "—"}</td>
-                  <td>{u.rol || "Sin rol"}</td>
-                  <td>{u.estado}</td>
-                  <td>
-                    {u.rol === "Administrador"
-                      ? "Acceso automático"
-                      : u.ver_claves_licencia
-                        ? "Autorizado"
-                        : "No autorizado"}
-                  </td>
-                  <td>
-                    <button
-                      type="button"
-                      className="usuarios-btn-estado"
-                      onClick={() => editar(u)}
-                    >
-                      Administrar
-                    </button>
-                  </td>
-                </tr>
-              ))}
+              {filtrados.map((u) => {
+                const esAdministrador =
+                  u.protegido ||
+                  String(u.rol || "").trim().toLowerCase() === "administrador";
+
+                const activo =
+                  String(u.estado || "").trim().toLowerCase() === "activo";
+
+                return (
+                  <tr key={u.id_usuario}>
+                    <td>
+                      {u.nombre} {u.apellidos}
+                    </td>
+
+                    <td>{u.usuario}</td>
+
+                    <td>{u.correo || "—"}</td>
+
+                    <td>{u.departamento || "—"}</td>
+
+                    <td>{u.rol || "Sin rol"}</td>
+
+                    <td>
+                      <span
+                        className={`usuarios-estado ${
+                          activo ? "activo" : "inactivo"
+                        }`}
+                      >
+                        {u.estado || "Sin estado"}
+                      </span>
+                    </td>
+
+                    <td>
+                      {esAdministrador
+                        ? "Acceso automático"
+                        : tieneAccesoClaves(u.ver_claves_licencia)
+                          ? "Autorizado"
+                          : "No autorizado"}
+                    </td>
+
+                    <td>
+                      {esAdministrador ? (
+                        <span className="usuarios-protegido">
+                          Cuenta protegida
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          className="usuarios-btn-estado"
+                          onClick={() => editar(u)}
+                        >
+                          Administrar
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
 
               {!filtrados.length && (
                 <tr>
-                  <td colSpan="8">
-                    No hay cuentas registradas o no tienes permiso para consultarlas.
+                  <td colSpan="8" className="usuarios-vacio">
+                    {busqueda.trim()
+                      ? "No se encontraron usuarios con esa búsqueda."
+                      : "No hay cuentas registradas o no tienes permiso para consultarlas."}
                   </td>
                 </tr>
               )}
@@ -206,142 +382,201 @@ function Usuarios({
 
       {abierto && (
         <div className="usuarios-modal-fondo">
-          <div className="usuarios-modal">
+          <div
+            className="usuarios-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="usuarios-modal-titulo"
+          >
             <form
               onSubmit={guardar}
               className="usuarios-modal-contenido"
             >
-              <h3>
-                {editando
-                  ? "Actualizar cuenta"
-                  : "Crear cuenta para técnico"}
-              </h3>
+              <div className="usuarios-modal-encabezado">
+                <div>
+                  <h3 id="usuarios-modal-titulo">
+                    {editando
+                      ? "Actualizar cuenta"
+                      : "Crear cuenta para técnico"}
+                  </h3>
 
-              {!editando && (
-                <label>
-                  Colaborador técnico
-                  <select
-                    name="id_colaborador"
-                    value={formulario.id_colaborador}
-                    onChange={cambiar}
-                    required
-                  >
-                    <option value="">Selecciona colaborador</option>
+                  <p>
+                    {editando
+                      ? "Actualiza el rol, estado o credenciales de la cuenta."
+                      : "Registra una cuenta para un colaborador activo de Soporte e Infraestructura."}
+                  </p>
+                </div>
 
-                    {colaboradores
-                      .filter(
-                        (c) =>
-                          String(c.estado_colaborador || "").toLowerCase() === "activo"
-                      )
-                      .map((c) => (
+                <button
+                  type="button"
+                  className="usuarios-modal-cerrar"
+                  onClick={cerrar}
+                  disabled={guardando}
+                  aria-label="Cerrar ventana"
+                >
+                  ×
+                </button>
+              </div>
+
+              <div className="usuarios-formulario-grid">
+                {!editando && (
+                  <label className="usuarios-campo">
+                    <span>Colaborador técnico</span>
+
+                    <select
+                      name="id_colaborador"
+                      value={formulario.id_colaborador}
+                      onChange={cambiar}
+                      required
+                    >
+                      <option value="">
+                        Selecciona colaborador
+                      </option>
+
+                      {colaboradoresTecnicos.map((c) => (
                         <option
                           key={c.id_colaborador}
                           value={c.id_colaborador}
                         >
-                          {c.numero_empleado} · {c.nombre} {c.apellidos}
+                          {c.nombre} {c.apellidos}
                         </option>
                       ))}
-                  </select>
+                    </select>
+
+                    {!colaboradoresTecnicos.length && (
+                      <small>
+                        No hay colaboradores activos disponibles
+                        en Soporte e Infraestructura.
+                      </small>
+                    )}
+                  </label>
+                )}
+
+                <label className="usuarios-campo">
+                  <span>Nombre de usuario</span>
+
+                  <input
+                    name="nombre_usuario"
+                    value={formulario.nombre_usuario}
+                    onChange={cambiar}
+                    required
+                    disabled={Boolean(editando)}
+                    maxLength={50}
+                    autoComplete="username"
+                  />
                 </label>
-              )}
 
-              <label>
-                Nombre de usuario
-                <input
-                  name="nombre_usuario"
-                  value={formulario.nombre_usuario}
-                  onChange={cambiar}
-                  required
-                  disabled={Boolean(editando)}
-                />
-              </label>
+                <label className="usuarios-campo">
+                  <span>
+                    {editando
+                      ? "Nueva contraseña (opcional)"
+                      : "Contraseña inicial"}
+                  </span>
 
-              <label>
-                {editando
-                  ? "Nueva contraseña (opcional)"
-                  : "Contraseña inicial"}
+                  <input
+                    type="password"
+                    name="contrasena"
+                    value={formulario.contrasena}
+                    onChange={cambiar}
+                    minLength={10}
+                    required={!editando}
+                    autoComplete="new-password"
+                  />
 
-                <input
-                  type="password"
-                  name="contrasena"
-                  value={formulario.contrasena}
-                  onChange={cambiar}
-                  minLength="10"
-                  required={!editando}
-                  autoComplete="new-password"
-                />
-              </label>
+                  <small>
+                    Debe contener al menos 10 caracteres.
+                  </small>
+                </label>
 
-              <label>
-                Rol
-                <select
-                  name="id_rol"
-                  value={formulario.id_rol}
-                  onChange={cambiar}
-                  required
-                >
-                  <option value="">Selecciona un rol</option>
+                <label className="usuarios-campo">
+                  <span>Rol técnico</span>
 
-                  {roles
-                    .filter((r) => r.habilitado)
-                    .map((r) => (
-                      <option key={r.id} value={r.id}>
+                  <select
+                    name="id_rol"
+                    value={formulario.id_rol}
+                    onChange={cambiar}
+                    required
+                  >
+                    <option value="">
+                      Selecciona un rol
+                    </option>
+
+                    {rolesTecnicos.map((r) => (
+                      <option
+                        key={obtenerIdRol(r)}
+                        value={obtenerIdRol(r)}
+                      >
                         {r.nombre}
                       </option>
                     ))}
-                </select>
-              </label>
-
-              {editando && (
-                <label>
-                  Estado
-                  <select
-                    name="estado_usuario"
-                    value={formulario.estado_usuario}
-                    onChange={cambiar}
-                  >
-                    <option>Activo</option>
-                    <option>Inactivo</option>
                   </select>
+
+                  {!rolesTecnicos.length && (
+                    <small>
+                      No hay roles técnicos habilitados disponibles.
+                    </small>
+                  )}
                 </label>
+
+                {editando && (
+                  <label className="usuarios-campo">
+                    <span>Estado de la cuenta</span>
+
+                    <select
+                      name="estado_usuario"
+                      value={formulario.estado_usuario}
+                      onChange={cambiar}
+                    >
+                      <option value="Activo">Activo</option>
+                      <option value="Inactivo">Inactivo</option>
+                    </select>
+                  </label>
+                )}
+              </div>
+
+              <div className="usuarios-permiso-claves">
+                <label>
+                  <input
+                    type="checkbox"
+                    name="ver_claves_licencia"
+                    checked={formulario.ver_claves_licencia}
+                    onChange={cambiar}
+                  />
+
+                  <span>
+                    Autorizar visualización de claves de licencia
+                  </span>
+                </label>
+
+                <small>
+                  Permite consultar las claves descifradas de las
+                  instalaciones de software. Esta autorización es
+                  independiente de los permisos de consulta del módulo.
+                </small>
+              </div>
+
+              {error && (
+                <p className="usuarios-error" role="alert">
+                  {error}
+                </p>
               )}
 
-             {esAdministradorSeleccionado ? (
-  <div className="usuarios-permiso-claves">
-    <strong>Acceso automático por ser administrador</strong>
-    <small>
-      El administrador siempre puede visualizar las claves de licencia.
-      Este acceso no depende del permiso individual.
-    </small>
-  </div>
-) : (
-  <div className="usuarios-permiso-claves">
-    <label>
-      <input
-        type="checkbox"
-        name="ver_claves_licencia"
-        checked={formulario.ver_claves_licencia}
-        onChange={cambiar}
-      />
-      Autorizar visualización de claves de licencia
-    </label>
-
-    <small>
-      Permite consultar las claves descifradas de las instalaciones
-      de software.
-    </small>
-  </div>
-)}
-
-              {error && <p role="alert">{error}</p>}
-
-              <div>
-                <button type="submit">Guardar</button>
+              <div className="usuarios-modal-pie">
                 <button
                   type="button"
-                  onClick={() => setAbierto(false)}
+                  className="usuarios-btn-cancelar"
+                  onClick={cerrar}
+                  disabled={guardando}
                 >
                   Cancelar
+                </button>
+
+                <button
+                  type="submit"
+                  className="usuarios-btn-guardar"
+                  disabled={guardando}
+                >
+                  {guardando ? "Guardando..." : "Guardar"}
                 </button>
               </div>
             </form>

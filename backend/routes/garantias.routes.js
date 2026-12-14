@@ -5,7 +5,7 @@ const router = express.Router();
 const { sql } = require("../config/database");
 
 // ==========================================
-// FUNCIONES DE VALIDACIÓN
+// VALIDACIONES
 // ==========================================
 
 function validarId(valor) {
@@ -15,10 +15,7 @@ function validarId(valor) {
 
 function validarFecha(fecha) {
     if (typeof fecha !== "string") return false;
-
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
-        return false;
-    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return false;
 
     const [anio, mes, dia] = fecha.split("-").map(Number);
     const fechaReal = new Date(Date.UTC(anio, mes - 1, dia));
@@ -53,6 +50,10 @@ function obtenerTexto(valor) {
 }
 
 function validarDatosGarantia(datos) {
+    if (!datos || typeof datos !== "object" || Array.isArray(datos)) {
+        return { error: "Los datos de la garantía no son válidos." };
+    }
+
     const {
         id_activo,
         id_proveedor,
@@ -86,7 +87,7 @@ function validarDatosGarantia(datos) {
         };
     }
 
-    const camposTexto = [
+    const campos = [
         [numero_garantia, 100, "Número de garantía"],
         [numero_factura, 100, "Número de factura"],
         [cobertura, 1000, "Cobertura"],
@@ -94,12 +95,9 @@ function validarDatosGarantia(datos) {
         [observaciones, 1000, "Observaciones"]
     ];
 
-    for (const [valor, limite, nombre] of camposTexto) {
+    for (const [valor, limite, nombre] of campos) {
         const error = validarTexto(valor, limite, nombre);
-
-        if (error) {
-            return { error };
-        }
+        if (error) return { error };
     }
 
     return {
@@ -121,7 +119,7 @@ function validarDatosGarantia(datos) {
 // CONSULTAR GARANTÍAS
 // ==========================================
 
-router.get("/", async (req, res) => {
+router.get("/", async (_req, res) => {
     try {
         const pool = await sql.connect();
 
@@ -162,17 +160,18 @@ router.get("/", async (req, res) => {
             INNER JOIN dbo.SIS_PROVEEDOR P
                 ON G.id_proveedor = P.id_proveedor
 
-            ORDER BY G.fecha_vencimiento ASC;
+            ORDER BY
+                G.fecha_vencimiento ASC,
+                G.id_garantia DESC;
         `);
 
-        res.json(resultado.recordset);
+        return res.json(resultado.recordset);
 
     } catch (error) {
         console.error("Error al consultar garantías:", error);
 
-        res.status(500).json({
-            mensaje: "Error al consultar garantías.",
-            error: error.message
+        return res.status(500).json({
+            mensaje: "No fue posible consultar las garantías."
         });
     }
 });
@@ -230,7 +229,7 @@ router.post("/", async (req, res) => {
                 );
             `);
 
-        res.status(201).json({
+        return res.status(201).json({
             mensaje: "Garantía registrada correctamente.",
             id_garantia: resultado.recordset[0].id_garantia
         });
@@ -244,9 +243,8 @@ router.post("/", async (req, res) => {
             });
         }
 
-        res.status(500).json({
-            mensaje: "Error al registrar garantía.",
-            error: error.message
+        return res.status(500).json({
+            mensaje: "No fue posible registrar la garantía."
         });
     }
 });
@@ -308,7 +306,7 @@ router.put("/:id", async (req, res) => {
             });
         }
 
-        res.json({
+        return res.json({
             mensaje: "Garantía actualizada correctamente."
         });
 
@@ -321,9 +319,8 @@ router.put("/:id", async (req, res) => {
             });
         }
 
-        res.status(500).json({
-            mensaje: "Error al actualizar la garantía.",
-            error: error.message
+        return res.status(500).json({
+            mensaje: "No fue posible actualizar la garantía."
         });
     }
 });
