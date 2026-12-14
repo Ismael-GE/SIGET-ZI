@@ -1,702 +1,941 @@
 
 import { useMemo, useState } from "react";
 import {
-  registrarLicenciaSoftware,
-  obtenerLicenciasSoftware,
-} from "../services/administracionService";
-import "./AsignacionesSoft.css";
+  obtenerAsignaciones,
+  registrarAsignacion,
+  finalizarAsignacion,
+  obtenerMovimientosKardex,
+} from "../services/asignacionesService";
+import { obtenerActivos } from "../services/activosService";
+import "./Asignaciones.css";
 
-// Obtener identificadores de activos.
-function obtenerIdActivo(registro) {
-  return registro.id_activo ?? registro.idActivo ?? registro.activo_id;
-}
+const fechaActual = () => {
+  const hoy = new Date();
+  const anio = hoy.getFullYear();
+  const mes = String(hoy.getMonth() + 1).padStart(2, "0");
+  const dia = String(hoy.getDate()).padStart(2, "0");
+  return `${anio}-${mes}-${dia}`;
+};
 
-function obtenerIdEquipo(equipo) {
-  return equipo.id_activo ?? equipo.id ?? equipo.idActivo;
-}
+const obtenerIdActivo = (activo) =>
+  activo?.id_activo ?? activo?.idActivo ?? activo?.id;
 
-// Convertir valores a texto.
-function obtenerTexto(valor) {
-  return valor === null || valor === undefined ? "" : String(valor);
-}
+const obtenerIdColaborador = (colaborador) =>
+  colaborador?.id_colaborador ??
+  colaborador?.idColaborador ??
+  colaborador?.id;
 
-// Obtener fechas válidas.
-function obtenerFecha(fecha) {
-  if (!fecha) return null;
+const obtenerNombreColaborador = (colaborador) =>
+  `${colaborador?.nombre ?? colaborador?.nombre_colaborador ?? ""} ${
+    colaborador?.apellidos ?? colaborador?.apellidos_colaborador ?? ""
+  }`.trim() || colaborador?.nombre_completo || "Colaborador sin nombre";
 
-  // Las fechas YYYY-MM-DD se interpretan como fechas locales.
-  if (typeof fecha === "string") {
-    const coincidencia = fecha.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+const obtenerIdDepartamento = (colaborador) =>
+  colaborador?.id_departamento ?? colaborador?.idDepartamento;
 
-    if (coincidencia) {
-      const [, anio, mes, dia] = coincidencia;
-      const resultado = new Date(
-        Number(anio),
-        Number(mes) - 1,
-        Number(dia)
-      );
+const obtenerNombreDepartamento = (departamento) =>
+  departamento?.nombre ?? departamento?.departamento ?? "";
 
-      return Number.isNaN(resultado.getTime()) ? null : resultado;
-    }
+const obtenerIdUbicacion = (ubicacion) =>
+  ubicacion?.id_ubicacion ?? ubicacion?.idUbicacion ?? ubicacion?.id;
+
+const obtenerNombreUbicacion = (ubicacion) =>
+  ubicacion?.nombre ?? ubicacion?.ubicacion ?? "";
+
+const obtenerFechaTexto = (fecha) => {
+  if (!fecha) return "—";
+
+  const valor = String(fecha).slice(0, 10);
+  const partes = valor.split("-");
+
+  if (partes.length === 3 && partes[0].length === 4) {
+    return `${partes[2]}/${partes[1]}/${partes[0]}`;
   }
 
-  const resultado = new Date(fecha);
-  return Number.isNaN(resultado.getTime()) ? null : resultado;
-}
+  const fechaConvertida = new Date(fecha);
 
-// Fecha local para los campos date.
-function obtenerFechaLocal() {
-  const fecha = new Date();
-  const anio = fecha.getFullYear();
-  const mes = String(fecha.getMonth() + 1).padStart(2, "0");
-  const dia = String(fecha.getDate()).padStart(2, "0");
+  return Number.isNaN(fechaConvertida.getTime())
+    ? "—"
+    : fechaConvertida.toLocaleDateString("es-MX");
+};
 
-  return `${anio}-${mes}-${dia}`;
-}
-
-// Nombre del equipo asociado.
-function obtenerNombreEquipo(equipo) {
-  if (!equipo) return "Equipo no identificado";
-
-  const inventario =
-    equipo.numero_inventario ??
-    equipo.numeroInventario ??
-    equipo.codigo_inventario;
-
-  const marca = equipo.marca ?? "";
-  const modelo = equipo.modelo ?? "";
-  const descripcion = `${marca} ${modelo}`.trim();
-
-  if (inventario && descripcion) return `${inventario} — ${descripcion}`;
-  if (inventario) return String(inventario);
-  if (descripcion) return descripcion;
-
-  return "Equipo registrado";
-}
-
-function AsignacionesSoft({
+function Asignaciones({
   equipos = [],
-  instalaciones = [],
-  licencias = [],
-  proveedores = [],
-  setLicencias,
+  setEquipos = () => {},
+  asignaciones = [],
+  setAsignaciones = () => {},
+  movimientosKardex = [],
+  setMovimientosKardex = () => {},
+  departamentosInventario = [],
+  ubicacionesInventario = [],
+  colaboradores = [],
 }) {
+  const [modalAsignacion, setModalAsignacion] = useState(false);
+  const [modalFinalizacion, setModalFinalizacion] = useState(false);
+  const [tipoFinalizacion, setTipoFinalizacion] = useState("");
+  const [asignacionSeleccionada, setAsignacionSeleccionada] = useState(null);
+
   const [busqueda, setBusqueda] = useState("");
-  const [filtroEstado, setFiltroEstado] = useState("Todos");
+  const [filtroEstado, setFiltroEstado] = useState("Todas");
+  const [pestana, setPestana] = useState("asignaciones");
 
-  // Estado del formulario de registro.
-  const [mostrarFormulario, setMostrarFormulario] = useState(false);
-  const [guardando, setGuardando] = useState(false);
-  const [mensajeFormulario, setMensajeFormulario] = useState("");
+  const [cargando, setCargando] = useState(false);
+  const [mensaje, setMensaje] = useState("");
+  const [tipoMensaje, setTipoMensaje] = useState("");
 
-  const formularioInicial = {
-    nombre_software: "",
-    fabricante: "",
-    version: "",
-    tipo_licencia: "",
-    clave_protegida: "",
-    id_proveedor: "",
-    numero_factura: "",
-    fecha_compra: obtenerFechaLocal(),
-    fecha_vencimiento: "",
+  const [formulario, setFormulario] = useState({
+    id_activo: "",
+    id_colaborador: "",
+    id_ubicacion: "",
+    fecha_asignacion: fechaActual(),
+    condicion_entrega: "Bueno",
+    usuarioRecepcion: "",
     observaciones: "",
+  });
+
+  const [formularioFinalizacion, setFormularioFinalizacion] = useState({
+    fechaFinalizacion: fechaActual(),
+    motivoFinalizacion: "",
+    observacionesFinalizacion: "",
+    id_colaborador_nuevo: "",
+    condicionRecepcion: "Bueno",
+  });
+
+  const mostrarMensaje = (texto, tipo = "exito") => {
+    setMensaje(texto);
+    setTipoMensaje(tipo);
   };
 
-  const [formulario, setFormulario] = useState(formularioInicial);
-
-  // Solo mostrar proveedores activos.
-const proveedoresActivos = proveedores.filter(
-  (proveedor) =>
-    String(proveedor.estado_proveedor || "").trim().toLowerCase() ===
-    "activo"
-);
-
-  // Actualizar campos del formulario.
-  const actualizarCampo = (e) => {
-    const { name, value } = e.target;
-
-    setFormulario((actual) => ({
-      ...actual,
-      [name]: value,
-    }));
-  };
-
-  // Abrir formulario.
-  const abrirFormulario = () => {
+  const limpiarFormulario = () => {
     setFormulario({
-      ...formularioInicial,
-      fecha_compra: obtenerFechaLocal(),
+      id_activo: "",
+      id_colaborador: "",
+      id_ubicacion: "",
+      fecha_asignacion: fechaActual(),
+      condicion_entrega: "Bueno",
+      usuarioRecepcion: "",
+      observaciones: "",
     });
-    setMensajeFormulario("");
-    setMostrarFormulario(true);
   };
 
-  // Cerrar formulario.
-  const cerrarFormulario = () => {
-    if (guardando) return;
-
-    setMostrarFormulario(false);
-    setFormulario({
-      ...formularioInicial,
-      fecha_compra: obtenerFechaLocal(),
+  const limpiarFormularioFinalizacion = () => {
+    setFormularioFinalizacion({
+      fechaFinalizacion: fechaActual(),
+      motivoFinalizacion: "",
+      observacionesFinalizacion: "",
+      id_colaborador_nuevo: "",
+      condicionRecepcion: "Bueno",
     });
-    setMensajeFormulario("");
   };
 
-  // Registrar licencia en SQL Server.
-  const guardarLicencia = async (e) => {
-    e.preventDefault();
+  const recargarDatos = async () => {
+    const resultados = await Promise.allSettled([
+      obtenerActivos(),
+      obtenerAsignaciones(),
+      obtenerMovimientosKardex(),
+    ]);
 
-    if (guardando) return;
-
-    if (
-      !formulario.nombre_software.trim() ||
-      !formulario.clave_protegida.trim() ||
-      !formulario.id_proveedor ||
-      !formulario.numero_factura.trim() ||
-      !formulario.fecha_compra
-    ) {
-      setMensajeFormulario(
-        "Completa todos los campos obligatorios."
-      );
-      return;
+    if (resultados[0].status === "fulfilled") {
+      setEquipos(resultados[0].value || []);
     }
 
-    const proveedorSeleccionado = proveedoresActivos.find(
-      (proveedor) =>
-        String(proveedor.id_proveedor) ===
-        String(formulario.id_proveedor)
+    if (resultados[1].status === "fulfilled") {
+      setAsignaciones(resultados[1].value || []);
+    }
+
+    if (resultados[2].status === "fulfilled") {
+      setMovimientosKardex(resultados[2].value || []);
+    }
+
+    const errores = resultados.filter(
+      (resultado) => resultado.status === "rejected"
     );
 
-    if (!proveedorSeleccionado) {
-      setMensajeFormulario(
-        "Selecciona un proveedor que se encuentre activo."
+    if (errores.length) {
+      console.error("Errores al actualizar datos de asignaciones:", errores);
+      throw new Error(
+        "La operación se procesó, pero no fue posible actualizar todos los datos de la pantalla. Recarga el módulo."
       );
-      return;
-    }
-
-    if (
-      formulario.fecha_vencimiento &&
-      formulario.fecha_vencimiento < formulario.fecha_compra
-    ) {
-      setMensajeFormulario(
-        "La fecha de vencimiento no puede ser anterior a la fecha de compra."
-      );
-      return;
-    }
-
-    const datosLicencia = {
-      nombre_software: formulario.nombre_software.trim(),
-      fabricante: formulario.fabricante.trim(),
-      version: formulario.version.trim(),
-      tipo_licencia: formulario.tipo_licencia.trim(),
-      clave_protegida: formulario.clave_protegida.trim(),
-      id_proveedor: Number(formulario.id_proveedor),
-      numero_factura: formulario.numero_factura.trim(),
-      fecha_compra: formulario.fecha_compra,
-      fecha_vencimiento: formulario.fecha_vencimiento || null,
-      observaciones: formulario.observaciones.trim(),
-    };
-
-    try {
-      setGuardando(true);
-      setMensajeFormulario("Registrando licencia...");
-
-      await registrarLicenciaSoftware(datosLicencia);
-
-      // Consultar nuevamente las licencias desde SQL Server.
-      const licenciasActualizadas = await obtenerLicenciasSoftware();
-
-      if (typeof setLicencias === "function") {
-        setLicencias(licenciasActualizadas);
-      }
-
-      setFormulario({
-        ...formularioInicial,
-        fecha_compra: obtenerFechaLocal(),
-      });
-
-      setMostrarFormulario(false);
-      setMensajeFormulario("");
-    } catch (error) {
-      console.error("Error al registrar la licencia:", error);
-
-      setMensajeFormulario(
-        error.message || "No fue posible registrar la licencia."
-      );
-    } finally {
-      setGuardando(false);
     }
   };
 
-  const hoy = new Date();
-  hoy.setHours(0, 0, 0, 0);
+  const colaboradoresActivos = useMemo(
+    () =>
+      colaboradores.filter(
+        (colaborador) =>
+          String(colaborador.estado_colaborador ?? "Activo").toLowerCase() ===
+          "activo"
+      ),
+    [colaboradores]
+  );
 
-  // Preparar información de instalaciones.
-  const datos = useMemo(() => {
-    return instalaciones.map((registro) => {
-      const idActivo = obtenerIdActivo(registro);
+  const activosDisponibles = useMemo(
+    () =>
+      equipos.filter((activo) => {
+        const estado = String(
+          activo.estado_activo ?? activo.estado ?? ""
+        ).toLowerCase();
 
-      const equipo = equipos.find(
-        (item) =>
-          String(obtenerIdEquipo(item)) === String(idActivo)
-      );
+        return (
+          estado === "disponible" ||
+          estado === "en bodega" ||
+          estado === "en resguardo"
+        );
+      }),
+    [equipos]
+  );
 
-      const fechaVencimiento = obtenerFecha(
-        registro.fecha_vencimiento
-      );
+  const colaboradorSeleccionado = useMemo(
+    () =>
+      colaboradoresActivos.find(
+        (colaborador) =>
+          String(obtenerIdColaborador(colaborador)) ===
+          String(formulario.id_colaborador)
+      ),
+    [colaboradoresActivos, formulario.id_colaborador]
+  );
 
-      const estado = obtenerTexto(
-        registro.estado_instalacion
-      ).trim();
+  const departamentoSeleccionado = useMemo(() => {
+    if (!colaboradorSeleccionado) return "";
 
-      const retirada = estado.toLowerCase() === "retirada";
+    const idDepartamento = obtenerIdDepartamento(colaboradorSeleccionado);
 
-      let situacionLicencia = "Sin vencimiento registrado";
+    const departamento = departamentosInventario.find(
+      (item) =>
+        String(item.id_departamento ?? item.id) ===
+        String(idDepartamento)
+    );
 
-      if (retirada) {
-        situacionLicencia = "Retirada";
-      } else if (fechaVencimiento) {
-        const fechaComparacion = new Date(fechaVencimiento);
-        fechaComparacion.setHours(0, 0, 0, 0);
+    return (
+      obtenerNombreDepartamento(departamento) ||
+      colaboradorSeleccionado.departamento ||
+      colaboradorSeleccionado.nombre_departamento ||
+      ""
+    );
+  }, [
+    colaboradorSeleccionado,
+    departamentosInventario,
+  ]);
 
-        if (fechaComparacion < hoy) {
-          situacionLicencia = "Vencida";
-        } else {
-          const diasRestantes = Math.ceil(
-            (fechaComparacion.getTime() - hoy.getTime()) /
-              (1000 * 60 * 60 * 24)
-          );
-
-          if (diasRestantes <= 30) {
-            situacionLicencia = "Próxima a vencer";
-          } else {
-            situacionLicencia = "Vigente";
-          }
-        }
-      }
-
-      const claveRegistrada = Boolean(registro.clave_registrada);
-
-      return {
-        ...registro,
-        equipoTexto: obtenerNombreEquipo(equipo),
-        estadoTexto: estado || "Sin estado",
-        situacionLicencia,
-        claveRegistrada,
-      };
-    });
-    }, [instalaciones, equipos, hoy.getDate()]);
-
-  // Resumen del inventario de licencias.
-  const resumenLicencias = useMemo(() => {
-    const total = licencias.length;
-
-    return {
-      total,
-      disponibles: licencias.filter(
-        (item) =>
-          item.estado_licencia?.toLowerCase() === "disponible"
-      ).length,
-      asignadas: licencias.filter(
-        (item) =>
-          item.estado_licencia?.toLowerCase() === "asignada"
-      ).length,
-      vencidas: licencias.filter(
-        (item) =>
-          item.estado_licencia?.toLowerCase() === "vencida"
-      ).length,
-      bajas: licencias.filter(
-        (item) =>
-          item.estado_licencia?.toLowerCase() === "baja"
-      ).length,
-    };
-  }, [licencias]);
-
-  // Resumen de instalaciones.
-  const resumen = useMemo(() => ({
-    total: datos.length,
-    activas: datos.filter(
-      (item) => item.estadoTexto.toLowerCase() === "activa"
-    ).length,
-    retiradas: datos.filter(
-      (item) => item.estadoTexto.toLowerCase() === "retirada"
-    ).length,
-    vencidas: datos.filter(
-      (item) => item.situacionLicencia === "Vencida"
-    ).length,
-    proximas: datos.filter(
-      (item) => item.situacionLicencia === "Próxima a vencer"
-    ).length,
-  }), [datos]);
-
-  // Filtrar instalaciones.
-  const registrosFiltrados = useMemo(() => {
+  const asignacionesFiltradas = useMemo(() => {
     const termino = busqueda.trim().toLowerCase();
 
-    return datos.filter((item) => {
-      const coincideBusqueda = [
-        item.nombre,
-        item.fabricante,
-        item.version,
-        item.tipo_licencia,
-        item.equipoTexto,
-      ].some((valor) =>
-        obtenerTexto(valor).toLowerCase().includes(termino)
-      );
+    return asignaciones.filter((asignacion) => {
+      const texto = [
+        asignacion.numeroInventario,
+        asignacion.numero_inventario,
+        asignacion.marca,
+        asignacion.modelo,
+        asignacion.colaborador,
+        asignacion.departamento,
+        asignacion.ubicacion,
+        asignacion.estadoAsignacion,
+        asignacion.estado_asignacion,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+
+      const coincideBusqueda = !termino || texto.includes(termino);
+
+      const estado =
+        asignacion.estadoAsignacion ??
+        asignacion.estado_asignacion ??
+        "";
 
       const coincideEstado =
-        filtroEstado === "Todos" ||
-        item.estadoTexto.toLowerCase() ===
-          filtroEstado.toLowerCase();
+        filtroEstado === "Todas" || estado === filtroEstado;
 
       return coincideBusqueda && coincideEstado;
     });
-  }, [datos, busqueda, filtroEstado]);
+  }, [asignaciones, busqueda, filtroEstado]);
 
-  // Formato de fechas.
-  const formatoFecha = (fecha) => {
-    if (!fecha) return "—";
+  const asignacionesActivas = asignaciones.filter(
+    (asignacion) =>
+      (asignacion.estadoAsignacion ?? asignacion.estado_asignacion) ===
+      "Activa"
+  );
 
-    const valor = obtenerFecha(fecha);
-    if (!valor) return "—";
+  const asignacionesFinalizadas = asignaciones.filter(
+    (asignacion) =>
+      (asignacion.estadoAsignacion ?? asignacion.estado_asignacion) ===
+      "Finalizada"
+  );
 
-    return valor.toLocaleDateString("es-MX");
+  const totalActivosAsignados = asignacionesActivas.length;
+  const totalHistorial = asignacionesFinalizadas.length;
+
+  const movimientosAsignaciones = useMemo(
+    () =>
+      movimientosKardex.filter((movimiento) => {
+        const descripcion = String(
+          movimiento.descripcion ?? movimiento.tipoEvento ?? ""
+        ).toLowerCase();
+
+        return (
+          descripcion.includes("asignación") ||
+          descripcion.includes("reasignación") ||
+          descripcion.includes("recepción") ||
+          descripcion.includes("devolución")
+        );
+      }),
+    [movimientosKardex]
+  );
+
+  const actualizarCampo = (campo, valor) => {
+    setFormulario((anterior) => ({
+      ...anterior,
+      [campo]: valor,
+    }));
   };
 
-  // Clases de estado de instalación.
-  const claseEstado = (estado) => {
-    const valor = estado.toLowerCase();
+  const actualizarCampoFinalizacion = (campo, valor) => {
+    setFormularioFinalizacion((anterior) => ({
+      ...anterior,
+      [campo]: valor,
+    }));
+  };
 
-    if (valor === "activa") return "software-estado-activa";
-    if (valor === "retirada") return "software-estado-retirada";
+  const guardarAsignacion = async (evento) => {
+    evento.preventDefault();
 
-    return "software-estado-otro";
+    if (
+      !formulario.id_activo ||
+      !formulario.id_colaborador ||
+      !formulario.id_ubicacion ||
+      !formulario.fecha_asignacion
+    ) {
+      mostrarMensaje(
+        "Completa el activo, colaborador, ubicación y fecha de asignación.",
+        "error"
+      );
+      return;
+    }
+
+    if (!obtenerIdDepartamento(colaboradorSeleccionado)) {
+      mostrarMensaje(
+        "El colaborador seleccionado no tiene un departamento registrado.",
+        "error"
+      );
+      return;
+    }
+
+    setCargando(true);
+    setMensaje("");
+
+    try {
+      await registrarAsignacion({
+        id_activo: Number(formulario.id_activo),
+        id_colaborador: Number(formulario.id_colaborador),
+        id_departamento: Number(
+          obtenerIdDepartamento(colaboradorSeleccionado)
+        ),
+        id_ubicacion: Number(formulario.id_ubicacion),
+        fecha_asignacion: formulario.fecha_asignacion,
+        condicion_entrega: formulario.condicion_entrega,
+        usuarioRecepcion: formulario.usuarioRecepcion.trim(),
+        observaciones: formulario.observaciones.trim(),
+      });
+
+      setModalAsignacion(false);
+      limpiarFormulario();
+
+      await recargarDatos();
+
+      mostrarMensaje("La asignación se registró correctamente.");
+    } catch (error) {
+      console.error("Error al registrar asignación:", error);
+      mostrarMensaje(error.message || "No fue posible registrar la asignación.", "error");
+    } finally {
+      setCargando(false);
+    }
+  };
+
+  const abrirFinalizacion = (asignacion, tipo) => {
+    setAsignacionSeleccionada(asignacion);
+    setTipoFinalizacion(tipo);
+    limpiarFormularioFinalizacion();
+    setMensaje("");
+    setModalFinalizacion(true);
+  };
+
+  const guardarFinalizacion = async (evento) => {
+    evento.preventDefault();
+
+    if (!asignacionSeleccionada) return;
+
+    const {
+      fechaFinalizacion,
+      motivoFinalizacion,
+      observacionesFinalizacion,
+      id_colaborador_nuevo,
+      condicionRecepcion,
+    } = formularioFinalizacion;
+
+    if (!fechaFinalizacion || !motivoFinalizacion.trim()) {
+      mostrarMensaje(
+        "Completa la fecha y el motivo de la operación.",
+        "error"
+      );
+      return;
+    }
+
+    if (
+      tipoFinalizacion === "Reasignación directa" &&
+      !id_colaborador_nuevo
+    ) {
+      mostrarMensaje("Selecciona el nuevo colaborador.", "error");
+      return;
+    }
+
+    if (
+      tipoFinalizacion === "Recepción física por TI" &&
+      !condicionRecepcion
+    ) {
+      mostrarMensaje("Selecciona la condición de recepción.", "error");
+      return;
+    }
+
+    setCargando(true);
+    setMensaje("");
+
+    try {
+      await finalizarAsignacion(
+        asignacionSeleccionada.id ??
+          asignacionSeleccionada.id_asignacion,
+        {
+          tipoFinalizacion,
+          fechaFinalizacion,
+          motivoFinalizacion: motivoFinalizacion.trim(),
+          observacionesFinalizacion:
+            observacionesFinalizacion.trim(),
+          ...(tipoFinalizacion === "Reasignación directa"
+            ? {
+                id_colaborador_nuevo: Number(id_colaborador_nuevo),
+              }
+            : {
+                condicionRecepcion,
+              }),
+        }
+      );
+
+      setModalFinalizacion(false);
+      setAsignacionSeleccionada(null);
+      limpiarFormularioFinalizacion();
+
+      await recargarDatos();
+
+      mostrarMensaje(
+        tipoFinalizacion === "Reasignación directa"
+          ? "El activo se reasignó correctamente."
+          : "La recepción física del activo se registró correctamente."
+      );
+    } catch (error) {
+      console.error("Error al finalizar asignación:", error);
+      mostrarMensaje(
+        error.message || "No fue posible completar la operación.",
+        "error"
+      );
+    } finally {
+      setCargando(false);
+    }
+  };
+
+  const cerrarModalAsignacion = () => {
+    if (cargando) return;
+    setModalAsignacion(false);
+    limpiarFormulario();
+  };
+
+  const cerrarModalFinalizacion = () => {
+    if (cargando) return;
+    setModalFinalizacion(false);
+    setAsignacionSeleccionada(null);
+    limpiarFormularioFinalizacion();
   };
 
   return (
-    <section className="software-page">
-      <header className="software-encabezado">
+    <section className="asignaciones-page">
+      <header className="asignaciones-encabezado">
         <div>
-          <h2>Software y licencias</h2>
+          <h2>Asignaciones de activos</h2>
           <p>
-            Consulta y seguimiento del software instalado en los equipos
-            tecnológicos de Zermat Internacional.
+            Administra las entregas, reasignaciones y recepciones de
+            equipos asignados a los colaboradores.
           </p>
         </div>
+
+        <button
+          type="button"
+          className="btn-nueva-asignacion"
+          onClick={() => {
+            setMensaje("");
+            limpiarFormulario();
+            setModalAsignacion(true);
+          }}
+        >
+          + Nueva asignación
+        </button>
       </header>
 
-      {/* INVENTARIO DE LICENCIAS */}
-      <div className="software-panel">
-        <div className="software-panel-encabezado">
-          <div>
-            <h3>Inventario de licencias</h3>
-            <p>
-              Licencias adquiridas, disponibles para asignación o
-              vinculadas a instalaciones de software.
-            </p>
+      {mensaje && (
+        <div
+          className={`mensaje-asignacion ${
+            tipoMensaje === "error" ? "mensaje-error" : "mensaje-exito"
+          }`}
+          role="alert"
+        >
+          {mensaje}
+        </div>
+      )}
+
+      <div className="asignaciones-resumen">
+        <article className="asignacion-indicador">
+          <span className="indicador-etiqueta">Activos asignados</span>
+          <strong>{totalActivosAsignados}</strong>
+          <small>Asignaciones actualmente activas</small>
+        </article>
+
+        <article className="asignacion-indicador">
+          <span className="indicador-etiqueta">Historial</span>
+          <strong>{totalHistorial}</strong>
+          <small>Asignaciones finalizadas</small>
+        </article>
+
+        <article className="asignacion-indicador">
+          <span className="indicador-etiqueta">Activos disponibles</span>
+          <strong>{activosDisponibles.length}</strong>
+          <small>Disponibles para una nueva asignación</small>
+        </article>
+      </div>
+
+      <nav className="asignaciones-pestanas">
+        <button
+          type="button"
+          className={pestana === "asignaciones" ? "activa" : ""}
+          onClick={() => setPestana("asignaciones")}
+        >
+          Asignaciones
+        </button>
+
+        <button
+          type="button"
+          className={pestana === "historial" ? "activa" : ""}
+          onClick={() => setPestana("historial")}
+        >
+          Historial
+        </button>
+
+        <button
+          type="button"
+          className={pestana === "kardex" ? "activa" : ""}
+          onClick={() => setPestana("kardex")}
+        >
+          Movimientos Kardex
+        </button>
+      </nav>
+
+      {pestana !== "kardex" && (
+        <>
+          <div className="asignaciones-filtros">
+            <input
+              type="search"
+              value={busqueda}
+              onChange={(evento) => setBusqueda(evento.target.value)}
+              placeholder="Buscar por inventario, equipo, colaborador..."
+              aria-label="Buscar asignaciones"
+            />
+
+            <select
+              value={filtroEstado}
+              onChange={(evento) => setFiltroEstado(evento.target.value)}
+              aria-label="Filtrar por estado"
+            >
+              <option value="Todas">Todos los estados</option>
+              <option value="Activa">Activas</option>
+              <option value="Finalizada">Finalizadas</option>
+            </select>
           </div>
 
-          <button
-            type="button"
-            className="btn-registrar-licencia"
-            onClick={abrirFormulario}
-          >
-            + Registrar licencia
-          </button>
-        </div>
+          <div className="asignaciones-tabla-contenedor">
+            <table className="asignaciones-tabla">
+              <thead>
+                <tr>
+                  <th>Activo</th>
+                  <th>Colaborador</th>
+                  <th>Departamento</th>
+                  <th>Ubicación</th>
+                  <th>Fecha de asignación</th>
+                  <th>Estado</th>
+                  {pestana === "asignaciones" && <th>Acciones</th>}
+                </tr>
+              </thead>
 
-        <div className="software-resumen">
-          <article className="software-indicador">
-            <span>Total de licencias</span>
-            <strong>{resumenLicencias.total}</strong>
-            <small>Registradas en el inventario</small>
-          </article>
+              <tbody>
+                {asignacionesFiltradas
+                  .filter((asignacion) => {
+                    const estado =
+                      asignacion.estadoAsignacion ??
+                      asignacion.estado_asignacion;
 
-          <article className="software-indicador">
-            <span>Disponibles</span>
-            <strong>{resumenLicencias.disponibles}</strong>
-            <small>Sin equipo asignado</small>
-          </article>
+                    return pestana === "historial"
+                      ? estado === "Finalizada"
+                      : estado === "Activa";
+                  })
+                  .map((asignacion) => {
+                    const estado =
+                      asignacion.estadoAsignacion ??
+                      asignacion.estado_asignacion;
 
-          <article className="software-indicador">
-            <span>Asignadas</span>
-            <strong>{resumenLicencias.asignadas}</strong>
-            <small>Vinculadas a instalaciones</small>
-          </article>
+                    return (
+                      <tr key={asignacion.id ?? asignacion.id_asignacion}>
+                        <td>
+                          <strong>
+                            {asignacion.numeroInventario ??
+                              asignacion.numero_inventario ??
+                              "Sin inventario"}
+                          </strong>
+                          <small>
+                            {[asignacion.marca, asignacion.modelo]
+                              .filter(Boolean)
+                              .join(" ")}
+                          </small>
+                        </td>
 
-          <article className="software-indicador">
-            <span>Vencidas</span>
-            <strong>{resumenLicencias.vencidas}</strong>
-            <small>Con estado Vencida</small>
-          </article>
+                        <td>
+                          {asignacion.colaborador ||
+                            `${asignacion.nombre_colaborador ?? ""} ${
+                              asignacion.apellidos_colaborador ?? ""
+                            }`.trim() ||
+                            "Sin colaborador"}
+                        </td>
 
-          <article className="software-indicador">
-            <span>De baja</span>
-            <strong>{resumenLicencias.bajas}</strong>
-            <small>Retiradas del inventario</small>
-          </article>
-        </div>
+                        <td>
+                          {asignacion.departamento || "—"}
+                        </td>
 
-        <div className="software-tabla-contenedor">
-          <table className="software-tabla">
+                        <td>{asignacion.ubicacion || "—"}</td>
+
+                        <td>
+                          {obtenerFechaTexto(
+                            asignacion.fechaAsignacion ??
+                              asignacion.fecha_asignacion
+                          )}
+                        </td>
+
+                        <td>
+                          <span
+                            className={`estado-asignacion ${
+                              estado === "Activa"
+                                ? "estado-activa"
+                                : "estado-finalizada"
+                            }`}
+                          >
+                            {estado}
+                          </span>
+                        </td>
+
+                        {pestana === "asignaciones" && (
+                          <td>
+                            {estado === "Activa" ? (
+                              <div className="asignaciones-acciones">
+                                <button
+                                  type="button"
+                                  className="btn-reasignar"
+                                  onClick={() =>
+                                    abrirFinalizacion(
+                                      asignacion,
+                                      "Reasignación directa"
+                                    )
+                                  }
+                                >
+                                  Reasignar
+                                </button>
+
+                                <button
+                                  type="button"
+                                  className="btn-devolucion"
+                                  onClick={() =>
+                                    abrirFinalizacion(
+                                      asignacion,
+                                      "Recepción física por TI"
+                                    )
+                                  }
+                                >
+                                  Recibir
+                                </button>
+                              </div>
+                            ) : (
+                              "—"
+                            )}
+                          </td>
+                        )}
+                      </tr>
+                    );
+                  })}
+
+                {asignacionesFiltradas.filter((asignacion) => {
+                  const estado =
+                    asignacion.estadoAsignacion ??
+                    asignacion.estado_asignacion;
+
+                  return pestana === "historial"
+                    ? estado === "Finalizada"
+                    : estado === "Activa";
+                }).length === 0 && (
+                  <tr>
+                    <td
+                      colSpan={pestana === "asignaciones" ? 7 : 6}
+                      className="sin-asignaciones"
+                    >
+                      No se encontraron asignaciones para mostrar.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+
+      {pestana === "kardex" && (
+        <div className="asignaciones-tabla-contenedor">
+          <table className="asignaciones-tabla">
             <thead>
               <tr>
-                <th>Software</th>
-                <th>Fabricante</th>
-                <th>Versión</th>
-                <th>Tipo de licencia</th>
-                <th>Proveedor</th>
-                <th>Factura</th>
-                <th>Fecha de compra</th>
-                <th>Vencimiento</th>
-                <th>Estado</th>
-                <th>Clave</th>
+                <th>Fecha</th>
+                <th>Activo</th>
+                <th>Movimiento</th>
+                <th>Usuario</th>
+                <th>Estado anterior</th>
+                <th>Estado nuevo</th>
+                <th>Observaciones</th>
               </tr>
             </thead>
 
             <tbody>
-              {licencias.length > 0 ? (
-                licencias.map((licencia) => (
-                  <tr key={licencia.id_licencia}>
-                    <td>
-                      <strong>{licencia.nombre_software}</strong>
-                    </td>
-                    <td>{licencia.fabricante || "—"}</td>
-                    <td>{licencia.version || "—"}</td>
-                    <td>{licencia.tipo_licencia || "—"}</td>
-                    <td>{licencia.razon_social || "—"}</td>
-                    <td>{licencia.numero_factura}</td>
-                    <td>{formatoFecha(licencia.fecha_compra)}</td>
-                    <td>{formatoFecha(licencia.fecha_vencimiento)}</td>
-                    <td>
-                      <span
-                        className={`software-estado software-licencia-${String(
-                          licencia.estado_licencia || "otro"
-                        ).toLowerCase()}`}
-                      >
-                        {licencia.estado_licencia || "Sin estado"}
-                      </span>
-                    </td>
-                    <td>
-                      <span
-                        className={
-                          licencia.clave_registrada
-                            ? "software-clave-si"
-                            : "software-clave-no"
-                        }
-                      >
-                        {licencia.clave_registrada
-                          ? "Registrada"
-                          : "No registrada"}
-                      </span>
-                    </td>
-                  </tr>
-                ))
-              ) : (
+              {movimientosAsignaciones.map((movimiento) => (
+                <tr key={movimiento.id ?? movimiento.id_evento}>
+                  <td>{obtenerFechaTexto(movimiento.fecha)}</td>
+                  <td>
+                    {movimiento.numeroInventario ??
+                      movimiento.numero_inventario ??
+                      "—"}
+                  </td>
+                  <td>
+                    {movimiento.tipoEvento ||
+                      movimiento.descripcion ||
+                      "Movimiento"}
+                  </td>
+                  <td>{movimiento.usuario || "—"}</td>
+                  <td>{movimiento.estadoAnterior || "—"}</td>
+                  <td>{movimiento.estadoNuevo || "—"}</td>
+                  <td>{movimiento.observaciones || "—"}</td>
+                </tr>
+              ))}
+
+              {movimientosAsignaciones.length === 0 && (
                 <tr>
-                  <td colSpan="10" className="software-vacio">
-                    Todavía no hay licencias registradas en el inventario.
+                  <td colSpan="7" className="sin-asignaciones">
+                    No hay movimientos de asignaciones registrados en el
+                    Kardex.
                   </td>
                 </tr>
               )}
             </tbody>
           </table>
         </div>
+      )}
 
-        <div className="software-pie-tabla">
-          Mostrando {licencias.length} licencias registradas
-        </div>
-      </div>
-
-      {/* FORMULARIO DE REGISTRO DE LICENCIA */}
-      {mostrarFormulario && (
-        <div className="software-formulario-fondo">
-          <div className="software-formulario-modal">
-            <div className="software-formulario-encabezado">
-              <h2>Registrar licencia de software</h2>
+      {modalAsignacion && (
+        <div className="asignaciones-modal-fondo">
+          <div
+            className="asignaciones-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="titulo-modal-asignacion"
+          >
+            <div className="asignaciones-modal-encabezado">
+              <div>
+                <h3 id="titulo-modal-asignacion">
+                  Registrar asignación
+                </h3>
+                <p>
+                  Registra la entrega de un activo a un colaborador.
+                </p>
+              </div>
 
               <button
                 type="button"
-                onClick={cerrarFormulario}
-                disabled={guardando}
+                className="asignaciones-modal-cerrar"
+                onClick={cerrarModalAsignacion}
+                disabled={cargando}
+                aria-label="Cerrar"
               >
                 ×
               </button>
             </div>
 
-            <form onSubmit={guardarLicencia}>
-              <h3>Información del software</h3>
-
-              <div className="software-formulario-grid">
-                <div>
-                  <label>Nombre del software *</label>
-                  <input
-                    type="text"
-                    name="nombre_software"
-                    value={formulario.nombre_software}
-                    onChange={actualizarCampo}
-                    maxLength="300"
-                    placeholder="Ej. Microsoft Office"
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label>Fabricante</label>
-                  <input
-                    type="text"
-                    name="fabricante"
-                    value={formulario.fabricante}
-                    onChange={actualizarCampo}
-                    maxLength="200"
-                    placeholder="Ej. Microsoft"
-                  />
-                </div>
-
-                <div>
-                  <label>Versión</label>
-                  <input
-                    type="text"
-                    name="version"
-                    value={formulario.version}
-                    onChange={actualizarCampo}
-                    maxLength="100"
-                    placeholder="Versión del software"
-                  />
-                </div>
-
-                <div>
-                  <label>Tipo de licencia</label>
-                  <input
-                    type="text"
-                    name="tipo_licencia"
-                    value={formulario.tipo_licencia}
-                    onChange={actualizarCampo}
-                    maxLength="100"
-                    placeholder="Ej. Suscripción, perpetua..."
-                  />
-                </div>
-              </div>
-
-              <h3>Adquisición de la licencia</h3>
-
-              <div className="software-formulario-grid">
-                <div>
-                  <label>Proveedor *</label>
+            <form onSubmit={guardarAsignacion}>
+              <div className="asignaciones-form-grid">
+                <label>
+                  Activo disponible *
                   <select
-                    name="id_proveedor"
-                    value={formulario.id_proveedor}
-                    onChange={actualizarCampo}
+                    value={formulario.id_activo}
+                    onChange={(evento) =>
+                      actualizarCampo("id_activo", evento.target.value)
+                    }
                     required
                   >
-                    <option value="">Selecciona un proveedor</option>
-
-                    {proveedoresActivos.map((proveedor) => (
+                    <option value="">Selecciona un activo</option>
+                    {activosDisponibles.map((activo) => (
                       <option
-                        key={proveedor.id_proveedor}
-                        value={proveedor.id_proveedor}
+                        key={obtenerIdActivo(activo)}
+                        value={obtenerIdActivo(activo)}
                       >
-                        {proveedor.razon_social}
+                        {activo.numero_inventario} — {activo.marca || ""}
+                        {" "}{activo.modelo || ""} ({activo.estado_activo})
                       </option>
                     ))}
                   </select>
-
-                  {proveedoresActivos.length === 0 && (
-                    <small>
-                      No hay proveedores activos. Registra o activa un
-                      proveedor antes de continuar.
+                  {activosDisponibles.length === 0 && (
+                    <small className="campo-ayuda">
+                      No hay activos con estado Disponible, En bodega o En
+                      resguardo.
                     </small>
                   )}
-                </div>
+                </label>
 
-                <div>
-                  <label>Número de factura *</label>
+                <label>
+                  Colaborador *
+                  <select
+                    value={formulario.id_colaborador}
+                    onChange={(evento) =>
+                      actualizarCampo("id_colaborador", evento.target.value)
+                    }
+                    required
+                  >
+                    <option value="">Selecciona un colaborador</option>
+                    {colaboradoresActivos.map((colaborador) => (
+                      <option
+                        key={obtenerIdColaborador(colaborador)}
+                        value={obtenerIdColaborador(colaborador)}
+                      >
+                        {obtenerNombreColaborador(colaborador)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label>
+                  Departamento
                   <input
                     type="text"
-                    name="numero_factura"
-                    value={formulario.numero_factura}
-                    onChange={actualizarCampo}
-                    maxLength="100"
-                    placeholder="Número de factura"
-                    required
+                    value={departamentoSeleccionado}
+                    placeholder="Se obtiene del colaborador"
+                    readOnly
                   />
-                </div>
+                </label>
 
-                <div>
-                  <label>Fecha de compra *</label>
+                <label>
+                  Ubicación *
+                  <select
+                    value={formulario.id_ubicacion}
+                    onChange={(evento) =>
+                      actualizarCampo("id_ubicacion", evento.target.value)
+                    }
+                    required
+                  >
+                    <option value="">Selecciona una ubicación</option>
+                    {ubicacionesInventario.map((ubicacion) => (
+                      <option
+                        key={obtenerIdUbicacion(ubicacion)}
+                        value={obtenerIdUbicacion(ubicacion)}
+                      >
+                        {obtenerNombreUbicacion(ubicacion)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label>
+                  Fecha de asignación *
                   <input
                     type="date"
-                    name="fecha_compra"
-                    value={formulario.fecha_compra}
-                    onChange={actualizarCampo}
+                    value={formulario.fecha_asignacion}
+                    onChange={(evento) =>
+                      actualizarCampo(
+                        "fecha_asignacion",
+                        evento.target.value
+                      )
+                    }
                     required
                   />
-                </div>
+                </label>
 
-                <div>
-                  <label>Fecha de vencimiento</label>
+                <label>
+                  Condición de entrega
+                  <select
+                    value={formulario.condicion_entrega}
+                    onChange={(evento) =>
+                      actualizarCampo(
+                        "condicion_entrega",
+                        evento.target.value
+                      )
+                    }
+                  >
+                    <option value="Bueno">Bueno</option>
+                    <option value="Regular">Regular</option>
+                    <option value="Dañado">Dañado</option>
+                  </select>
+                </label>
+
+                <label className="asignaciones-campo-completo">
+                  Persona que recibe (referencia)
                   <input
-                    type="date"
-                    name="fecha_vencimiento"
-                    value={formulario.fecha_vencimiento}
-                    onChange={actualizarCampo}
+                    type="text"
+                    value={formulario.usuarioRecepcion}
+                    onChange={(evento) =>
+                      actualizarCampo(
+                        "usuarioRecepcion",
+                        evento.target.value
+                      )
+                    }
+                    placeholder="Nombre de quien recibe el equipo"
+                    maxLength={150}
                   />
-                </div>
+                </label>
+
+                <label className="asignaciones-campo-completo">
+                  Observaciones
+                  <textarea
+                    value={formulario.observaciones}
+                    onChange={(evento) =>
+                      actualizarCampo("observaciones", evento.target.value)
+                    }
+                    rows="3"
+                    maxLength={1000}
+                    placeholder="Detalles adicionales de la entrega..."
+                  />
+                </label>
               </div>
 
-              <h3>Clave individual de licencia</h3>
-
-              <div className="software-formulario-campo-completo">
-                <label>Clave de licencia *</label>
-                <input
-                  type="password"
-                  name="clave_protegida"
-                  value={formulario.clave_protegida}
-                  onChange={actualizarCampo}
-                  maxLength="900"
-                  placeholder="Introduce la clave de licencia"
-                  autoComplete="new-password"
-                  required
-                />
-                <small>
-                  La clave se enviará al servidor para almacenarse cifrada.
-                  No se mostrará en el inventario.
-                </small>
-              </div>
-
-              <div className="software-formulario-campo-completo">
-                <label>Observaciones</label>
-                <textarea
-                  name="observaciones"
-                  value={formulario.observaciones}
-                  onChange={actualizarCampo}
-                  maxLength="1000"
-                  rows="3"
-                  placeholder="Información adicional sobre la adquisición..."
-                />
-              </div>
-
-              {mensajeFormulario && (
-                <p className="software-formulario-mensaje">
-                  {mensajeFormulario}
-                </p>
-              )}
-
-              <div className="software-formulario-acciones">
+              <div className="asignaciones-modal-acciones">
                 <button
                   type="button"
-                  onClick={cerrarFormulario}
-                  disabled={guardando}
+                  className="btn-cancelar-asignacion"
+                  onClick={cerrarModalAsignacion}
+                  disabled={cargando}
                 >
                   Cancelar
                 </button>
 
                 <button
                   type="submit"
-                  disabled={guardando || proveedoresActivos.length === 0}
+                  className="btn-guardar-asignacion"
+                  disabled={cargando || activosDisponibles.length === 0}
                 >
-                  {guardando ? "Registrando..." : "Registrar licencia"}
+                  {cargando ? "Registrando..." : "Registrar asignación"}
                 </button>
               </div>
             </form>
@@ -704,164 +943,201 @@ const proveedoresActivos = proveedores.filter(
         </div>
       )}
 
-      {/* RESUMEN DE INSTALACIONES */}
-      <div className="software-resumen">
-        <article className="software-indicador">
-          <span>Total de registros</span>
-          <strong>{resumen.total}</strong>
-          <small>Software registrado</small>
-        </article>
+      {modalFinalizacion && asignacionSeleccionada && (
+        <div className="asignaciones-modal-fondo">
+          <div
+            className="asignaciones-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="titulo-modal-finalizacion"
+          >
+            <div className="asignaciones-modal-encabezado">
+              <div>
+                <h3 id="titulo-modal-finalizacion">
+                  {tipoFinalizacion === "Reasignación directa"
+                    ? "Reasignar activo"
+                    : "Recepción física por TI"}
+                </h3>
+                <p>
+                  Activo:{" "}
+                  <strong>
+                    {asignacionSeleccionada.numeroInventario ??
+                      asignacionSeleccionada.numero_inventario}
+                  </strong>
+                </p>
+              </div>
 
-        <article className="software-indicador">
-          <span>Instalaciones activas</span>
-          <strong>{resumen.activas}</strong>
-          <small>Con estado Activa</small>
-        </article>
+              <button
+                type="button"
+                className="asignaciones-modal-cerrar"
+                onClick={cerrarModalFinalizacion}
+                disabled={cargando}
+                aria-label="Cerrar"
+              >
+                ×
+              </button>
+            </div>
 
-        <article className="software-indicador">
-          <span>Licencias vencidas</span>
-          <strong>{resumen.vencidas}</strong>
-          <small>Según fecha de vencimiento</small>
-        </article>
+            <form onSubmit={guardarFinalizacion}>
+              <div className="asignaciones-form-grid">
+                <label>
+                  Fecha de operación *
+                  <input
+                    type="date"
+                    value={formularioFinalizacion.fechaFinalizacion}
+                    onChange={(evento) =>
+                      actualizarCampoFinalizacion(
+                        "fechaFinalizacion",
+                        evento.target.value
+                      )
+                    }
+                    min={String(
+                      asignacionSeleccionada.fechaAsignacion ??
+                        asignacionSeleccionada.fecha_asignacion ??
+                        ""
+                    ).slice(0, 10)}
+                    required
+                  />
+                </label>
 
-        <article className="software-indicador">
-          <span>Próximas a vencer</span>
-          <strong>{resumen.proximas}</strong>
-          <small>Dentro de los próximos 30 días</small>
-        </article>
+                {tipoFinalizacion === "Reasignación directa" && (
+                  <label>
+                    Nuevo colaborador *
+                    <select
+                      value={
+                        formularioFinalizacion.id_colaborador_nuevo
+                      }
+                      onChange={(evento) =>
+                        actualizarCampoFinalizacion(
+                          "id_colaborador_nuevo",
+                          evento.target.value
+                        )
+                      }
+                      required
+                    >
+                      <option value="">Selecciona al nuevo colaborador</option>
+                      {colaboradoresActivos
+                        .filter(
+                          (colaborador) =>
+                            String(obtenerIdColaborador(colaborador)) !==
+                            String(
+                              asignacionSeleccionada.idColaborador ??
+                                asignacionSeleccionada.id_colaborador
+                            )
+                        )
+                        .map((colaborador) => (
+                          <option
+                            key={obtenerIdColaborador(colaborador)}
+                            value={obtenerIdColaborador(colaborador)}
+                            disabled={!obtenerIdDepartamento(colaborador)}
+                          >
+                            {obtenerNombreColaborador(colaborador)}
+                            {!obtenerIdDepartamento(colaborador)
+                              ? " — Sin departamento"
+                              : ""}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                )}
 
-        <article className="software-indicador">
-          <span>Instalaciones retiradas</span>
-          <strong>{resumen.retiradas}</strong>
-          <small>Con estado Retirada</small>
-        </article>
-      </div>
+                {tipoFinalizacion === "Recepción física por TI" && (
+                  <label>
+                    Condición de recepción *
+                    <select
+                      value={
+                        formularioFinalizacion.condicionRecepcion
+                      }
+                      onChange={(evento) =>
+                        actualizarCampoFinalizacion(
+                          "condicionRecepcion",
+                          evento.target.value
+                        )
+                      }
+                      required
+                    >
+                      <option value="Bueno">Bueno</option>
+                      <option value="Regular">Regular</option>
+                      <option value="Dañado">Dañado</option>
+                    </select>
+                    <small className="campo-ayuda">
+                      Si seleccionas Dañado, el backend cambiará el activo
+                      a En mantenimiento. En los demás casos lo cambiará
+                      a Disponible.
+                    </small>
+                  </label>
+                )}
 
-      {/* REGISTROS DE SOFTWARE INSTALADO */}
-      <div className="software-panel">
-        <div className="software-panel-encabezado">
-          <div>
-            <h3>Registros de software</h3>
-            <p>
-              Información obtenida de las instalaciones registradas en
-              el sistema.
-            </p>
+                <label className="asignaciones-campo-completo">
+                  Motivo de la operación *
+                  <textarea
+                    value={
+                      formularioFinalizacion.motivoFinalizacion
+                    }
+                    onChange={(evento) =>
+                      actualizarCampoFinalizacion(
+                        "motivoFinalizacion",
+                        evento.target.value
+                      )
+                    }
+                    rows="2"
+                    maxLength={500}
+                    required
+                    placeholder={
+                      tipoFinalizacion === "Reasignación directa"
+                        ? "Indica el motivo de la reasignación..."
+                        : "Indica el motivo de la recepción..."
+                    }
+                  />
+                </label>
+
+                <label className="asignaciones-campo-completo">
+                  Observaciones adicionales
+                  <textarea
+                    value={
+                      formularioFinalizacion.observacionesFinalizacion
+                    }
+                    onChange={(evento) =>
+                      actualizarCampoFinalizacion(
+                        "observacionesFinalizacion",
+                        evento.target.value
+                      )
+                    }
+                    rows="3"
+                    maxLength={1000}
+                    placeholder="Observaciones adicionales..."
+                  />
+                </label>
+              </div>
+
+              <div className="asignaciones-modal-acciones">
+                <button
+                  type="button"
+                  className="btn-cancelar-asignacion"
+                  onClick={cerrarModalFinalizacion}
+                  disabled={cargando}
+                >
+                  Cancelar
+                </button>
+
+                <button
+                  type="submit"
+                  className="btn-guardar-asignacion"
+                  disabled={cargando}
+                >
+                  {cargando
+                    ? "Procesando..."
+                    : tipoFinalizacion === "Reasignación directa"
+                    ? "Confirmar reasignación"
+                    : "Registrar recepción"}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
-
-        <div className="software-filtros">
-          <input
-            type="search"
-            value={busqueda}
-            onChange={(e) => setBusqueda(e.target.value)}
-            placeholder="Buscar software, fabricante, versión o equipo..."
-            aria-label="Buscar registros de software"
-          />
-
-          <select
-            value={filtroEstado}
-            onChange={(e) => setFiltroEstado(e.target.value)}
-            aria-label="Filtrar por estado"
-          >
-            <option value="Todos">Todos los estados</option>
-            <option value="Activa">Activa</option>
-            <option value="Retirada">Retirada</option>
-          </select>
-        </div>
-
-        <div className="software-tabla-contenedor">
-          <table className="software-tabla">
-            <thead>
-              <tr>
-                <th>Software</th>
-                <th>Equipo asociado</th>
-                <th>Fabricante</th>
-                <th>Versión</th>
-                <th>Tipo de licencia</th>
-                <th>Instalación</th>
-                <th>Vencimiento</th>
-                <th>Situación</th>
-                <th>Estado</th>
-                <th>Clave</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {registrosFiltrados.length > 0 ? (
-                registrosFiltrados.map((registro, index) => (
-                  <tr
-                    key={
-                      registro.id_instalacion ??
-                      registro.id ??
-                      `${registro.nombre}-${index}`
-                    }
-                  >
-                    <td>
-                      <strong>{registro.nombre || "Sin nombre"}</strong>
-                    </td>
-                    <td>{registro.equipoTexto}</td>
-                    <td>{registro.fabricante || "—"}</td>
-                    <td>{registro.version || "—"}</td>
-                    <td>{registro.tipo_licencia || "—"}</td>
-                    <td>{formatoFecha(registro.fecha_instalacion)}</td>
-                    <td>{formatoFecha(registro.fecha_vencimiento)}</td>
-                    <td>
-                      <span
-                        className={`software-situacion software-situacion-${registro.situacionLicencia
-                          .toLowerCase()
-                          .replaceAll(" ", "-")}`}
-                      >
-                        {registro.situacionLicencia}
-                      </span>
-                    </td>
-                    <td>
-                      <span
-                        className={`software-estado ${claseEstado(
-                          registro.estadoTexto
-                        )}`}
-                      >
-                        {registro.estadoTexto}
-                      </span>
-                    </td>
-                    <td>
-                      <span
-                        className={
-                          registro.claveRegistrada
-                            ? "software-clave-si"
-                            : "software-clave-no"
-                        }
-                      >
-                        {registro.claveRegistrada
-                          ? "Registrada"
-                          : "No registrada"}
-                      </span>
-                    </td>
-                  </tr>
-                ))
-              ) : (
-                <tr>
-                  <td colSpan="10" className="software-vacio">
-                    {datos.length === 0
-                      ? "Todavía no hay instalaciones de software registradas."
-                      : "No se encontraron registros con los filtros seleccionados."}
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        <div className="software-pie-tabla">
-          Mostrando {registrosFiltrados.length} de {datos.length} registros
-        </div>
-      </div>
-
-      <p className="software-nota-seguridad">
-        Por seguridad, este módulo únicamente indica si existe una clave
-        registrada. No muestra claves de licencia ni información cifrada.
-      </p>
+      )}
     </section>
   );
 }
 
-export default AsignacionesSoft;
+export default Asignaciones;

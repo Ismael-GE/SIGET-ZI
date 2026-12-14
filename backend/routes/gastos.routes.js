@@ -23,6 +23,7 @@ const validarFecha = (fecha) => {
 
 const validarGasto = (body) => {
   const idMantenimiento = Number(body.id_mantenimiento);
+
   const idProveedor =
     body.id_proveedor === null ||
     body.id_proveedor === undefined ||
@@ -157,7 +158,7 @@ const validarGasto = (body) => {
   };
 };
 
-const guardarGasto = async (request, datos) => {
+const guardarGasto = (request, datos) => {
   return request
     .input("id_mantenimiento", sql.BigInt, datos.idMantenimiento)
     .input("id_proveedor", sql.BigInt, datos.idProveedor)
@@ -231,7 +232,8 @@ router.get("/", async (_req, res) => {
 
     return res.json(resultado.recordset);
   } catch (error) {
-    console.error("Error al consultar gastos:", error.message);
+    console.error("Error al consultar gastos:", error);
+
     return res.status(500).json({
       mensaje: "Error al consultar los gastos.",
     });
@@ -240,6 +242,8 @@ router.get("/", async (_req, res) => {
 
 // Registrar gasto.
 router.post("/", async (req, res) => {
+  let transaccion = null;
+
   try {
     const validacion = validarGasto(req.body || {});
 
@@ -251,8 +255,38 @@ router.post("/", async (req, res) => {
 
     const datos = validacion.datos;
     const pool = await sql.connect();
-    const request = pool.request();
 
+    transaccion = new sql.Transaction(pool);
+    await transaccion.begin();
+
+    // Verificar y bloquear el mantenimiento asociado.
+    const mantenimientoResult = await new sql.Request(transaccion)
+      .input(
+        "id_mantenimiento",
+        sql.BigInt,
+        datos.idMantenimiento
+      )
+      .query(`
+        SELECT
+          m.id_mantenimiento,
+          m.id_activo,
+          a.numero_inventario
+        FROM dbo.SIS_MANTENIMIENTO m WITH (UPDLOCK, HOLDLOCK)
+        INNER JOIN dbo.SIS_ACTIVO a
+          ON a.id_activo = m.id_activo
+        WHERE m.id_mantenimiento = @id_mantenimiento;
+      `);
+
+    if (mantenimientoResult.recordset.length === 0) {
+      await transaccion.rollback();
+      transaccion = null;
+
+      return res.status(400).json({
+        mensaje: "El mantenimiento seleccionado no existe o no tiene un activo asociado.",
+      });
+    }
+
+    const request = new sql.Request(transaccion);
     await guardarGasto(request, datos);
 
     const resultado = await request.query(`
@@ -287,13 +321,30 @@ router.post("/", async (req, res) => {
       );
     `);
 
+    const idGasto = resultado.recordset[0].id_gasto;
+
+    await transaccion.commit();
+    transaccion = null;
+
     return res.status(201).json({
       mensaje: "Gasto registrado correctamente.",
-      id_gasto: resultado.recordset[0].id_gasto,
+      id_gasto: idGasto,
       importe_total: datos.importeTotal,
     });
   } catch (error) {
-    console.error("Error al registrar gasto:", error.message);
+    if (transaccion) {
+      try {
+        await transaccion.rollback();
+      } catch (errorRollback) {
+        console.error(
+          "Error al revertir transacción de gasto:",
+          errorRollback
+        );
+      }
+    }
+
+    console.error("Error al registrar gasto:", error);
+
     return res.status(500).json({
       mensaje: "Error al registrar el gasto.",
     });
@@ -302,6 +353,8 @@ router.post("/", async (req, res) => {
 
 // Actualizar gasto.
 router.put("/:id", async (req, res) => {
+  let transaccion = null;
+
   try {
     const id = Number(req.params.id);
 
@@ -321,7 +374,61 @@ router.put("/:id", async (req, res) => {
 
     const datos = validacion.datos;
     const pool = await sql.connect();
-    const request = pool.request();
+
+    transaccion = new sql.Transaction(pool);
+    await transaccion.begin();
+
+    // Bloquear y verificar el gasto que se actualizará.
+    const gastoAnterior = await new sql.Request(transaccion)
+      .input("id", sql.BigInt, id)
+      .query(`
+        SELECT
+          g.id_gasto,
+          g.id_mantenimiento,
+          m.id_activo
+        FROM dbo.SIS_GASTO_MANTENIMIENTO g WITH (UPDLOCK, HOLDLOCK)
+        INNER JOIN dbo.SIS_MANTENIMIENTO m
+          ON m.id_mantenimiento = g.id_mantenimiento
+        WHERE g.id_gasto = @id;
+      `);
+
+    if (gastoAnterior.recordset.length === 0) {
+      await transaccion.rollback();
+      transaccion = null;
+
+      return res.status(404).json({
+        mensaje: "No se encontró el gasto.",
+      });
+    }
+
+    // Verificar y bloquear el mantenimiento nuevo.
+    const mantenimientoResult = await new sql.Request(transaccion)
+      .input(
+        "id_mantenimiento",
+        sql.BigInt,
+        datos.idMantenimiento
+      )
+      .query(`
+        SELECT
+          m.id_mantenimiento,
+          m.id_activo,
+          a.numero_inventario
+        FROM dbo.SIS_MANTENIMIENTO m WITH (UPDLOCK, HOLDLOCK)
+        INNER JOIN dbo.SIS_ACTIVO a
+          ON a.id_activo = m.id_activo
+        WHERE m.id_mantenimiento = @id_mantenimiento;
+      `);
+
+    if (mantenimientoResult.recordset.length === 0) {
+      await transaccion.rollback();
+      transaccion = null;
+
+      return res.status(400).json({
+        mensaje: "El mantenimiento seleccionado no existe o no tiene un activo asociado.",
+      });
+    }
+
+    const request = new sql.Request(transaccion);
 
     request.input("id", sql.BigInt, id);
     await guardarGasto(request, datos);
@@ -347,17 +454,30 @@ router.put("/:id", async (req, res) => {
     `);
 
     if (!resultado.recordset[0].filas) {
-      return res.status(404).json({
-        mensaje: "No se encontró el gasto.",
-      });
+      throw new Error("No se pudo actualizar el gasto.");
     }
+
+    await transaccion.commit();
+    transaccion = null;
 
     return res.json({
       mensaje: "Gasto actualizado correctamente.",
       importe_total: datos.importeTotal,
     });
   } catch (error) {
-    console.error("Error al actualizar gasto:", error.message);
+    if (transaccion) {
+      try {
+        await transaccion.rollback();
+      } catch (errorRollback) {
+        console.error(
+          "Error al revertir transacción de gasto:",
+          errorRollback
+        );
+      }
+    }
+
+    console.error("Error al actualizar gasto:", error);
+
     return res.status(500).json({
       mensaje: "No fue posible actualizar el gasto.",
     });

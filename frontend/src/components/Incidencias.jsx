@@ -123,6 +123,53 @@ const iniciarAtencion = async (idIncidencia) => {
 
   // Cerrar una incidencia
 
+const cerrarIncidencia = async (idIncidencia) => {
+  const incidenciaActual = incidencias.find(
+    (incidencia) =>
+      String(incidencia.id_incidencia) === String(idIncidencia)
+  );
+
+  if (
+    !incidenciaActual ||
+    incidenciaActual.estado_incidencia !== "En proceso"
+  ) {
+    alert("Esta incidencia no está disponible para cerrarse.");
+    return;
+  }
+
+  const solucion = (incidenciaActual.solucion || "").trim();
+
+  if (!solucion) {
+    alert("Debes escribir la solución antes de cerrar la incidencia.");
+    return;
+  }
+
+  const confirmar = window.confirm(
+    "¿Estás seguro de que deseas cerrar esta incidencia?"
+  );
+
+  if (!confirmar) return;
+
+  try {
+    const respuesta = await actualizarIncidenciaAPI(idIncidencia, {
+      estado_incidencia: "Cerrada",
+      solucion,
+    });
+
+    setIncidencias((anteriores) =>
+      anteriores.map((incidencia) =>
+        String(incidencia.id_incidencia) === String(idIncidencia)
+          ? respuesta.incidencia
+          : incidencia
+      )
+    );
+
+    alert("La incidencia se cerró correctamente.");
+  } catch (error) {
+    console.error("Error al cerrar incidencia:", error);
+    alert(error.message || "No se pudo cerrar la incidencia.");
+  }
+};
 
   // Cancelar una incidencia
   const cancelarIncidencia = async (idIncidencia) => {

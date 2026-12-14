@@ -11,6 +11,10 @@ import "./ConfiguracionRed.css";
 const ESTADO_VIGENTE = "Vigente";
 const ESTADO_FINALIZADA = "Finalizada";
 
+// Obtener el identificador real del activo.
+const obtenerIdActivo = (equipo) =>
+  equipo?.id_activo ?? equipo?.id;
+
 function obtenerFechaInput(fecha) {
   if (!fecha) return "";
 
@@ -79,8 +83,24 @@ function ConfiguracionRed({
   const guardarConfiguracion = async (e) => {
     e.preventDefault();
 
-    if (!datosFormulario.id_activo) {
-      alert("Selecciona un activo tecnológico.");
+    const idActivo = Number(datosFormulario.id_activo);
+
+    if (
+      !datosFormulario.id_activo ||
+      !Number.isInteger(idActivo) ||
+      idActivo <= 0
+    ) {
+      alert("Selecciona un activo tecnológico válido.");
+      return;
+    }
+
+    const activoExiste = equipos.some(
+      (equipo) =>
+        Number(obtenerIdActivo(equipo)) === idActivo
+    );
+
+    if (!activoExiste) {
+      alert("El activo seleccionado no se encuentra disponible.");
       return;
     }
 
@@ -98,7 +118,10 @@ function ConfiguracionRed({
 
     const mac = datosFormulario.direccion_mac.trim();
 
-    if (mac && !/^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$/.test(mac)) {
+    if (
+      mac &&
+      !/^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$/.test(mac)
+    ) {
       alert("La dirección MAC no tiene un formato válido.");
       return;
     }
@@ -106,7 +129,7 @@ function ConfiguracionRed({
     try {
       const datos = {
         ...datosFormulario,
-        id_activo: Number(datosFormulario.id_activo),
+        id_activo: idActivo,
         direccion_ip: ip,
         direccion_mac: mac,
       };
@@ -217,11 +240,20 @@ function ConfiguracionRed({
             >
               <option value="">Selecciona un activo</option>
 
-              {equipos.map((equipo) => (
-                <option key={equipo.id} value={equipo.id}>
-                  {equipo.numero_inventario} - {equipo.marca} {equipo.modelo}
-                </option>
-              ))}
+              {equipos.map((equipo) => {
+                const idActivo = obtenerIdActivo(equipo);
+
+                if (idActivo === undefined || idActivo === null) {
+                  return null;
+                }
+
+                return (
+                  <option key={idActivo} value={idActivo}>
+                    {equipo.numero_inventario} - {equipo.marca || ""}{" "}
+                    {equipo.modelo || ""}
+                  </option>
+                );
+              })}
             </select>
           </div>
 
@@ -354,7 +386,8 @@ function ConfiguracionRed({
                 {configuraciones.map((configuracion) => {
                   const activo = equipos.find(
                     (equipo) =>
-                      String(equipo.id) === String(configuracion.id_activo)
+                      String(obtenerIdActivo(equipo)) ===
+                      String(configuracion.id_activo)
                   );
 
                   const vigente =
@@ -374,8 +407,14 @@ function ConfiguracionRed({
                       <td>{configuracion.nombre_host || "—"}</td>
                       <td>{configuracion.vlan || "—"}</td>
                       <td>{configuracion.dominio || "—"}</td>
-                      <td>{obtenerFechaInput(configuracion.fecha_inicio) || "—"}</td>
-                      <td>{obtenerFechaInput(configuracion.fecha_fin) || "—"}</td>
+
+                      <td>
+                        {obtenerFechaInput(configuracion.fecha_inicio) || "—"}
+                      </td>
+
+                      <td>
+                        {obtenerFechaInput(configuracion.fecha_fin) || "—"}
+                      </td>
 
                       <td>
                         <span

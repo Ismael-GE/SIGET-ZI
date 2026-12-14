@@ -3,9 +3,8 @@ const express = require("express");
 const router = express.Router();
 const { sql } = require("../config/database");
 
-// ============================================
 // CONSULTAR ASIGNACIONES
-// ============================================
+
 router.get("/", async (req, res) => {
     try {
         const pool = await sql.connect();
@@ -66,9 +65,8 @@ router.get("/", async (req, res) => {
 });
 
 
-// Consultar el historial de eventos para el Kardex.
+// CONSULTAR HISTORIAL DE EVENTOS PARA EL KARDEX
 
-// Consultar el historial de eventos para el Kardex.
 router.get("/kardex", async (req, res) => {
     try {
         const pool = await sql.connect();
@@ -116,9 +114,8 @@ router.get("/kardex", async (req, res) => {
 });
 
 
-// ============================================
 // REGISTRAR UNA NUEVA ASIGNACIÓN
-// ============================================
+
 router.post("/", async (req, res) => {
     const {
         id_activo,
@@ -164,10 +161,15 @@ router.post("/", async (req, res) => {
         const activo = await new sql.Request(transaction)
             .input("idActivo", sql.BigInt, id_activo)
             .query(`
-                SELECT a.id_activo,a.numero_inventario,a.id_estado_activo,
-                    e.nombre AS estado_activo,e.permite_asignacion
+                SELECT
+                    a.id_activo,
+                    a.numero_inventario,
+                    a.id_estado_activo,
+                    e.nombre AS estado_activo,
+                    e.permite_asignacion
                 FROM dbo.SIS_ACTIVO a WITH (UPDLOCK, HOLDLOCK)
-                INNER JOIN dbo.CAT_ESTADO_ACTIVO e ON e.id_estado_activo=a.id_estado_activo
+                INNER JOIN dbo.CAT_ESTADO_ACTIVO e
+                    ON e.id_estado_activo = a.id_estado_activo
                 WHERE a.id_activo = @idActivo;
             `);
 
@@ -176,21 +178,33 @@ router.post("/", async (req, res) => {
         }
 
         if (!activo.recordset[0].permite_asignacion) {
-            throw new Error(`El activo no permite asignaciones en su estado actual (${activo.recordset[0].estado_activo}).`);
+            throw new Error(
+                `El activo no permite asignaciones en su estado actual (${activo.recordset[0].estado_activo}).`
+            );
         }
 
         const estadoAsignado = await new sql.Request(transaction).query(`
-            SELECT TOP (1) id_estado_activo FROM dbo.CAT_ESTADO_ACTIVO
-            WHERE nombre=N'Asignado' AND habilitado=1;
+            SELECT TOP (1) id_estado_activo
+            FROM dbo.CAT_ESTADO_ACTIVO
+            WHERE nombre = N'Asignado'
+              AND habilitado = 1;
         `);
-        if (!estadoAsignado.recordset.length) throw new Error("Falta el estado habilitado 'Asignado' en CAT_ESTADO_ACTIVO.");
+
+        if (!estadoAsignado.recordset.length) {
+            throw new Error("Falta el estado habilitado 'Asignado' en CAT_ESTADO_ACTIVO.");
+        }
 
         const tipoEventoAsignacion = await new sql.Request(transaction).query(`
-            SELECT TOP (1) id_tipo_evento FROM dbo.CAT_TIPO_EVENTO
-            WHERE habilitado=1 AND (nombre=N'Asignación' OR nombre LIKE N'Asign%')
-            ORDER BY CASE WHEN nombre=N'Asignación' THEN 0 ELSE 1 END;
+            SELECT TOP (1) id_tipo_evento
+            FROM dbo.CAT_TIPO_EVENTO
+            WHERE habilitado = 1
+              AND (nombre = N'Asignación' OR nombre LIKE N'Asign%')
+            ORDER BY CASE WHEN nombre = N'Asignación' THEN 0 ELSE 1 END;
         `);
-        if (!tipoEventoAsignacion.recordset.length) throw new Error("Falta un tipo de evento habilitado para asignaciones en CAT_TIPO_EVENTO.");
+
+        if (!tipoEventoAsignacion.recordset.length) {
+            throw new Error("Falta un tipo de evento habilitado para asignaciones en CAT_TIPO_EVENTO.");
+        }
 
         // Verificar que el colaborador esté activo
         // y pertenezca al departamento seleccionado.
@@ -269,7 +283,11 @@ router.post("/", async (req, res) => {
         // Cambiar el estado del activo a Asignado.
         await new sql.Request(transaction)
             .input("idActivo", sql.BigInt, id_activo)
-            .input("estadoAsignado", sql.BigInt, estadoAsignado.recordset[0].id_estado_activo)
+            .input(
+                "estadoAsignado",
+                sql.BigInt,
+                estadoAsignado.recordset[0].id_estado_activo
+            )
             .query(`
                 UPDATE dbo.SIS_ACTIVO
                 SET id_estado_activo = @estadoAsignado
@@ -285,18 +303,26 @@ router.post("/", async (req, res) => {
             .join(" | ")
             .substring(0, 1000);
 
-        // Registrar el movimiento en el Kardex.
+        // Registrar el movimiento en Kardex.
+        // SYSDATETIME() obtiene la hora directamente de SQL Server.
         await new sql.Request(transaction)
             .input("idActivo", sql.BigInt, id_activo)
             .input("idUsuario", sql.BigInt, id_usuario_entrega)
-            .input("idTipoEvento", sql.BigInt, tipoEventoAsignacion.recordset[0].id_tipo_evento)
-            .input("fechaEvento", sql.DateTime2, new Date())
+            .input(
+                "idTipoEvento",
+                sql.BigInt,
+                tipoEventoAsignacion.recordset[0].id_tipo_evento
+            )
             .input(
                 "descripcion",
                 sql.NVarChar(1000),
                 `Asignación del activo ${activo.recordset[0].numero_inventario}`
             )
-            .input("estadoAnterior", sql.NVarChar(50), activo.recordset[0].estado_activo)
+            .input(
+                "estadoAnterior",
+                sql.NVarChar(50),
+                activo.recordset[0].estado_activo
+            )
             .input("estadoNuevo", sql.NVarChar(50), "Asignado")
             .input(
                 "observaciones",
@@ -318,7 +344,7 @@ router.post("/", async (req, res) => {
                     @idActivo,
                     @idTipoEvento,
                     @idUsuario,
-                    @fechaEvento,
+                    SYSDATETIME(),
                     @descripcion,
                     @estadoAnterior,
                     @estadoNuevo,
@@ -353,9 +379,9 @@ router.post("/", async (req, res) => {
     }
 });
 
-// ============================================
+
 // FINALIZAR O REASIGNAR UNA ASIGNACIÓN
-// ============================================
+
 router.patch("/:id/finalizar", async (req, res) => {
     const { id } = req.params;
 
@@ -439,7 +465,7 @@ router.patch("/:id/finalizar", async (req, res) => {
             );
         }
 
-        // Consultar y bloquear la asignación activa.
+        // Consultar la asignación activa.
         const asignacion = await new sql.Request(transaction)
             .input("idAsignacion", sql.BigInt, id)
             .query(`
@@ -491,8 +517,7 @@ router.patch("/:id/finalizar", async (req, res) => {
             }
         }
 
-        // En reasignación, consultar y validar al nuevo colaborador
-        // antes de cerrar la asignación anterior.
+        // En reasignación, validar al nuevo colaborador.
         let nuevo = null;
 
         if (esReasignacion) {
@@ -558,9 +583,8 @@ router.patch("/:id/finalizar", async (req, res) => {
             WHERE id_asignacion = @idAsignacion;
         `);
 
-        // ========================================
         // REASIGNACIÓN DIRECTA
-        // ========================================
+
         if (esReasignacion) {
             const registroNuevo = await new sql.Request(transaction)
                 .input("idActivo", sql.BigInt, actual.id_activo)
@@ -614,10 +638,16 @@ router.patch("/:id/finalizar", async (req, res) => {
 
             // Registrar el movimiento de reasignación en Kardex.
             const tipoEventoReasignacion = await new sql.Request(transaction).query(`
-                SELECT TOP (1) id_tipo_evento FROM dbo.CAT_TIPO_EVENTO
-                WHERE habilitado=1 AND nombre LIKE N'%reasign%';
+                SELECT TOP (1) id_tipo_evento
+                FROM dbo.CAT_TIPO_EVENTO
+                WHERE habilitado = 1
+                  AND nombre LIKE N'%reasign%';
             `);
-            if (!tipoEventoReasignacion.recordset.length) throw new Error("Falta un tipo de evento habilitado para reasignaciones en CAT_TIPO_EVENTO.");
+
+            if (!tipoEventoReasignacion.recordset.length) {
+                throw new Error("Falta un tipo de evento habilitado para reasignaciones en CAT_TIPO_EVENTO.");
+            }
+
             const detalleReasignacion = [
                 `Motivo: ${String(motivoFinalizacion).trim()}`,
                 observacionesFinalizacion
@@ -631,8 +661,11 @@ router.patch("/:id/finalizar", async (req, res) => {
             await new sql.Request(transaction)
                 .input("idActivo", sql.BigInt, actual.id_activo)
                 .input("idUsuario", sql.BigInt, id_usuario_entrega)
-                .input("idTipoEvento", sql.BigInt, tipoEventoReasignacion.recordset[0].id_tipo_evento)
-                .input("fecha", sql.DateTime2, new Date())
+                .input(
+                    "idTipoEvento",
+                    sql.BigInt,
+                    tipoEventoReasignacion.recordset[0].id_tipo_evento
+                )
                 .input(
                     "descripcion",
                     sql.NVarChar(1000),
@@ -670,7 +703,7 @@ router.patch("/:id/finalizar", async (req, res) => {
                         @idActivo,
                         @idTipoEvento,
                         @idUsuario,
-                        @fecha,
+                        SYSDATETIME(),
                         @descripcion,
                         N'Asignado',
                         N'Asignado',
@@ -688,39 +721,90 @@ router.patch("/:id/finalizar", async (req, res) => {
             });
         }
 
-        // ========================================
         // RECEPCIÓN FÍSICA POR TI
-        // ========================================
 
-        // Resolver el estado por nombre: el diccionario no fija IDs de catálogo.
-        const nombreEstado = condicionRecepcion === "Dañado" ? "En mantenimiento" : "Disponible";
+        const nombreEstado =
+            condicionRecepcion === "Dañado"
+                ? "En mantenimiento"
+                : "Disponible";
+
         const estadoNuevo = await new sql.Request(transaction)
             .input("nombre", sql.NVarChar(50), nombreEstado)
-            .query(`SELECT TOP (1) id_estado_activo FROM dbo.CAT_ESTADO_ACTIVO WHERE nombre=@nombre AND habilitado=1;`);
-        if (!estadoNuevo.recordset.length) throw new Error(`Falta el estado habilitado '${nombreEstado}' en CAT_ESTADO_ACTIVO.`);
+            .query(`
+                SELECT TOP (1) id_estado_activo
+                FROM dbo.CAT_ESTADO_ACTIVO
+                WHERE nombre = @nombre
+                  AND habilitado = 1;
+            `);
+
+        if (!estadoNuevo.recordset.length) {
+            throw new Error(`Falta el estado habilitado '${nombreEstado}' en CAT_ESTADO_ACTIVO.`);
+        }
+
         const nuevoEstado = estadoNuevo.recordset[0].id_estado_activo;
+
         await new sql.Request(transaction)
             .input("idActivo", sql.BigInt, actual.id_activo)
             .input("estado", sql.BigInt, nuevoEstado)
-            .query(`UPDATE dbo.SIS_ACTIVO SET id_estado_activo=@estado WHERE id_activo=@idActivo;`);
+            .query(`
+                UPDATE dbo.SIS_ACTIVO
+                SET id_estado_activo = @estado
+                WHERE id_activo = @idActivo;
+            `);
 
         const tipoEventoRecepcion = await new sql.Request(transaction).query(`
-            SELECT TOP (1) id_tipo_evento FROM dbo.CAT_TIPO_EVENTO
-            WHERE habilitado=1 AND (nombre LIKE N'%devol%' OR nombre LIKE N'%recep%');
+            SELECT TOP (1) id_tipo_evento
+            FROM dbo.CAT_TIPO_EVENTO
+            WHERE habilitado = 1
+              AND (nombre LIKE N'%devol%' OR nombre LIKE N'%recep%');
         `);
-        if (!tipoEventoRecepcion.recordset.length) throw new Error("Falta un tipo de evento habilitado para devolución/recepción en CAT_TIPO_EVENTO.");
+
+        if (!tipoEventoRecepcion.recordset.length) {
+            throw new Error("Falta un tipo de evento habilitado para devolución/recepción en CAT_TIPO_EVENTO.");
+        }
+
         await new sql.Request(transaction)
             .input("idActivo", sql.BigInt, actual.id_activo)
-            .input("idTipoEvento", sql.BigInt, tipoEventoRecepcion.recordset[0].id_tipo_evento)
+            .input(
+                "idTipoEvento",
+                sql.BigInt,
+                tipoEventoRecepcion.recordset[0].id_tipo_evento
+            )
             .input("idUsuario", sql.BigInt, id_usuario_recepcion)
-            .input("fecha", sql.DateTime2, new Date())
             .input("estadoAnterior", sql.NVarChar(50), "Asignado")
             .input("estadoNuevo", sql.NVarChar(50), nombreEstado)
-            .input("descripcion", sql.NVarChar(1000), `Recepción del activo ${actual.numero_inventario}`)
-            .input("observaciones", sql.NVarChar(1000), observacionesFinalizacion || null)
-            .query(`INSERT INTO dbo.SIS_EVENTO_ACTIVO
-              (id_activo,id_tipo_evento,id_usuario,fecha_evento,descripcion,estado_anterior,estado_nuevo,observaciones)
-              VALUES (@idActivo,@idTipoEvento,@idUsuario,@fecha,@descripcion,@estadoAnterior,@estadoNuevo,@observaciones);`);
+            .input(
+                "descripcion",
+                sql.NVarChar(1000),
+                `Recepción del activo ${actual.numero_inventario}`
+            )
+            .input(
+                "observaciones",
+                sql.NVarChar(1000),
+                observacionesFinalizacion || null
+            )
+            .query(`
+                INSERT INTO dbo.SIS_EVENTO_ACTIVO (
+                    id_activo,
+                    id_tipo_evento,
+                    id_usuario,
+                    fecha_evento,
+                    descripcion,
+                    estado_anterior,
+                    estado_nuevo,
+                    observaciones
+                )
+                VALUES (
+                    @idActivo,
+                    @idTipoEvento,
+                    @idUsuario,
+                    SYSDATETIME(),
+                    @descripcion,
+                    @estadoAnterior,
+                    @estadoNuevo,
+                    @observaciones
+                );
+            `);
 
         await transaction.commit();
 

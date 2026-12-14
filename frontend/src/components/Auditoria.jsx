@@ -9,7 +9,6 @@ function Auditoria({ registros = [] }) {
   );
   const [busqueda, setBusqueda] = useState("");
   const [filtroModulo, setFiltroModulo] = useState("Todos");
-  const [filtroResultado, setFiltroResultado] = useState("Todos");
   const [cargando, setCargando] = useState(false);
   const [errorActualizacion, setErrorActualizacion] = useState("");
 
@@ -46,6 +45,107 @@ function Auditoria({ registros = [] }) {
     }
   };
 
+  // Convierte las operaciones técnicas en actividades comprensibles.
+  const obtenerActividad = (registro) => {
+    const accionOriginal = String(registro.accion || "").trim();
+
+    if (!accionOriginal) return "Actividad registrada";
+
+    const metodo = accionOriginal
+      .match(/\b(POST|PUT|PATCH|DELETE|GET)\b/i)?.[0]
+      ?.toUpperCase();
+
+    const equivalencias = {
+      POST: "Registró",
+      PUT: "Modificó",
+      PATCH: "Actualizó",
+      DELETE: "Eliminó",
+      GET: "Consultó",
+    };
+
+    if (metodo && equivalencias[metodo]) {
+      return equivalencias[metodo];
+    }
+
+    const accionNormalizada = accionOriginal.toLowerCase();
+
+    if (
+      accionNormalizada.includes("insert") ||
+      accionNormalizada.includes("crear") ||
+      accionNormalizada.includes("registro") ||
+      accionNormalizada.includes("alta")
+    ) {
+      return "Registró";
+    }
+
+    if (
+      accionNormalizada.includes("update") ||
+      accionNormalizada.includes("editar") ||
+      accionNormalizada.includes("modific")
+    ) {
+      return "Modificó";
+    }
+
+    if (
+      accionNormalizada.includes("delete") ||
+      accionNormalizada.includes("elimin") ||
+      accionNormalizada.includes("baja")
+    ) {
+      return "Eliminó";
+    }
+
+    if (accionNormalizada.includes("consult")) {
+      return "Consultó";
+    }
+
+    // Conserva las acciones que ya estén expresadas en lenguaje claro.
+    if (
+      !accionOriginal.includes("/") &&
+      !accionOriginal.includes("\\")
+    ) {
+      return accionOriginal;
+    }
+
+    return "Realizó una operación";
+  };
+
+  // Evita mostrar rutas de API o métodos HTTP como descripción.
+  const obtenerDetalle = (registro) => {
+    const descripcion = String(registro.descripcion || "").trim();
+
+    const contieneRutaTecnica =
+      /\/api\/|https?:\/\/|^\s*(GET|POST|PUT|PATCH|DELETE)\b/i.test(
+        descripcion
+      );
+
+    const contieneSoloRuta =
+      /^\/[a-zA-Z0-9_./?=&%-]+$/.test(descripcion);
+
+    if (
+      descripcion &&
+      !contieneRutaTecnica &&
+      !contieneSoloRuta
+    ) {
+      return descripcion;
+    }
+
+    const modulo = registro.modulo || "el sistema";
+    const tabla = registro.tabla_afectada;
+    const idRegistro = registro.id_registro_afectado;
+
+    const partes = [];
+
+    if (tabla && idRegistro != null) {
+      partes.push(`Se afectó un registro de ${modulo} (registro número ${idRegistro}).`);
+    } else if (idRegistro != null) {
+      partes.push(`Se afectó el registro número ${idRegistro} del módulo ${modulo}.`);
+    } else {
+      partes.push(`Se realizó una actividad en el módulo ${modulo}.`);
+    }
+
+    return partes.join(" ");
+  };
+
   const modulos = useMemo(
     () => [
       "Todos",
@@ -58,34 +158,20 @@ function Auditoria({ registros = [] }) {
     [listaRegistros]
   );
 
-  const resultados = useMemo(
-    () => [
-      "Todos",
-      ...new Set(
-        listaRegistros
-          .map((registro) => registro.resultado)
-          .filter(Boolean)
-      ),
-    ],
-    [listaRegistros]
-  );
-
   const registrosFiltrados = useMemo(() => {
     const termino = busqueda.trim().toLowerCase();
 
     return listaRegistros.filter((registro) => {
+      const actividad = obtenerActividad(registro);
+      const detalle = obtenerDetalle(registro);
+
       const coincideBusqueda =
         !termino ||
         [
           registro.nombre_usuario,
-          registro.id_usuario,
           registro.modulo,
-          registro.accion,
-          registro.tabla_afectada,
-          registro.id_registro_afectado,
-          registro.descripcion,
-          registro.resultado,
-          registro.direccion_ip,
+          actividad,
+          detalle,
         ].some((valor) =>
           String(valor ?? "").toLowerCase().includes(termino)
         );
@@ -94,18 +180,9 @@ function Auditoria({ registros = [] }) {
         filtroModulo === "Todos" ||
         registro.modulo === filtroModulo;
 
-      const coincideResultado =
-        filtroResultado === "Todos" ||
-        registro.resultado === filtroResultado;
-
-      return coincideBusqueda && coincideModulo && coincideResultado;
+      return coincideBusqueda && coincideModulo;
     });
-  }, [
-    listaRegistros,
-    busqueda,
-    filtroModulo,
-    filtroResultado,
-  ]);
+  }, [listaRegistros, busqueda, filtroModulo]);
 
   const formatoFecha = (fecha) => {
     if (!fecha) return "Sin fecha";
@@ -125,7 +202,7 @@ function Auditoria({ registros = [] }) {
         <div>
           <h2>Auditoría</h2>
           <p>
-            Historial de actividades y operaciones realizadas
+            Historial de actividades realizadas por los usuarios
             en el sistema SIGET-ZI.
           </p>
           <span className="auditoria-alcance">
@@ -157,43 +234,30 @@ function Auditoria({ registros = [] }) {
 
       <div className="auditoria-resumen">
         <div className="auditoria-indicador">
-          <span>Total de registros</span>
+          <span>Total de actividades</span>
           <strong>{listaRegistros.length}</strong>
         </div>
 
         <div className="auditoria-indicador">
-          <span>Resultados correctos</span>
-          <strong>
-            {listaRegistros.filter(
-              (registro) =>
-                String(registro.resultado || "").toLowerCase() === "correcto"
-            ).length}
-          </strong>
+          <span>Módulos registrados</span>
+          <strong>{Math.max(modulos.length - 1, 0)}</strong>
         </div>
 
         <div className="auditoria-indicador">
-          <span>Resultados con error</span>
-          <strong>
-            {listaRegistros.filter(
-              (registro) =>
-                String(registro.resultado || "").toLowerCase() === "error"
-            ).length}
-          </strong>
-        </div>
-
-        <div className="auditoria-indicador">
-          <span>Registros mostrados</span>
+          <span>Actividades mostradas</span>
           <strong>{registrosFiltrados.length}</strong>
         </div>
       </div>
 
       <div className="auditoria-filtros">
         <div className="auditoria-busqueda">
-          <label htmlFor="auditoria-busqueda">Buscar actividad</label>
+          <label htmlFor="auditoria-busqueda">
+            Buscar actividad
+          </label>
           <input
             id="auditoria-busqueda"
             type="text"
-            placeholder="Usuario, acción, descripción, IP..."
+            placeholder="Usuario, módulo, actividad o detalle..."
             value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}
           />
@@ -214,28 +278,12 @@ function Auditoria({ registros = [] }) {
           </select>
         </div>
 
-        <div>
-          <label htmlFor="auditoria-resultado">Resultado</label>
-          <select
-            id="auditoria-resultado"
-            value={filtroResultado}
-            onChange={(e) => setFiltroResultado(e.target.value)}
-          >
-            {resultados.map((resultado) => (
-              <option key={resultado} value={resultado}>
-                {resultado}
-              </option>
-            ))}
-          </select>
-        </div>
-
         <button
           type="button"
           className="auditoria-limpiar"
           onClick={() => {
             setBusqueda("");
             setFiltroModulo("Todos");
-            setFiltroResultado("Todos");
           }}
         >
           Limpiar filtros
@@ -249,51 +297,40 @@ function Auditoria({ registros = [] }) {
               <th>Fecha y hora</th>
               <th>Usuario</th>
               <th>Módulo</th>
-              <th>Acción</th>
-              <th>Tabla / recurso</th>
-              <th>ID afectado</th>
-              <th>Descripción</th>
-              <th>Resultado</th>
-              <th>Dirección IP</th>
+              <th>Actividad realizada</th>
+              <th>Detalle de la actividad</th>
             </tr>
           </thead>
 
           <tbody>
             {registrosFiltrados.length > 0 ? (
-              registrosFiltrados.map((registro) => (
-                <tr key={registro.id_registro_actividad}>
+              registrosFiltrados.map((registro, indice) => (
+                <tr
+                  key={
+                    registro.id_registro_actividad ??
+                    `${registro.fecha_hora}-${indice}`
+                  }
+                >
                   <td>{formatoFecha(registro.fecha_hora)}</td>
+
                   <td>
-                    {registro.nombre_usuario ||
-                      registro.id_usuario ||
-                      "Sistema"}
+                    {registro.nombre_usuario || "Sistema"}
                   </td>
+
                   <td>{registro.modulo || "—"}</td>
-                  <td>{registro.accion || "—"}</td>
-                  <td>{registro.tabla_afectada || "—"}</td>
-                  <td>{registro.id_registro_afectado ?? "—"}</td>
-                  <td className="auditoria-descripcion">
-                    {registro.descripcion || "Sin descripción"}
-                  </td>
+
                   <td>
-                    <span
-                      className={`auditoria-resultado ${
-                        String(registro.resultado || "").toLowerCase() === "correcto"
-                          ? "auditoria-correcto"
-                          : String(registro.resultado || "").toLowerCase() === "error"
-                            ? "auditoria-error"
-                            : "auditoria-otro"
-                      }`}
-                    >
-                      {registro.resultado || "Sin resultado"}
-                    </span>
+                    {obtenerActividad(registro)}
                   </td>
-                  <td>{registro.direccion_ip || "—"}</td>
+
+                  <td className="auditoria-descripcion">
+                    {obtenerDetalle(registro)}
+                  </td>
                 </tr>
               ))
             ) : (
               <tr>
-                <td colSpan="9" className="auditoria-vacio">
+                <td colSpan="5" className="auditoria-vacio">
                   {listaRegistros.length === 0
                     ? "No hay registros de actividad disponibles."
                     : "No se encontraron actividades con los filtros seleccionados."}

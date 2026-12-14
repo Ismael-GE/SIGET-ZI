@@ -15,9 +15,9 @@ function Kardex({
   const [filtroTipo, setFiltroTipo] = useState("Todos");
   const [filtroActivo, setFiltroActivo] = useState("Todos");
 
-  // --------------------------------------------------
-  // 1. FUNCIONES PARA OBTENER Y NORMALIZAR INFORMACIÓN
-  // --------------------------------------------------
+  // ======================================================
+  // NORMALIZACIÓN DE DATOS
+  // ======================================================
 
   const obtenerNumeroInventario = (dato) =>
     dato?.equipoNumeroInventario ||
@@ -55,101 +55,107 @@ function Kardex({
     movimiento?.valor_nuevo ??
     "—";
 
-  // Formato para fechas sin hora.
+  const obtenerDescripcionMovimiento = (movimiento) => {
+    const descripcion =
+      movimiento?.descripcion ||
+      movimiento?.motivo ||
+      "";
+
+    return (
+      String(descripcion)
+        .replace(/\s*Registro:\s*\d+\.?\s*$/i, "")
+        .trim() || "—"
+    );
+  };
+
+  // Convierte fechas SQL sin aplicar desplazamientos de zona horaria.
+  const convertirFecha = (fecha) => {
+    if (!fecha) return null;
+
+    if (fecha instanceof Date) {
+      return Number.isNaN(fecha.getTime()) ? null : fecha;
+    }
+
+    const texto = String(fecha).trim();
+
+    const coincidencia = texto.match(
+      /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?)?$/
+    );
+
+    if (coincidencia) {
+      const [
+        ,
+        anio,
+        mes,
+        dia,
+        hora = "0",
+        minuto = "0",
+        segundo = "0",
+        milisegundos = "0",
+      ] = coincidencia;
+
+      const valor = new Date(
+        Number(anio),
+        Number(mes) - 1,
+        Number(dia),
+        Number(hora),
+        Number(minuto),
+        Number(segundo),
+        Number(milisegundos.slice(0, 3).padEnd(3, "0"))
+      );
+
+      return Number.isNaN(valor.getTime()) ? null : valor;
+    }
+
+    // Para fechas ISO con zona horaria explícita.
+    const valor = new Date(texto);
+
+    return Number.isNaN(valor.getTime()) ? null : valor;
+  };
+
+  const obtenerTiempo = (fecha) => {
+    const valor = convertirFecha(fecha);
+    return valor ? valor.getTime() : 0;
+  };
+
   const formatearFecha = (fecha) => {
     if (!fecha) return "—";
 
-    const texto = String(fecha);
+    const valor = convertirFecha(fecha);
 
-    const fechaTexto = texto.match(/^\d{4}-\d{2}-\d{2}/);
+    return valor
+      ? valor.toLocaleDateString("es-MX")
+      : String(fecha);
+  };
 
-    if (fechaTexto) {
-      const valor = new Date(`${fechaTexto[0]}T12:00:00`);
+  const formatearFechaHora = (fecha) => {
+    if (!fecha) return "—";
 
-      if (Number.isNaN(valor.getTime())) return texto;
+    const valor = convertirFecha(fecha);
 
+    if (!valor) return String(fecha);
+
+    const texto = String(fecha).trim();
+
+    const esFechaSinHora =
+      /^\d{4}-\d{2}-\d{2}$/.test(texto) ||
+      /^\d{4}-\d{2}-\d{2}[ T]00:00:00(?:\.0+)?(?:Z|[+-]00:00)?$/i.test(
+        texto
+      );
+
+    if (esFechaSinHora) {
       return valor.toLocaleDateString("es-MX");
     }
 
-    const valor = new Date(fecha);
-
-    if (Number.isNaN(valor.getTime())) return texto;
-
-    return valor.toLocaleDateString("es-MX");
+    return valor.toLocaleString("es-MX", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    });
   };
-
-
-const formatearFechaHora = (fecha) => {
-  if (!fecha) return "—";
-
-  const texto = String(fecha).trim();
-
-  // Identificar fechas que no tienen una hora real.
-  const esFechaSinHora =
-    /^\d{4}-\d{2}-\d{2}$/.test(texto) ||
-    /^\d{4}-\d{2}-\d{2}[ T]00:00:00(?:\.0+)?(?:Z|[+-]00:00)?$/i.test(texto);
-
-  if (esFechaSinHora) {
-    const partes = texto.slice(0, 10).split("-");
-    const valor = new Date(
-      Number(partes[0]),
-      Number(partes[1]) - 1,
-      Number(partes[2])
-    );
-
-    if (Number.isNaN(valor.getTime())) return texto;
-
-    return valor.toLocaleDateString("es-MX");
-  }
-
-  // Interpretar las fechas de SQL Server como hora local,
-  // sin aplicar una conversión de zona horaria.
-  const coincidencia = texto.match(
-    /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/
-  );
-
-  let valor;
-
-  if (coincidencia) {
-    const [, anio, mes, dia, hora, minuto, segundo = "0"] =
-      coincidencia;
-
-    valor = new Date(
-      Number(anio),
-      Number(mes) - 1,
-      Number(dia),
-      Number(hora),
-      Number(minuto),
-      Number(segundo)
-    );
-  } else {
-    valor = new Date(texto);
-  }
-
-  if (Number.isNaN(valor.getTime())) return texto;
-
-  return valor.toLocaleString("es-MX", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: true,
-  });
-};
-
-const obtenerDescripcionMovimiento = (movimiento) => {
-  const descripcion =
-    movimiento?.descripcion || movimiento?.motivo || "";
-
-  return (
-    String(descripcion)
-      .replace(/\s*Registro:\s*\d+\.?\s*$/i, "")
-      .trim() || "—"
-  );
-};
-
-
 
   const formatearMoneda = (cantidad, moneda = "MXN") => {
     if (
@@ -160,10 +166,21 @@ const obtenerDescripcionMovimiento = (movimiento) => {
       return "—";
     }
 
-    return new Intl.NumberFormat("es-MX", {
-      style: "currency",
-      currency: moneda || "MXN",
-    }).format(Number(cantidad) || 0);
+    const valor = Number(cantidad);
+
+    if (!Number.isFinite(valor)) return "—";
+
+    try {
+      return new Intl.NumberFormat("es-MX", {
+        style: "currency",
+        currency: moneda || "MXN",
+      }).format(valor);
+    } catch {
+      return new Intl.NumberFormat("es-MX", {
+        style: "currency",
+        currency: "MXN",
+      }).format(valor);
+    }
   };
 
   const obtenerNombreActivo = (activo) =>
@@ -171,80 +188,74 @@ const obtenerDescripcionMovimiento = (movimiento) => {
       activo?.marca || "Sin marca"
     } ${activo?.modelo || ""}`.trim();
 
-  // Identificar correctamente los registros pertenecientes
-  // al activo seleccionado.
+  // ======================================================
+  // RELACIÓN DE REGISTROS CON EL ACTIVO
+  // ======================================================
+
   const perteneceAlActivo = (registro, activo) => {
     if (!registro || !activo) return false;
 
     const idRegistro = obtenerIdActivo(registro);
     const idActivo = obtenerIdActivo(activo);
 
-    if (
-      idRegistro != null &&
-      idActivo != null &&
-      String(idRegistro) === String(idActivo)
-    ) {
-      return true;
+    if (idRegistro != null && idActivo != null) {
+      return String(idRegistro) === String(idActivo);
     }
 
-    const numerosRegistro = [
-      registro.numero_inventario,
-      registro.numeroInventario,
-      registro.equipoNumeroInventario,
-    ].filter(Boolean);
+    const numeroRegistro =
+      obtenerNumeroInventario(registro);
 
-    const numeroActivo = obtenerNumeroInventario(activo);
+    const numeroActivo =
+      obtenerNumeroInventario(activo);
 
-    return numerosRegistro.some(
-      (numero) =>
-        String(numero).trim().toLowerCase() ===
-        String(numeroActivo).trim().toLowerCase()
+    // Evita relacionar registros cuando ambos números están vacíos.
+    if (!numeroRegistro || !numeroActivo) return false;
+
+    return (
+      String(numeroRegistro).trim().toLowerCase() ===
+      String(numeroActivo).trim().toLowerCase()
     );
   };
 
-  // Obtener asignaciones del activo.
   const obtenerAsignaciones = (activo) =>
     asignaciones
       .filter((registro) => perteneceAlActivo(registro, activo))
       .sort(
         (a, b) =>
-          new Date(b.fechaAsignacion || 0) -
-          new Date(a.fechaAsignacion || 0)
+          obtenerTiempo(b.fechaAsignacion) -
+          obtenerTiempo(a.fechaAsignacion)
       );
 
-  // Obtener mantenimientos del activo.
   const obtenerMantenimientos = (activo) =>
     mantenimientos
       .filter((registro) => perteneceAlActivo(registro, activo))
       .sort(
         (a, b) =>
-          new Date(b.fechaIngreso || b.fecha_solicitud || 0) -
-          new Date(a.fechaIngreso || a.fecha_solicitud || 0)
+          obtenerTiempo(b.fechaIngreso || b.fecha_solicitud) -
+          obtenerTiempo(a.fechaIngreso || a.fecha_solicitud)
       );
 
-  // Obtener incidencias del activo.
   const obtenerIncidencias = (activo) =>
     incidencias
       .filter((registro) => perteneceAlActivo(registro, activo))
       .sort(
         (a, b) =>
-          new Date(b.fecha_reporte || 0) -
-          new Date(a.fecha_reporte || 0)
+          obtenerTiempo(b.fecha_reporte) -
+          obtenerTiempo(a.fecha_reporte)
       );
 
-  // Obtener movimientos del activo.
   const obtenerMovimientos = (activo) =>
     movimientosKardex
       .filter((registro) => perteneceAlActivo(registro, activo))
       .sort(
         (a, b) =>
-          new Date(obtenerFechaMovimiento(b) || 0) -
-          new Date(obtenerFechaMovimiento(a) || 0)
+          obtenerTiempo(obtenerFechaMovimiento(b)) -
+          obtenerTiempo(obtenerFechaMovimiento(a))
       );
 
-  // --------------------------------------------------
-  // 2. FILTROS Y CONSULTA DEL EXPEDIENTE
-  // --------------------------------------------------
+  // ======================================================
+  // FILTROS Y EXPEDIENTE
+  // ======================================================
 
   const activosDisponibles = useMemo(
     () =>
@@ -312,22 +323,22 @@ const obtenerDescripcionMovimiento = (movimiento) => {
           movimiento.estadoNuevo,
         ];
 
-        const coincideBusqueda = datos.some((dato) =>
-          String(dato ?? "").toLowerCase().includes(texto)
-        );
+        const coincideBusqueda =
+          !texto ||
+          datos.some((dato) =>
+            String(dato ?? "")
+              .toLowerCase()
+              .includes(texto)
+          );
 
         return coincideTipo && coincideBusqueda;
       })
       .sort(
         (a, b) =>
-          new Date(obtenerFechaMovimiento(b) || 0) -
-          new Date(obtenerFechaMovimiento(a) || 0)
+          obtenerTiempo(obtenerFechaMovimiento(b)) -
+          obtenerTiempo(obtenerFechaMovimiento(a))
       );
-  }, [
-    movimientosDelActivo,
-    busqueda,
-    filtroTipo,
-  ]);
+  }, [movimientosDelActivo, busqueda, filtroTipo]);
 
   const asignacionesConsultadas = activoSeleccionado
     ? obtenerAsignaciones(activoSeleccionado)
@@ -347,9 +358,9 @@ const obtenerDescripcionMovimiento = (movimiento) => {
     0
   );
 
-  // --------------------------------------------------
-  // 3. GENERACIÓN DEL PDF
-  // --------------------------------------------------
+  // ======================================================
+  // GENERACIÓN DEL PDF
+  // ======================================================
 
   const descargarPDF = () => {
     if (equipos.length === 0) {
@@ -364,7 +375,9 @@ const obtenerDescripcionMovimiento = (movimiento) => {
       : activosDisponibles;
 
     if (activosParaPDF.length === 0) {
-      alert("No se encontraron activos para generar el PDF.");
+      alert(
+        "No se encontraron activos con número de inventario para generar el PDF."
+      );
       return;
     }
 
@@ -377,8 +390,8 @@ const obtenerDescripcionMovimiento = (movimiento) => {
 
       const ancho = documento.internal.pageSize.getWidth();
       const alto = documento.internal.pageSize.getHeight();
-
       const margen = 14;
+
       let primeraPagina = true;
 
       const agregarEncabezado = (activo) => {
@@ -416,10 +429,9 @@ const obtenerDescripcionMovimiento = (movimiento) => {
       };
 
       const agregarSeccion = (titulo, datos, columnas) => {
-        let posicionY =
-          documento.lastAutoTable?.finalY
-            ? documento.lastAutoTable.finalY + 10
-            : 42;
+        let posicionY = documento.lastAutoTable?.finalY
+          ? documento.lastAutoTable.finalY + 10
+          : 42;
 
         if (posicionY > alto - 35) {
           documento.addPage();
@@ -479,9 +491,12 @@ const obtenerDescripcionMovimiento = (movimiento) => {
 
         agregarEncabezado(activo);
 
-        // FICHA GENERAL
+        // 1. FICHA GENERAL
         const ficha = [
-          ["Número de inventario", obtenerNumeroInventario(activo)],
+          [
+            "Número de inventario",
+            obtenerNumeroInventario(activo),
+          ],
           [
             "Tipo de activo",
             activo.tipo_activo || activo.id_tipo_activo,
@@ -494,8 +509,8 @@ const obtenerDescripcionMovimiento = (movimiento) => {
           ["Modelo", activo.modelo],
           ["Número de serie", activo.numero_serie],
           [
-            "Proveedor de adquisición",
-            activo.id_proveedor_adquisicion,
+         "Proveedor de adquisición",
+         activo.proveedor || "Sin proveedor",
           ],
           [
             "Fecha de adquisición",
@@ -527,7 +542,7 @@ const obtenerDescripcionMovimiento = (movimiento) => {
           ["Dato", "Información"]
         );
 
-        // ASIGNACIONES
+        // 2. ASIGNACIONES
         const asignacionesActivo = obtenerAsignaciones(activo);
 
         const filasAsignaciones = asignacionesActivo.map(
@@ -564,8 +579,9 @@ const obtenerDescripcionMovimiento = (movimiento) => {
           ]
         );
 
-        // MANTENIMIENTOS
-        const mantenimientosActivo = obtenerMantenimientos(activo);
+        // 3. MANTENIMIENTOS
+        const mantenimientosActivo =
+          obtenerMantenimientos(activo);
 
         const filasMantenimientos = mantenimientosActivo.map(
           (registro) => [
@@ -603,7 +619,7 @@ const obtenerDescripcionMovimiento = (movimiento) => {
           ]
         );
 
-        // INCIDENCIAS
+        // 4. INCIDENCIAS
         const incidenciasActivo = obtenerIncidencias(activo);
 
         const filasIncidencias = incidenciasActivo.map(
@@ -632,7 +648,9 @@ const obtenerDescripcionMovimiento = (movimiento) => {
           ]
         );
 
-        // MOVIMIENTOS DEL KARDEX
+        // 5. CRONOLOGÍA CENTRAL
+        // La fuente es movimientosKardex (SIS_EVENTO_ACTIVO).
+        // No se agregan aquí las otras colecciones para evitar duplicados.
         const movimientosActivo = obtenerMovimientos(activo);
 
         const filasMovimientos = movimientosActivo.map(
@@ -653,7 +671,7 @@ const obtenerDescripcionMovimiento = (movimiento) => {
             movimiento.estado_nuevo ||
               movimiento.estadoNuevo ||
               "—",
-           obtenerDescripcionMovimiento(movimiento),
+            obtenerDescripcionMovimiento(movimiento),
             movimiento.observaciones || "—",
           ]
         );
@@ -672,34 +690,6 @@ const obtenerDescripcionMovimiento = (movimiento) => {
             "Descripción",
             "Observaciones",
           ]
-        );
-
-        // SECCIONES PENDIENTES DE CONECTAR
-        agregarSeccion(
-          "6. INFORMACIÓN PENDIENTE DE INTEGRACIÓN",
-          [
-            [
-              "Garantías",
-              "Pendiente de integrar SIS_GARANTIA_ACTIVO",
-            ],
-            [
-              "Componentes",
-              "Pendiente de integrar SIS_COMPONENTE_ACTIVO",
-            ],
-            [
-              "Configuración de red",
-              "Pendiente de integrar SIS_CONFIGURACION_RED",
-            ],
-            [
-              "Software instalado",
-              "Pendiente de integrar SIS_INSTALACION_SOFTWARE",
-            ],
-            [
-              "Gastos desglosados",
-              "Pendiente de integrar DET_GASTO_MANTENIMIENTO",
-            ],
-          ],
-          ["Sección", "Origen de los datos"]
         );
 
         // FIRMAS
@@ -776,9 +766,9 @@ const obtenerDescripcionMovimiento = (movimiento) => {
     }
   };
 
-  // --------------------------------------------------
-  // 4. INTERFAZ DEL KARDEX
-  // --------------------------------------------------
+  // ======================================================
+  // INTERFAZ
+  // ======================================================
 
   return (
     <section className="kardex-container">
@@ -823,7 +813,7 @@ const obtenerDescripcionMovimiento = (movimiento) => {
         </article>
       </div>
 
-      {/* SELECTOR DE ACTIVO Y FILTROS */}
+      {/* FILTROS */}
       <div className="kardex-filtros">
         <select
           value={filtroActivo}
@@ -837,9 +827,13 @@ const obtenerDescripcionMovimiento = (movimiento) => {
             Consultar todos los activos
           </option>
 
-          {activosDisponibles.map((activo) => (
+          {activosDisponibles.map((activo, indice) => (
             <option
-              key={obtenerIdActivo(activo)}
+              key={
+                obtenerIdActivo(activo) ??
+                obtenerNumeroInventario(activo) ??
+                indice
+              }
               value={obtenerIdActivo(activo)}
             >
               {obtenerNombreActivo(activo)}
@@ -912,8 +906,8 @@ const obtenerDescripcionMovimiento = (movimiento) => {
               </p>
 
               <p>
-                <strong>Proveedor:</strong>{" "}
-                {activoSeleccionado.id_proveedor_adquisicion || "—"}
+              <strong>Proveedor:</strong>{" "}
+              {activoSeleccionado.proveedor || "Sin proveedor"}
               </p>
 
               <p>
@@ -958,7 +952,7 @@ const obtenerDescripcionMovimiento = (movimiento) => {
             </div>
           </div>
 
-          {/* RESUMEN DE RELACIONES */}
+          {/* RESUMEN */}
           <div className="kardex-resumen">
             <article className="summary-card">
               <h3>{asignacionesConsultadas.length}</h3>
@@ -1009,23 +1003,25 @@ const obtenerDescripcionMovimiento = (movimiento) => {
                   </thead>
 
                   <tbody>
-                    {asignacionesConsultadas.map((registro) => (
-                      <tr key={registro.id}>
-                        <td>
-                          {formatearFecha(registro.fechaAsignacion)}
-                        </td>
-                        <td>{registro.colaborador || "—"}</td>
-                        <td>{registro.departamento || "—"}</td>
-                        <td>{registro.ubicacion || "—"}</td>
-                        <td>{registro.estadoAsignacion || "—"}</td>
-                        <td>{registro.usuarioEntrega || "—"}</td>
-                        <td>{registro.usuarioRecepcion || "—"}</td>
-                        <td>{registro.condicionEntrega || "—"}</td>
-                        <td>
-                          {formatearFecha(registro.fechaFinalizacion)}
-                        </td>
-                      </tr>
-                    ))}
+                    {asignacionesConsultadas.map(
+                      (registro, indice) => (
+                        <tr key={registro.id ?? indice}>
+                          <td>
+                            {formatearFecha(registro.fechaAsignacion)}
+                          </td>
+                          <td>{registro.colaborador || "—"}</td>
+                          <td>{registro.departamento || "—"}</td>
+                          <td>{registro.ubicacion || "—"}</td>
+                          <td>{registro.estadoAsignacion || "—"}</td>
+                          <td>{registro.usuarioEntrega || "—"}</td>
+                          <td>{registro.usuarioRecepcion || "—"}</td>
+                          <td>{registro.condicionEntrega || "—"}</td>
+                          <td>
+                            {formatearFecha(registro.fechaFinalizacion)}
+                          </td>
+                        </tr>
+                      )
+                    )}
                   </tbody>
                 </table>
               </div>
@@ -1056,21 +1052,33 @@ const obtenerDescripcionMovimiento = (movimiento) => {
                   </thead>
 
                   <tbody>
-                    {mantenimientosConsultados.map((registro) => (
-                      <tr key={registro.id}>
-                        <td>{registro.tipoMantenimiento || "—"}</td>
-                        <td>
-                          {formatearFecha(registro.fechaIngreso)}
-                        </td>
-                        <td>{registro.tecnicoResponsable || "—"}</td>
-                        <td>{registro.descripcion || "—"}</td>
-                        <td>{registro.estadoMantenimiento || "—"}</td>
-                        <td>
-                          {formatearFecha(registro.fechaFinalizacion)}
-                        </td>
-                        <td>{formatearMoneda(registro.costoFinal)}</td>
-                      </tr>
-                    ))}
+                    {mantenimientosConsultados.map(
+                      (registro, indice) => (
+                        <tr key={registro.id ?? indice}>
+                          <td>
+                            {registro.tipoMantenimiento || "—"}
+                          </td>
+                          <td>
+                            {formatearFecha(registro.fechaIngreso)}
+                          </td>
+                          <td>
+                            {registro.tecnicoResponsable || "—"}
+                          </td>
+                          <td>{registro.descripcion || "—"}</td>
+                          <td>
+                            {registro.estadoMantenimiento || "—"}
+                          </td>
+                          <td>
+                            {formatearFecha(
+                              registro.fechaFinalizacion
+                            )}
+                          </td>
+                          <td>
+                            {formatearMoneda(registro.costoFinal)}
+                          </td>
+                        </tr>
+                      )
+                    )}
                   </tbody>
                 </table>
               </div>
@@ -1101,23 +1109,25 @@ const obtenerDescripcionMovimiento = (movimiento) => {
                   </thead>
 
                   <tbody>
-                    {incidenciasConsultadas.map((incidencia) => (
-                      <tr key={incidencia.id}>
-                        <td>
-                          {formatearFecha(incidencia.fecha_reporte)}
-                        </td>
-                        <td>{incidencia.titulo || "—"}</td>
-                        <td>{incidencia.descripcion || "—"}</td>
-                        <td>{incidencia.prioridad || "—"}</td>
-                        <td>
-                          {incidencia.estado_incidencia || "—"}
-                        </td>
-                        <td>{incidencia.solucion || "—"}</td>
-                        <td>
-                          {formatearFecha(incidencia.fecha_cierre)}
-                        </td>
-                      </tr>
-                    ))}
+                    {incidenciasConsultadas.map(
+                      (incidencia, indice) => (
+                        <tr key={incidencia.id ?? indice}>
+                          <td>
+                            {formatearFecha(incidencia.fecha_reporte)}
+                          </td>
+                          <td>{incidencia.titulo || "—"}</td>
+                          <td>{incidencia.descripcion || "—"}</td>
+                          <td>{incidencia.prioridad || "—"}</td>
+                          <td>
+                            {incidencia.estado_incidencia || "—"}
+                          </td>
+                          <td>{incidencia.solucion || "—"}</td>
+                          <td>
+                            {formatearFecha(incidencia.fecha_cierre)}
+                          </td>
+                        </tr>
+                      )
+                    )}
                   </tbody>
                 </table>
               </div>
@@ -1163,58 +1173,60 @@ const obtenerDescripcionMovimiento = (movimiento) => {
               </thead>
 
               <tbody>
-                {movimientosFiltrados.map((movimiento, indice) => (
-                  <tr
-                    key={
-                      movimiento.id_evento ??
-                      movimiento.id ??
-                      indice
-                    }
-                  >
-                    <td>
-                      {formatearFechaHora(
-                        obtenerFechaMovimiento(movimiento)
-                      )}
-                    </td>
+                {movimientosFiltrados.map(
+                  (movimiento, indice) => (
+                    <tr
+                      key={
+                        movimiento.id_evento ??
+                        movimiento.id ??
+                        indice
+                      }
+                    >
+                      <td>
+                        {formatearFechaHora(
+                          obtenerFechaMovimiento(movimiento)
+                        )}
+                      </td>
 
-                    <td>
-                      {obtenerNumeroInventario(movimiento) || "—"}
-                    </td>
+                      <td>
+                        {obtenerNumeroInventario(movimiento) || "—"}
+                      </td>
 
-                    <td>
-                      {obtenerTipoMovimiento(movimiento)}
-                    </td>
+                      <td>
+                        {obtenerTipoMovimiento(movimiento)}
+                      </td>
 
-                    <td>{obtenerValorAnterior(movimiento)}</td>
+                      <td>{obtenerValorAnterior(movimiento)}</td>
 
-                    <td>{obtenerValorNuevo(movimiento)}</td>
+                      <td>{obtenerValorNuevo(movimiento)}</td>
 
-                    <td>
-                      {movimiento.usuarioRegistro ||
-                        movimiento.usuario ||
-                        movimiento.id_usuario ||
-                        "—"}
-                    </td>
+                      <td>
+                        {movimiento.usuarioRegistro ||
+                          movimiento.usuario ||
+                          movimiento.id_usuario ||
+                          "—"}
+                      </td>
 
-                    <td>
-                      {movimiento.estado_anterior ??
-                        movimiento.estadoAnterior ??
-                        "—"}
-                    </td>
+                      <td>
+                        {movimiento.estado_anterior ??
+                          movimiento.estadoAnterior ??
+                          "—"}
+                      </td>
 
-                    <td>
-                      {movimiento.estado_nuevo ??
-                        movimiento.estadoNuevo ??
-                        "—"}
-                    </td>
+                      <td>
+                        {movimiento.estado_nuevo ??
+                          movimiento.estadoNuevo ??
+                          "—"}
+                      </td>
 
-                    <td>
+                      <td>
                         {obtenerDescripcionMovimiento(movimiento)}
-                    </td>
+                      </td>
 
-                    <td>{movimiento.observaciones || "—"}</td>
-                  </tr>
-                ))}
+                      <td>{movimiento.observaciones || "—"}</td>
+                    </tr>
+                  )
+                )}
               </tbody>
             </table>
           </div>

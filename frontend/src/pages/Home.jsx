@@ -208,6 +208,7 @@ function Home({ usuario, onLogout }) {
       setDireccionesInventario(datosDirecciones);
       setDepartamentosInventario(datosDepartamentos);
       setSedesInventario(datosSedes);
+      console.log("SEDES RECIBIDAS:", datosSedes);
       setUbicacionesInventario(datosUbicaciones);
       setProveedores(datosProveedores);
       setGarantias(datosGarantias);
@@ -769,20 +770,34 @@ function Home({ usuario, onLogout }) {
             setComponentes={setComponentes}
             tiposComponentes={tiposComponentes}
           />
-        ) : vista === "categorias" ? (
-          <Categorias
-            categorias={categorias}
-            setCategorias={setCategorias}
-          />
-        ) : vista === "instalacionesSoftware" ? (
-          <InstalacionesSoftware
-            equipos={equipos}
-            instalaciones={instalacionesSoftware}
-            setInstalaciones={setInstalacionesSoftware}
-            licencias={licenciasSoftware}
-            setLicencias={setLicenciasSoftware}
-            setMovimientosKardex={setMovimientosKardex}
-          />
+       ) : vista === "categorias" ? (
+        <Categorias
+        categorias={categorias}
+        setCategorias={setCategorias}
+        />
+       ) : vista === "asignaciones" ? (
+      <Asignaciones
+      equipos={equipos}
+      setEquipos={setEquipos}
+      asignaciones={asignaciones}
+      setAsignaciones={setAsignaciones}
+      movimientosKardex={movimientosKardex}
+      setMovimientosKardex={setMovimientosKardex}
+      departamentosInventario={departamentosInventario}
+      ubicacionesInventario={ubicacionesInventario}
+      colaboradores={colaboradores}
+      proveedores={proveedores}
+      usuario={usuario}
+     /> 
+      ) : vista === "instalacionesSoftware" ? (
+      <InstalacionesSoftware
+      equipos={equipos}
+      instalaciones={instalacionesSoftware}
+      setInstalaciones={setInstalacionesSoftware}
+      licencias={licenciasSoftware}
+      setLicencias={setLicenciasSoftware}
+      setMovimientosKardex={setMovimientosKardex}
+      />
         ) : vista === "softwareLicencias" ? (
           <SoftwareLicencias
             equipos={equipos}

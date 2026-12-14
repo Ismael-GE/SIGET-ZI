@@ -4,6 +4,86 @@ const router = express.Router();
 
 const { sql } = require("../config/database");
 
+// TIPOS DE EVENTO DEL CATÁLOGO
+const EVENTOS = {
+    ALTA: 1,
+    ACTUALIZACION: 18,
+    CAMBIO_ESTADO: 19,
+    BAJA: 10
+};
+
+// REGISTRAR MOVIMIENTO EN KARDEX
+async function registrarEvento(transaction, datos) {
+    const {
+        idActivo,
+        idTipoEvento,
+        idUsuario,
+        descripcion,
+        estadoAnterior = null,
+        estadoNuevo = null,
+        observaciones = null
+    } = datos;
+
+    await new sql.Request(transaction)
+        .input("idActivo", sql.BigInt, idActivo)
+        .input("idTipoEvento", sql.BigInt, idTipoEvento)
+        .input("idUsuario", sql.BigInt, idUsuario)
+        .input("fechaEvento", sql.DateTime2, new Date())
+        .input("descripcion", sql.NVarChar(1000), descripcion)
+        .input("estadoAnterior", sql.NVarChar(50), estadoAnterior)
+        .input("estadoNuevo", sql.NVarChar(50), estadoNuevo)
+        .input("observaciones", sql.NVarChar(1000), observaciones)
+        .query(`
+            INSERT INTO dbo.SIS_EVENTO_ACTIVO (
+                id_activo,
+                id_tipo_evento,
+                id_usuario,
+                fecha_evento,
+                descripcion,
+                estado_anterior,
+                estado_nuevo,
+                observaciones
+            )
+            VALUES (
+                @idActivo,
+                @idTipoEvento,
+                @idUsuario,
+                @fechaEvento,
+                @descripcion,
+                @estadoAnterior,
+                @estadoNuevo,
+                @observaciones
+            );
+        `);
+}
+
+// NORMALIZAR VALORES PARA COMPARAR CAMBIOS
+function normalizar(valor) {
+    if (valor === null || valor === undefined || valor === "") {
+        return null;
+    }
+
+    if (valor instanceof Date) {
+        return valor.toISOString().slice(0, 10);
+    }
+
+    if (typeof valor === "string") {
+        const texto = valor.trim();
+
+        if (/^\d{4}-\d{2}-\d{2}T/.test(texto)) {
+            return texto.slice(0, 10);
+        }
+
+        return texto === "" ? null : texto;
+    }
+
+    return valor;
+}
+
+function cambio(anterior, nuevo) {
+    return normalizar(anterior) !== normalizar(nuevo);
+}
+
 // CONSULTAR CATÁLOGOS DE ACTIVOS
 router.get("/catalogos", async (req, res) => {
     try {
@@ -72,7 +152,6 @@ router.get("/", async (req, res) => {
                 a.observaciones,
                 a.fecha_creacion,
                 a.fecha_actualizacion,
-
                 d.tipo_equipo,
                 d.sistema_operativo,
                 d.procesador,
@@ -94,21 +173,15 @@ router.get("/", async (req, res) => {
                 d.tipo_conexion_red,
                 d.estandar_wifi,
                 d.firmware
-
             FROM dbo.SIS_ACTIVO a
-
             INNER JOIN dbo.CAT_TIPO_ACTIVO t
                 ON a.id_tipo_activo = t.id_tipo_activo
-
             INNER JOIN dbo.CAT_ESTADO_ACTIVO e
                 ON a.id_estado_activo = e.id_estado_activo
-
             LEFT JOIN dbo.SIS_PROVEEDOR p
                 ON a.id_proveedor_adquisicion = p.id_proveedor
-
             LEFT JOIN dbo.SIS_DETALLE_TECNICO_ACTIVO d
                 ON a.id_activo = d.id_activo
-
             ORDER BY a.id_activo DESC;
         `);
 
@@ -128,6 +201,8 @@ router.get("/", async (req, res) => {
 
 // REGISTRAR UN NUEVO ACTIVO
 router.post("/", async (req, res) => {
+    const transaction = null;
+
     try {
         const {
             id_tipo_activo,
@@ -145,8 +220,6 @@ router.post("/", async (req, res) => {
             costo_adquisicion,
             moneda,
             motivo_baja,
-
-            // DATOS TÉCNICOS
             tipo_equipo,
             sistema_operativo,
             procesador,
@@ -168,7 +241,6 @@ router.post("/", async (req, res) => {
             tipo_conexion_red,
             estandar_wifi,
             firmware
-
         } = req.body;
 
         if (
@@ -203,7 +275,6 @@ router.post("/", async (req, res) => {
 
         const pool = await sql.connect();
 
-        // COMPROBAR QUE EL USUARIO ESTÉ ACTIVO
         const usuario = await pool.request()
             .input("id_usuario", sql.BigInt, idUsuario)
             .query(`
@@ -219,15 +290,11 @@ router.post("/", async (req, res) => {
             });
         }
 
-        // REGISTRAR ACTIVO Y DATOS TÉCNICOS EN UNA TRANSACCIÓN
-        const transaction = new sql.Transaction(pool);
-
-        await transaction.begin();
+        const tx = new sql.Transaction(pool);
+        await tx.begin();
 
         try {
-            const requestActivo = new sql.Request(transaction);
-
-            const resultado = await requestActivo
+            const resultado = await new sql.Request(tx)
                 .input("id_tipo_activo", sql.BigInt, idTipo)
                 .input("id_estado_activo", sql.BigInt, idEstado)
                 .input("id_proveedor_adquisicion", sql.BigInt, idProveedor)
@@ -289,10 +356,7 @@ router.post("/", async (req, res) => {
 
             const idActivoNuevo = resultado.recordset[0].id_activo;
 
-            // INSERTAR DETALLE TÉCNICO
-            const requestDetalle = new sql.Request(transaction);
-
-            await requestDetalle
+            await new sql.Request(tx)
                 .input("id_activo", sql.BigInt, idActivoNuevo)
                 .input("tipo_equipo", sql.NVarChar(100), tipo_equipo?.trim() || null)
                 .input("sistema_operativo", sql.NVarChar(150), sistema_operativo?.trim() || null)
@@ -320,71 +384,64 @@ router.post("/", async (req, res) => {
                 .input("firmware", sql.NVarChar(150), firmware?.trim() || null)
                 .query(`
                     INSERT INTO dbo.SIS_DETALLE_TECNICO_ACTIVO (
-                        id_activo,
-                        tipo_equipo,
-                        sistema_operativo,
-                        procesador,
-                        memoria_ram,
-                        almacenamiento,
-                        tamano_pantalla,
-                        resolucion,
-                        tipo_lectura_codigo,
-                        tipo_conexion,
-                        consumible,
-                        tipo_impresion,
-                        color,
-                        imei,
-                        numero_telefonico,
-                        conectividad_movil,
-                        tipo_dispositivo_red,
-                        numero_puertos,
-                        velocidad_puertos,
-                        tipo_conexion_red,
-                        estandar_wifi,
-                        firmware
+                        id_activo, tipo_equipo, sistema_operativo, procesador,
+                        memoria_ram, almacenamiento, tamano_pantalla, resolucion,
+                        tipo_lectura_codigo, tipo_conexion, consumible, tipo_impresion,
+                        color, imei, numero_telefonico, conectividad_movil,
+                        tipo_dispositivo_red, numero_puertos, velocidad_puertos,
+                        tipo_conexion_red, estandar_wifi, firmware
                     )
                     VALUES (
-                        @id_activo,
-                        @tipo_equipo,
-                        @sistema_operativo,
-                        @procesador,
-                        @memoria_ram,
-                        @almacenamiento,
-                        @tamano_pantalla,
-                        @resolucion,
-                        @tipo_lectura_codigo,
-                        @tipo_conexion,
-                        @consumible,
-                        @tipo_impresion,
-                        @color,
-                        @imei,
-                        @numero_telefonico,
-                        @conectividad_movil,
-                        @tipo_dispositivo_red,
-                        @numero_puertos,
-                        @velocidad_puertos,
-                        @tipo_conexion_red,
-                        @estandar_wifi,
-                        @firmware
+                        @id_activo, @tipo_equipo, @sistema_operativo, @procesador,
+                        @memoria_ram, @almacenamiento, @tamano_pantalla, @resolucion,
+                        @tipo_lectura_codigo, @tipo_conexion, @consumible, @tipo_impresion,
+                        @color, @imei, @numero_telefonico, @conectividad_movil,
+                        @tipo_dispositivo_red, @numero_puertos, @velocidad_puertos,
+                        @tipo_conexion_red, @estandar_wifi, @firmware
                     );
                 `);
 
-            await transaction.commit();
+            const estadoInicial = await new sql.Request(tx)
+                .input("id_estado_activo", sql.BigInt, idEstado)
+                .query(`
+                    SELECT nombre
+                    FROM dbo.CAT_ESTADO_ACTIVO
+                    WHERE id_estado_activo = @id_estado_activo;
+                `);
 
-            res.status(201).json({
+            if (!estadoInicial.recordset.length) {
+                throw new Error("No se encontró el estado inicial del activo.");
+            }
+
+            await registrarEvento(tx, {
+                idActivo: idActivoNuevo,
+                idTipoEvento: EVENTOS.ALTA,
+                idUsuario,
+                descripcion: `Alta del activo ${numero_inventario.trim()}.`,
+                estadoNuevo: estadoInicial.recordset[0].nombre,
+                observaciones: observaciones?.trim() || "Registro inicial del activo."
+            });
+
+            await tx.commit();
+
+            return res.status(201).json({
                 mensaje: "Activo registrado correctamente.",
                 id_activo: idActivoNuevo
             });
 
         } catch (error) {
-            await transaction.rollback();
+            try {
+                await tx.rollback();
+            } catch (rollbackError) {
+                console.error("Error al revertir registro:", rollbackError.message);
+            }
             throw error;
         }
 
     } catch (error) {
         console.error("Error al registrar activo:", error.message);
 
-        res.status(500).json({
+        return res.status(500).json({
             mensaje: "Error al registrar el activo en SQL Server."
         });
     }
@@ -417,8 +474,6 @@ router.put("/:id", async (req, res) => {
             fecha_baja,
             motivo_baja,
             observaciones,
-
-            // DATOS TÉCNICOS
             tipo_equipo,
             sistema_operativo,
             procesador,
@@ -440,7 +495,6 @@ router.put("/:id", async (req, res) => {
             tipo_conexion_red,
             estandar_wifi,
             firmware
-
         } = req.body;
 
         if (
@@ -458,7 +512,6 @@ router.put("/:id", async (req, res) => {
         const idProveedor = id_proveedor_adquisicion
             ? Number(id_proveedor_adquisicion)
             : null;
-
         const idUsuario = Number(req.usuario.id_usuario);
 
         if (
@@ -474,15 +527,178 @@ router.put("/:id", async (req, res) => {
         }
 
         const pool = await sql.connect();
-        const transaction = new sql.Transaction(pool);
-
-        await transaction.begin();
+        const tx = new sql.Transaction(pool);
+        await tx.begin();
 
         try {
-            // ACTUALIZAR DATOS GENERALES
-            const requestActivo = new sql.Request(transaction);
+            // CONSULTAR VALORES ANTERIORES CON BLOQUEO
+            const anteriorResultado = await new sql.Request(tx)
+                .input("id_activo", sql.BigInt, idActivo)
+                .query(`
+                    SELECT
+                        a.*,
+                        e.nombre AS estado_actual,
+                        d.tipo_equipo,
+                        d.sistema_operativo,
+                        d.procesador,
+                        d.memoria_ram,
+                        d.almacenamiento,
+                        d.tamano_pantalla,
+                        d.resolucion,
+                        d.tipo_lectura_codigo,
+                        d.tipo_conexion,
+                        d.consumible,
+                        d.tipo_impresion,
+                        d.color,
+                        d.imei,
+                        d.numero_telefonico,
+                        d.conectividad_movil,
+                        d.tipo_dispositivo_red,
+                        d.numero_puertos,
+                        d.velocidad_puertos,
+                        d.tipo_conexion_red,
+                        d.estandar_wifi,
+                        d.firmware
+                    FROM dbo.SIS_ACTIVO a WITH (UPDLOCK, HOLDLOCK)
+                    INNER JOIN dbo.CAT_ESTADO_ACTIVO e
+                        ON e.id_estado_activo = a.id_estado_activo
+                    LEFT JOIN dbo.SIS_DETALLE_TECNICO_ACTIVO d
+                        ON d.id_activo = a.id_activo
+                    WHERE a.id_activo = @id_activo;
+                `);
 
-            const resultado = await requestActivo
+            if (!anteriorResultado.recordset.length) {
+                await tx.rollback();
+
+                return res.status(404).json({
+                    mensaje: "No se encontró el activo que deseas actualizar."
+                });
+            }
+
+            const anterior = anteriorResultado.recordset[0];
+
+            const estadoResultado = await new sql.Request(tx)
+                .input("id_estado_activo", sql.BigInt, idEstado)
+                .query(`
+                    SELECT nombre
+                    FROM dbo.CAT_ESTADO_ACTIVO
+                    WHERE id_estado_activo = @id_estado_activo
+                      AND habilitado = 1;
+                `);
+
+            if (!estadoResultado.recordset.length) {
+                throw new Error("El estado solicitado no existe o está deshabilitado.");
+            }
+
+            const estadoNuevo = estadoResultado.recordset[0].nombre;
+
+            const generales = {
+                id_tipo_activo: idTipo,
+                id_estado_activo: idEstado,
+                id_proveedor_adquisicion: idProveedor,
+                numero_inventario: numero_inventario.trim(),
+                numero_serie: numero_serie?.trim() || null,
+                marca: marca?.trim() || null,
+                modelo: modelo?.trim() || null,
+                fecha_adquisicion: fecha_adquisicion || null,
+                costo_adquisicion:
+                    costo_adquisicion === "" || costo_adquisicion == null
+                        ? null
+                        : Number(costo_adquisicion),
+                moneda: moneda?.trim() || null,
+                numero_factura: numero_factura?.trim() || null,
+                numero_orden_compra: numero_orden_compra?.trim() || null,
+                fecha_baja: fecha_baja || null,
+                motivo_baja: motivo_baja?.trim() || null,
+                observaciones: observaciones?.trim() || null
+            };
+
+            const tecnicos = {
+                tipo_equipo: tipo_equipo?.trim() || null,
+                sistema_operativo: sistema_operativo?.trim() || null,
+                procesador: procesador?.trim() || null,
+                memoria_ram: memoria_ram?.trim() || null,
+                almacenamiento: almacenamiento?.trim() || null,
+                tamano_pantalla: tamano_pantalla?.trim() || null,
+                resolucion: resolucion?.trim() || null,
+                tipo_lectura_codigo: tipo_lectura_codigo?.trim() || null,
+                tipo_conexion: tipo_conexion?.trim() || null,
+                consumible: consumible?.trim() || null,
+                tipo_impresion: tipo_impresion?.trim() || null,
+                color: color?.trim() || null,
+                imei: imei?.trim() || null,
+                numero_telefonico: numero_telefonico?.trim() || null,
+                conectividad_movil: conectividad_movil?.trim() || null,
+                tipo_dispositivo_red: tipo_dispositivo_red?.trim() || null,
+                numero_puertos:
+                    numero_puertos === "" || numero_puertos == null
+                        ? null
+                        : Number(numero_puertos),
+                velocidad_puertos: velocidad_puertos?.trim() || null,
+                tipo_conexion_red: tipo_conexion_red?.trim() || null,
+                estandar_wifi: estandar_wifi?.trim() || null,
+                firmware: firmware?.trim() || null
+            };
+
+            const camposGenerales = {
+                id_tipo_activo: "Tipo de activo",
+                id_proveedor_adquisicion: "Proveedor de adquisición",
+                numero_inventario: "Número de inventario",
+                numero_serie: "Número de serie",
+                marca: "Marca",
+                modelo: "Modelo",
+                fecha_adquisicion: "Fecha de adquisición",
+                costo_adquisicion: "Costo de adquisición",
+                moneda: "Moneda",
+                numero_factura: "Número de factura",
+                numero_orden_compra: "Orden de compra",
+                fecha_baja: "Fecha de baja",
+                motivo_baja: "Motivo de baja",
+                observaciones: "Observaciones"
+            };
+
+            const camposTecnicos = {
+                tipo_equipo: "Tipo de equipo",
+                sistema_operativo: "Sistema operativo",
+                procesador: "Procesador",
+                memoria_ram: "Memoria RAM",
+                almacenamiento: "Almacenamiento",
+                tamano_pantalla: "Tamaño de pantalla",
+                resolucion: "Resolución",
+                tipo_lectura_codigo: "Tipo de lectura de código",
+                tipo_conexion: "Tipo de conexión",
+                consumible: "Consumible",
+                tipo_impresion: "Tipo de impresión",
+                color: "Color",
+                imei: "IMEI",
+                numero_telefonico: "Número telefónico",
+                conectividad_movil: "Conectividad móvil",
+                tipo_dispositivo_red: "Tipo de dispositivo de red",
+                numero_puertos: "Número de puertos",
+                velocidad_puertos: "Velocidad de puertos",
+                tipo_conexion_red: "Tipo de conexión de red",
+                estandar_wifi: "Estándar Wi-Fi",
+                firmware: "Firmware"
+            };
+
+            const cambios = [];
+
+            for (const [campo, etiqueta] of Object.entries(camposGenerales)) {
+                if (cambio(anterior[campo], generales[campo])) {
+                    cambios.push(etiqueta);
+                }
+            }
+
+            for (const [campo, etiqueta] of Object.entries(camposTecnicos)) {
+                if (cambio(anterior[campo], tecnicos[campo])) {
+                    cambios.push(etiqueta);
+                }
+            }
+
+            const cambioEstado = Number(anterior.id_estado_activo) !== idEstado;
+
+            // ACTUALIZAR DATOS GENERALES
+            await new sql.Request(tx)
                 .input("id_activo", sql.BigInt, idActivo)
                 .input("id_usuario_actualizacion", sql.BigInt, idUsuario)
                 .input("id_tipo_activo", sql.BigInt, idTipo)
@@ -493,10 +709,7 @@ router.put("/:id", async (req, res) => {
                 .input("marca", sql.NVarChar(100), marca?.trim() || null)
                 .input("modelo", sql.NVarChar(100), modelo?.trim() || null)
                 .input("fecha_adquisicion", sql.Date, fecha_adquisicion || null)
-                .input("costo_adquisicion", sql.Decimal(18, 2),
-                    costo_adquisicion === "" || costo_adquisicion == null
-                        ? null
-                        : Number(costo_adquisicion))
+                .input("costo_adquisicion", sql.Decimal(18, 2), generales.costo_adquisicion)
                 .input("moneda", sql.Char(3), moneda?.trim() || null)
                 .input("numero_factura", sql.NVarChar(100), numero_factura?.trim() || null)
                 .input("numero_orden_compra", sql.NVarChar(100), numero_orden_compra?.trim() || null)
@@ -524,47 +737,32 @@ router.put("/:id", async (req, res) => {
                         id_usuario_actualizacion = @id_usuario_actualizacion,
                         fecha_actualizacion = SYSDATETIME()
                     WHERE id_activo = @id_activo;
-
-                    SELECT @@ROWCOUNT AS filasAfectadas;
                 `);
 
-            if (resultado.recordset[0].filasAfectadas === 0) {
-                await transaction.rollback();
-
-                return res.status(404).json({
-                    mensaje: "No se encontró el activo que deseas actualizar."
-                });
-            }
-
             // ACTUALIZAR O INSERTAR DATOS TÉCNICOS
-            const requestDetalle = new sql.Request(transaction);
-
-            await requestDetalle
+            await new sql.Request(tx)
                 .input("id_activo", sql.BigInt, idActivo)
-                .input("tipo_equipo", sql.NVarChar(100), tipo_equipo?.trim() || null)
-                .input("sistema_operativo", sql.NVarChar(150), sistema_operativo?.trim() || null)
-                .input("procesador", sql.NVarChar(200), procesador?.trim() || null)
-                .input("memoria_ram", sql.NVarChar(100), memoria_ram?.trim() || null)
-                .input("almacenamiento", sql.NVarChar(150), almacenamiento?.trim() || null)
-                .input("tamano_pantalla", sql.NVarChar(50), tamano_pantalla?.trim() || null)
-                .input("resolucion", sql.NVarChar(100), resolucion?.trim() || null)
-                .input("tipo_lectura_codigo", sql.NVarChar(100), tipo_lectura_codigo?.trim() || null)
-                .input("tipo_conexion", sql.NVarChar(100), tipo_conexion?.trim() || null)
-                .input("consumible", sql.NVarChar(100), consumible?.trim() || null)
-                .input("tipo_impresion", sql.NVarChar(100), tipo_impresion?.trim() || null)
-                .input("color", sql.NVarChar(50), color?.trim() || null)
-                .input("imei", sql.NVarChar(50), imei?.trim() || null)
-                .input("numero_telefonico", sql.NVarChar(30), numero_telefonico?.trim() || null)
-                .input("conectividad_movil", sql.NVarChar(100), conectividad_movil?.trim() || null)
-                .input("tipo_dispositivo_red", sql.NVarChar(100), tipo_dispositivo_red?.trim() || null)
-                .input("numero_puertos", sql.Int,
-                    numero_puertos === "" || numero_puertos == null
-                        ? null
-                        : Number(numero_puertos))
-                .input("velocidad_puertos", sql.NVarChar(100), velocidad_puertos?.trim() || null)
-                .input("tipo_conexion_red", sql.NVarChar(100), tipo_conexion_red?.trim() || null)
-                .input("estandar_wifi", sql.NVarChar(100), estandar_wifi?.trim() || null)
-                .input("firmware", sql.NVarChar(150), firmware?.trim() || null)
+                .input("tipo_equipo", sql.NVarChar(100), tecnicos.tipo_equipo)
+                .input("sistema_operativo", sql.NVarChar(150), tecnicos.sistema_operativo)
+                .input("procesador", sql.NVarChar(200), tecnicos.procesador)
+                .input("memoria_ram", sql.NVarChar(100), tecnicos.memoria_ram)
+                .input("almacenamiento", sql.NVarChar(150), tecnicos.almacenamiento)
+                .input("tamano_pantalla", sql.NVarChar(50), tecnicos.tamano_pantalla)
+                .input("resolucion", sql.NVarChar(100), tecnicos.resolucion)
+                .input("tipo_lectura_codigo", sql.NVarChar(100), tecnicos.tipo_lectura_codigo)
+                .input("tipo_conexion", sql.NVarChar(100), tecnicos.tipo_conexion)
+                .input("consumible", sql.NVarChar(100), tecnicos.consumible)
+                .input("tipo_impresion", sql.NVarChar(100), tecnicos.tipo_impresion)
+                .input("color", sql.NVarChar(50), tecnicos.color)
+                .input("imei", sql.NVarChar(50), tecnicos.imei)
+                .input("numero_telefonico", sql.NVarChar(30), tecnicos.numero_telefonico)
+                .input("conectividad_movil", sql.NVarChar(100), tecnicos.conectividad_movil)
+                .input("tipo_dispositivo_red", sql.NVarChar(100), tecnicos.tipo_dispositivo_red)
+                .input("numero_puertos", sql.Int, tecnicos.numero_puertos)
+                .input("velocidad_puertos", sql.NVarChar(100), tecnicos.velocidad_puertos)
+                .input("tipo_conexion_red", sql.NVarChar(100), tecnicos.tipo_conexion_red)
+                .input("estandar_wifi", sql.NVarChar(100), tecnicos.estandar_wifi)
+                .input("firmware", sql.NVarChar(150), tecnicos.firmware)
                 .query(`
                     UPDATE dbo.SIS_DETALLE_TECNICO_ACTIVO
                     SET
@@ -594,71 +792,79 @@ router.put("/:id", async (req, res) => {
                     IF @@ROWCOUNT = 0
                     BEGIN
                         INSERT INTO dbo.SIS_DETALLE_TECNICO_ACTIVO (
-                            id_activo,
-                            tipo_equipo,
-                            sistema_operativo,
-                            procesador,
-                            memoria_ram,
-                            almacenamiento,
-                            tamano_pantalla,
-                            resolucion,
-                            tipo_lectura_codigo,
-                            tipo_conexion,
-                            consumible,
-                            tipo_impresion,
-                            color,
-                            imei,
-                            numero_telefonico,
-                            conectividad_movil,
-                            tipo_dispositivo_red,
-                            numero_puertos,
-                            velocidad_puertos,
-                            tipo_conexion_red,
-                            estandar_wifi,
-                            firmware
+                            id_activo, tipo_equipo, sistema_operativo, procesador,
+                            memoria_ram, almacenamiento, tamano_pantalla, resolucion,
+                            tipo_lectura_codigo, tipo_conexion, consumible, tipo_impresion,
+                            color, imei, numero_telefonico, conectividad_movil,
+                            tipo_dispositivo_red, numero_puertos, velocidad_puertos,
+                            tipo_conexion_red, estandar_wifi, firmware
                         )
                         VALUES (
-                            @id_activo,
-                            @tipo_equipo,
-                            @sistema_operativo,
-                            @procesador,
-                            @memoria_ram,
-                            @almacenamiento,
-                            @tamano_pantalla,
-                            @resolucion,
-                            @tipo_lectura_codigo,
-                            @tipo_conexion,
-                            @consumible,
-                            @tipo_impresion,
-                            @color,
-                            @imei,
-                            @numero_telefonico,
-                            @conectividad_movil,
-                            @tipo_dispositivo_red,
-                            @numero_puertos,
-                            @velocidad_puertos,
-                            @tipo_conexion_red,
-                            @estandar_wifi,
-                            @firmware
+                            @id_activo, @tipo_equipo, @sistema_operativo, @procesador,
+                            @memoria_ram, @almacenamiento, @tamano_pantalla, @resolucion,
+                            @tipo_lectura_codigo, @tipo_conexion, @consumible, @tipo_impresion,
+                            @color, @imei, @numero_telefonico, @conectividad_movil,
+                            @tipo_dispositivo_red, @numero_puertos, @velocidad_puertos,
+                            @tipo_conexion_red, @estandar_wifi, @firmware
                         );
                     END;
                 `);
 
-            await transaction.commit();
+            // EVENTO POR CAMBIOS DE INFORMACIÓN
+            if (cambios.length > 0) {
+                await registrarEvento(tx, {
+                    idActivo,
+                    idTipoEvento: EVENTOS.ACTUALIZACION,
+                    idUsuario,
+                    descripcion: `Actualización de datos del activo ${numero_inventario.trim()}.`,
+                    estadoAnterior: anterior.estado_actual,
+                    estadoNuevo,
+                    observaciones: `Campos modificados: ${cambios.join(", ")}.`
+                });
+            }
 
-            res.json({
-                mensaje: "Activo y datos técnicos actualizados correctamente."
+            // EVENTO POR CAMBIO DE ESTADO
+            if (cambioEstado) {
+                const esBaja = estadoNuevo === "Baja";
+
+                await registrarEvento(tx, {
+                    idActivo,
+                    idTipoEvento: esBaja
+                        ? EVENTOS.BAJA
+                        : EVENTOS.CAMBIO_ESTADO,
+                    idUsuario,
+                    descripcion: esBaja
+                        ? `Baja del activo ${numero_inventario.trim()}.`
+                        : `Cambio de estado del activo ${numero_inventario.trim()}.`,
+                    estadoAnterior: anterior.estado_actual,
+                    estadoNuevo,
+                    observaciones: esBaja
+                        ? `Motivo de baja: ${motivo_baja?.trim() || "No especificado"}`
+                        : `Estado actualizado de ${anterior.estado_actual} a ${estadoNuevo}.`
+                });
+            }
+
+            await tx.commit();
+
+            return res.json({
+                mensaje: "Activo y datos técnicos actualizados correctamente.",
+                movimientos_registrados:
+                    (cambios.length > 0 ? 1 : 0) + (cambioEstado ? 1 : 0)
             });
 
         } catch (error) {
-            await transaction.rollback();
+            try {
+                await tx.rollback();
+            } catch (rollbackError) {
+                console.error("Error al revertir actualización:", rollbackError.message);
+            }
             throw error;
         }
 
     } catch (error) {
         console.error("Error al actualizar activo:", error.message);
 
-        res.status(500).json({
+        return res.status(500).json({
             mensaje: "Error al actualizar el activo en SQL Server."
         });
     }
@@ -690,12 +896,19 @@ router.patch("/:id/estado", async (req, res) => {
             });
         }
 
+        const idUsuario = Number(req.usuario.id_usuario);
+
+        if (!Number.isSafeInteger(idUsuario) || idUsuario <= 0) {
+            return res.status(401).json({
+                mensaje: "No se pudo identificar al usuario que realiza la operación."
+            });
+        }
+
         const pool = await sql.connect();
 
         transaction = new sql.Transaction(pool);
         await transaction.begin();
 
-        // Consultar el activo y su estado actual.
         const activo = await new sql.Request(transaction)
             .input("id_activo", sql.BigInt, idActivo)
             .query(`
@@ -716,16 +929,16 @@ router.patch("/:id/estado", async (req, res) => {
             });
         }
 
-        const estadoAnterior = activo.recordset[0].estado_actual;
+        const datosActivo = activo.recordset[0];
+        const estadoAnterior = datosActivo.estado_actual;
 
-        if (estado_activo === "Baja" && estadoAnterior === "Baja") {
+        if (estadoAnterior === estado_activo) {
             await transaction.rollback();
             return res.status(409).json({
-                mensaje: "El activo ya se encuentra dado de baja."
+                mensaje: "El activo ya se encuentra en ese estado. No se registró ningún movimiento."
             });
         }
 
-        // Consultar el estado solicitado.
         const estado = await new sql.Request(transaction)
             .input("nombre", sql.NVarChar(100), estado_activo)
             .query(`
@@ -742,48 +955,14 @@ router.patch("/:id/estado", async (req, res) => {
             });
         }
 
-        // Si es una baja, localizar el tipo de evento correspondiente.
-        let tipoEventoBaja = null;
-
-        if (estado_activo === "Baja") {
-            tipoEventoBaja = await new sql.Request(transaction)
-                .query(`
-                    SELECT TOP (1) id_tipo_evento
-                    FROM dbo.CAT_TIPO_EVENTO
-                    WHERE habilitado = 1
-                      AND nombre = N'Baja de activo';
-                `);
-
-            if (!tipoEventoBaja.recordset.length) {
-                throw new Error(
-                    "No existe el tipo de evento habilitado 'Baja de activo' en CAT_TIPO_EVENTO."
-                );
-            }
-        }
-
-        // Actualizar el activo.
         await new sql.Request(transaction)
             .input("id_activo", sql.BigInt, idActivo)
-            .input(
-                "id_estado_activo",
-                sql.BigInt,
-                estado.recordset[0].id_estado_activo
-            )
-            .input(
-                "fecha_baja",
-                sql.Date,
-                estado_activo === "Baja" ? (fecha_baja || new Date()) : null
-            )
-            .input(
-                "motivo_baja",
-                sql.NVarChar(500),
-                estado_activo === "Baja" ? String(motivo_baja).trim() : null
-            )
-            .input(
-                "id_usuario_actualizacion",
-                sql.BigInt,
-                req.usuario.id_usuario
-            )
+            .input("id_estado_activo", sql.BigInt, estado.recordset[0].id_estado_activo)
+            .input("fecha_baja", sql.Date,
+                estado_activo === "Baja" ? (fecha_baja || new Date()) : null)
+            .input("motivo_baja", sql.NVarChar(500),
+                estado_activo === "Baja" ? String(motivo_baja).trim() : null)
+            .input("id_usuario_actualizacion", sql.BigInt, idUsuario)
             .query(`
                 UPDATE dbo.SIS_ACTIVO
                 SET
@@ -801,61 +980,30 @@ router.patch("/:id/estado", async (req, res) => {
                 WHERE id_activo = @id_activo;
             `);
 
-        // Registrar la baja en el Kardex.
-        if (estado_activo === "Baja") {
-            const motivo = String(motivo_baja).trim();
+        const esBaja = estado_activo === "Baja";
 
-            await new sql.Request(transaction)
-                .input("idActivo", sql.BigInt, idActivo)
-                .input(
-                    "idTipoEvento",
-                    sql.BigInt,
-                    tipoEventoBaja.recordset[0].id_tipo_evento
-                )
-                .input("idUsuario", sql.BigInt, req.usuario.id_usuario)
-                .input("fechaEvento", sql.DateTime2, new Date())
-                .input(
-                    "descripcion",
-                    sql.NVarChar(1000),
-                    `Baja del activo ${activo.recordset[0].numero_inventario}`
-                )
-                .input("estadoAnterior", sql.NVarChar(50), estadoAnterior)
-                .input("estadoNuevo", sql.NVarChar(50), "Baja")
-                .input(
-                    "observaciones",
-                    sql.NVarChar(1000),
-                    `Motivo de baja: ${motivo}`
-                )
-                .query(`
-                    INSERT INTO dbo.SIS_EVENTO_ACTIVO (
-                        id_activo,
-                        id_tipo_evento,
-                        id_usuario,
-                        fecha_evento,
-                        descripcion,
-                        estado_anterior,
-                        estado_nuevo,
-                        observaciones
-                    )
-                    VALUES (
-                        @idActivo,
-                        @idTipoEvento,
-                        @idUsuario,
-                        @fechaEvento,
-                        @descripcion,
-                        @estadoAnterior,
-                        @estadoNuevo,
-                        @observaciones
-                    );
-                `);
-        }
+        await registrarEvento(transaction, {
+            idActivo,
+            idTipoEvento: esBaja
+                ? EVENTOS.BAJA
+                : EVENTOS.CAMBIO_ESTADO,
+            idUsuario,
+            descripcion: esBaja
+                ? `Baja del activo ${datosActivo.numero_inventario}.`
+                : `Cambio de estado del activo ${datosActivo.numero_inventario}.`,
+            estadoAnterior,
+            estadoNuevo: estado_activo,
+            observaciones: esBaja
+                ? `Motivo de baja: ${String(motivo_baja).trim()}`
+                : `Estado actualizado de ${estadoAnterior} a ${estado_activo}.`
+        });
 
         await transaction.commit();
 
         return res.json({
-            mensaje: estado_activo === "Baja"
+            mensaje: esBaja
                 ? "Activo dado de baja y movimiento registrado en Kardex correctamente."
-                : "Estado del activo actualizado correctamente."
+                : "Estado actualizado y movimiento registrado en Kardex correctamente."
         });
 
     } catch (error) {
@@ -863,16 +1011,16 @@ router.patch("/:id/estado", async (req, res) => {
             try {
                 await transaction.rollback();
             } catch (errorRollback) {
-                console.error("Error al revertir la transacción:", errorRollback);
+                console.error("Error al revertir la transacción:", errorRollback.message);
             }
         }
 
         console.error("Error al actualizar estado del activo:", error);
 
         return res.status(500).json({
-            mensaje: "Error al actualizar el estado del activo.",
-            detalle: error.message
+            mensaje: "Error al actualizar el estado del activo."
         });
     }
 });
+
 module.exports = router;

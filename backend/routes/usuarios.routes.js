@@ -1,3 +1,4 @@
+
 const express = require("express");
 const bcrypt = require("bcryptjs");
 const router = express.Router();
@@ -12,6 +13,10 @@ class ErrorValidacion extends Error {
     this.status = status;
   }
 }
+
+// ======================================================
+// VALIDACIONES DE SEGURIDAD
+// ======================================================
 
 // Comprueba directamente en SQL Server si el usuario es administrador.
 async function esAdministrador(request, idUsuario) {
@@ -55,7 +60,8 @@ async function exigirAdministrador(request, idUsuario) {
   }
 }
 
-// Comprueba que el colaborador esté activo y pertenezca al departamento técnico.
+// Comprueba que el colaborador esté activo y pertenezca
+// al departamento técnico.
 async function validarColaboradorTecnico(request, idColaborador) {
   const resultado = await request
     .input("id_colaborador", sql.BigInt, idColaborador)
@@ -67,7 +73,7 @@ async function validarColaboradorTecnico(request, idColaborador) {
         c.apellidos,
         c.estado_colaborador,
         d.nombre AS departamento
-      FROM dbo.SIS_COLABORADOR c
+      FROM dbo.SIS_COLABORADOR c WITH (UPDLOCK, HOLDLOCK)
       INNER JOIN dbo.CAT_DEPARTAMENTO d
         ON d.id_departamento = c.id_departamento
       WHERE c.id_colaborador = @id_colaborador
@@ -77,7 +83,7 @@ async function validarColaboradorTecnico(request, idColaborador) {
 
   if (!resultado.recordset.length) {
     throw new ErrorValidacion(
-      "Solo se pueden crear cuentas para colaboradores activos de Soporte e Infraestructura."
+      "Solo se pueden gestionar cuentas de colaboradores activos de Soporte e Infraestructura."
     );
   }
 
@@ -85,7 +91,7 @@ async function validarColaboradorTecnico(request, idColaborador) {
 }
 
 // Comprueba que el rol esté habilitado y sea técnico.
-// Nunca permite asignar el rol protegido Administrador desde este módulo.
+// Nunca permite asignar el rol protegido Administrador.
 async function validarRolTecnico(request, idRol) {
   const resultado = await request
     .input("id_rol", sql.BigInt, idRol)
@@ -95,7 +101,7 @@ async function validarRolTecnico(request, idRol) {
         nombre,
         habilitado,
         es_rol_tecnico
-      FROM dbo.SIS_ROL
+      FROM dbo.SIS_ROL WITH (UPDLOCK, HOLDLOCK)
       WHERE id_rol = @id_rol
         AND habilitado = 1
         AND es_rol_tecnico = 1
@@ -118,7 +124,7 @@ async function esCuentaAdministrador(request, idUsuario) {
     .query(`
       SELECT CASE WHEN EXISTS (
         SELECT 1
-        FROM dbo.SIS_USUARIO_ROL ur
+        FROM dbo.SIS_USUARIO_ROL ur WITH (UPDLOCK, HOLDLOCK)
         INNER JOIN dbo.SIS_ROL r
           ON r.id_rol = ur.id_rol
         WHERE ur.id_usuario = @id_usuario
@@ -134,6 +140,58 @@ async function esCuentaAdministrador(request, idUsuario) {
   return resultado.recordset[0]?.es_administrador === 1;
 }
 
+// Obtiene la cuenta y bloquea su registro durante la actualización.
+async function obtenerCuentaBloqueada(request, idUsuario) {
+  const resultado = await request
+    .input("id_usuario_bloqueado", sql.BigInt, idUsuario)
+    .query(`
+      SELECT
+        id_usuario,
+        id_colaborador,
+        estado_usuario
+      FROM dbo.SIS_USUARIO WITH (UPDLOCK, HOLDLOCK)
+      WHERE id_usuario = @id_usuario_bloqueado;
+    `);
+
+  if (!resultado.recordset.length) {
+    throw new ErrorValidacion(
+      "No se encontró la cuenta.",
+      404
+    );
+  }
+
+  return resultado.recordset[0];
+}
+
+// Obtiene el rol técnico actualmente asignado.
+async function obtenerRolActual(request, idUsuario) {
+  const resultado = await request
+    .input("id_usuario_rol_actual", sql.BigInt, idUsuario)
+    .query(`
+      SELECT TOP 1
+        ur.id_rol,
+        r.nombre
+      FROM dbo.SIS_USUARIO_ROL ur WITH (UPDLOCK, HOLDLOCK)
+      INNER JOIN dbo.SIS_ROL r
+        ON r.id_rol = ur.id_rol
+      WHERE ur.id_usuario = @id_usuario_rol_actual
+        AND ur.estado_asignacion = N'Activo'
+        AND (
+          ur.fecha_finalizacion IS NULL
+          OR ur.fecha_finalizacion > SYSDATETIME()
+        )
+      ORDER BY
+        ur.fecha_asignacion DESC,
+        ur.id_rol DESC;
+    `);
+
+  return resultado.recordset[0] || null;
+}
+
+// ======================================================
+// PERMISOS INDIVIDUALES
+// ======================================================
+
 // Guarda o actualiza el permiso individual de un usuario.
 async function guardarPermisoClaves(
   transaction,
@@ -145,7 +203,7 @@ async function guardarPermisoClaves(
     .input("codigo", sql.NVarChar(100), CODIGO_PERMISO_CLAVES)
     .query(`
       SELECT id_permiso
-      FROM dbo.SIS_PERMISO
+      FROM dbo.SIS_PERMISO WITH (UPDLOCK, HOLDLOCK)
       WHERE codigo = @codigo
         AND habilitado = 1;
     `);
@@ -164,7 +222,7 @@ async function guardarPermisoClaves(
     .input("autorizado", sql.Bit, autorizado)
     .input("asignador", sql.BigInt, idAsignador)
     .query(`
-      UPDATE dbo.SIS_USUARIO_PERMISO
+      UPDATE dbo.SIS_USUARIO_PERMISO WITH (UPDLOCK, HOLDLOCK)
       SET
         autorizado = @autorizado,
         id_usuario_asignador = @asignador,
@@ -196,9 +254,9 @@ async function guardarPermisoClaves(
   }
 }
 
-// ============================================
+// ======================================================
 // CONSULTAR USUARIOS
-// ============================================
+// ======================================================
 
 router.get("/", async (_req, res) => {
   try {
@@ -272,9 +330,9 @@ router.get("/", async (_req, res) => {
   }
 });
 
-// ============================================
+// ======================================================
 // CREAR CUENTA DE USUARIO
-// ============================================
+// ======================================================
 
 router.post("/", async (req, res) => {
   const b = req.body || {};
@@ -317,9 +375,9 @@ router.post("/", async (req, res) => {
 
   try {
     const pool = await connectDB();
-    transaction = new sql.Transaction(pool);
 
-    await transaction.begin();
+    transaction = new sql.Transaction(pool);
+    await transaction.begin(sql.ISOLATION_LEVEL.SERIALIZABLE);
 
     try {
       await exigirAdministrador(
@@ -341,7 +399,7 @@ router.post("/", async (req, res) => {
         .input("id_colaborador", sql.BigInt, idColaborador)
         .query(`
           SELECT id_usuario
-          FROM dbo.SIS_USUARIO
+          FROM dbo.SIS_USUARIO WITH (UPDLOCK, HOLDLOCK)
           WHERE id_colaborador = @id_colaborador;
         `);
 
@@ -356,7 +414,7 @@ router.post("/", async (req, res) => {
         .input("nombre_usuario", sql.NVarChar(50), nombreUsuario)
         .query(`
           SELECT id_usuario
-          FROM dbo.SIS_USUARIO
+          FROM dbo.SIS_USUARIO WITH (UPDLOCK, HOLDLOCK)
           WHERE nombre_usuario = @nombre_usuario;
         `);
 
@@ -450,9 +508,9 @@ router.post("/", async (req, res) => {
   }
 });
 
-// ============================================
+// ======================================================
 // ACTUALIZAR CUENTA DE USUARIO
-// ============================================
+// ======================================================
 
 router.put("/:id", async (req, res) => {
   const id = Number(req.params.id);
@@ -462,14 +520,17 @@ router.put("/:id", async (req, res) => {
     b,
     "estado_usuario"
   );
+
   const incluyeRol = Object.prototype.hasOwnProperty.call(
     b,
     "id_rol"
   );
+
   const incluyeContrasena = Object.prototype.hasOwnProperty.call(
     b,
     "contrasena"
   );
+
   const incluyePermiso = Object.prototype.hasOwnProperty.call(
     b,
     "ver_claves_licencia"
@@ -537,9 +598,9 @@ router.put("/:id", async (req, res) => {
 
   try {
     const pool = await connectDB();
-    transaction = new sql.Transaction(pool);
 
-    await transaction.begin();
+    transaction = new sql.Transaction(pool);
+    await transaction.begin(sql.ISOLATION_LEVEL.SERIALIZABLE);
 
     try {
       await exigirAdministrador(
@@ -547,20 +608,10 @@ router.put("/:id", async (req, res) => {
         req.usuario.id_usuario
       );
 
-      const existe = await new sql.Request(transaction)
-        .input("id", sql.BigInt, id)
-        .query(`
-          SELECT id_usuario
-          FROM dbo.SIS_USUARIO
-          WHERE id_usuario = @id;
-        `);
-
-      if (!existe.recordset.length) {
-        throw new ErrorValidacion(
-          "No se encontró la cuenta.",
-          404
-        );
-      }
+      const cuenta = await obtenerCuentaBloqueada(
+        new sql.Request(transaction),
+        id
+      );
 
       const cuentaProtegida = await esCuentaAdministrador(
         new sql.Request(transaction),
@@ -574,10 +625,30 @@ router.put("/:id", async (req, res) => {
         );
       }
 
+      // Si se reactiva la cuenta o se cambia el rol,
+      // el colaborador debe continuar siendo técnico y estar activo.
+      const requiereColaboradorTecnico =
+        (incluyeEstado && b.estado_usuario === "Activo") ||
+        incluyeRol;
+
+      if (requiereColaboradorTecnico) {
+        await validarColaboradorTecnico(
+          new sql.Request(transaction),
+          cuenta.id_colaborador
+        );
+      }
+
+      let rolActual = null;
+
       if (incluyeRol) {
         await validarRolTecnico(
           new sql.Request(transaction),
           rolId
+        );
+
+        rolActual = await obtenerRolActual(
+          new sql.Request(transaction),
+          id
         );
       }
 
@@ -614,7 +685,15 @@ router.put("/:id", async (req, res) => {
           `);
       }
 
-      if (incluyeRol) {
+      // Solo cambia la asignación si el rol seleccionado
+      // realmente es diferente al que tiene actualmente.
+      if (
+        incluyeRol &&
+        (
+          !rolActual ||
+          Number(rolActual.id_rol) !== rolId
+        )
+      ) {
         await new sql.Request(transaction)
           .input("id", sql.BigInt, id)
           .query(`

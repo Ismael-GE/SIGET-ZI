@@ -1,12 +1,11 @@
-
 const express = require("express");
 const router = express.Router();
 
 const { connectDB, sql } = require("../config/database");
 
-// ======================================================
+
 // UTILIDADES DE VALIDACIÓN
-// ======================================================
+
 
 function esIdValido(valor) {
   return (
@@ -65,9 +64,9 @@ function responderError(res, error, mensaje) {
   });
 }
 
-// ======================================================
+
 // VALIDAR SEDE
-// ======================================================
+
 
 async function validarSede(pool, idSede) {
   const resultado = await pool
@@ -83,10 +82,10 @@ async function validarSede(pool, idSede) {
   return resultado.recordset.length > 0;
 }
 
-// ======================================================
+
 // CONSULTAR UBICACIONES
 // GET /api/ubicaciones
-// ======================================================
+
 
 router.get("/", async (_req, res) => {
   try {
@@ -123,10 +122,10 @@ router.get("/", async (_req, res) => {
   }
 });
 
-// ======================================================
+
 // REGISTRAR UBICACIÓN
 // POST /api/ubicaciones
-// ======================================================
+
 
 router.post("/", async (req, res) => {
   try {
@@ -237,10 +236,10 @@ router.post("/", async (req, res) => {
   }
 });
 
-// ======================================================
+
 // ACTUALIZAR UBICACIÓN
 // PUT /api/ubicaciones/:id
-// ======================================================
+
 
 router.put("/:id", async (req, res) => {
   try {
@@ -351,10 +350,10 @@ router.put("/:id", async (req, res) => {
   }
 });
 
-// ======================================================
+
 // CAMBIAR ESTADO
 // PATCH /api/ubicaciones/:id/estado
-// ======================================================
+
 
 router.patch("/:id/estado", async (req, res) => {
   try {

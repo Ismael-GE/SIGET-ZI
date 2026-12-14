@@ -1,4 +1,3 @@
-
 const crypto = require("crypto");
 const { connectDB, sql } = require("../config/database");
 
