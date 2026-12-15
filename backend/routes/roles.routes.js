@@ -4,9 +4,9 @@ const router = express.Router();
 
 const { sql } = require("../config/database");
 
-// ======================================================
+
 // VALIDAR QUE EL USUARIO AUTENTICADO SEA ADMINISTRADOR
-// ======================================================
+
 
 async function esAdministrador(pool, idUsuario) {
     if (!idUsuario) return false;
@@ -59,9 +59,9 @@ async function exigirAdministrador(req, res, pool) {
     return true;
 }
 
-// ======================================================
+
 // VALIDACIONES
-// ======================================================
+
 
 function validarNombre(nombre) {
     if (typeof nombre !== "string") return null;
@@ -159,9 +159,9 @@ async function guardarPermisos(transaction, idRol, permisos) {
     }
 }
 
-// ======================================================
+
 // CONSULTAR TODOS LOS ROLES
-// ======================================================
+
 
 router.get("/", async (_req, res) => {
     try {
@@ -188,9 +188,8 @@ router.get("/", async (_req, res) => {
     }
 });
 
-// ======================================================
 // CONSULTAR TODOS LOS PERMISOS
-// ======================================================
+
 
 router.get("/permisos", async (_req, res) => {
     try {
@@ -219,9 +218,9 @@ router.get("/permisos", async (_req, res) => {
     }
 });
 
-// ======================================================
+
 // CONSULTAR PERMISOS DE UN ROL
-// ======================================================
+
 
 router.get("/:id/permisos", async (req, res) => {
     try {
@@ -265,9 +264,9 @@ router.get("/:id/permisos", async (req, res) => {
     }
 });
 
-// ======================================================
+
 // REGISTRAR UN ROL
-// ======================================================
+
 
 router.post("/", async (req, res) => {
     let transaction;
@@ -381,9 +380,8 @@ router.post("/", async (req, res) => {
     }
 });
 
-// ======================================================
 // EDITAR UN ROL Y SUS PERMISOS
-// ======================================================
+
 
 router.put("/:id", async (req, res) => {
     let transaction;
@@ -527,9 +525,9 @@ router.put("/:id", async (req, res) => {
     }
 });
 
-// ======================================================
+
 // HABILITAR O DESHABILITAR UN ROL
-// ======================================================
+
 
 router.patch("/:id/estado", async (req, res) => {
     try {

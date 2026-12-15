@@ -1,11 +1,10 @@
-
 const express = require("express");
 const bcrypt = require("bcryptjs");
 const router = express.Router();
 const { connectDB, sql } = require("../config/database");
 
 const CODIGO_PERMISO_CLAVES = "INSTALACIONES_SOFTWARE_VER_CLAVES";
-const DEPARTAMENTO_TECNICO = "SOPORTE E INFRAESTRUCTURA";
+const DEPARTAMENTO_TECNICO = "TECNOLOGIAS DE LA INFORMACION";
 
 class ErrorValidacion extends Error {
   constructor(mensaje, status = 400) {
@@ -14,9 +13,9 @@ class ErrorValidacion extends Error {
   }
 }
 
-// ======================================================
+
 // VALIDACIONES DE SEGURIDAD
-// ======================================================
+
 
 // Comprueba directamente en SQL Server si el usuario es administrador.
 async function esAdministrador(request, idUsuario) {
@@ -78,12 +77,13 @@ async function validarColaboradorTecnico(request, idColaborador) {
         ON d.id_departamento = c.id_departamento
       WHERE c.id_colaborador = @id_colaborador
         AND c.estado_colaborador = N'Activo'
-        AND UPPER(LTRIM(RTRIM(d.nombre))) = @departamento;
+        AND UPPER(LTRIM(RTRIM(d.nombre))) COLLATE Latin1_General_100_CI_AI
+            = @departamento COLLATE Latin1_General_100_CI_AI;
     `);
 
   if (!resultado.recordset.length) {
     throw new ErrorValidacion(
-      "Solo se pueden gestionar cuentas de colaboradores activos de Soporte e Infraestructura."
+      "Solo se pueden gestionar cuentas de colaboradores activos de Tecnologías de la Información."
     );
   }
 
@@ -188,9 +188,9 @@ async function obtenerRolActual(request, idUsuario) {
   return resultado.recordset[0] || null;
 }
 
-// ======================================================
+
 // PERMISOS INDIVIDUALES
-// ======================================================
+
 
 // Guarda o actualiza el permiso individual de un usuario.
 async function guardarPermisoClaves(
@@ -254,9 +254,9 @@ async function guardarPermisoClaves(
   }
 }
 
-// ======================================================
+
 // CONSULTAR USUARIOS
-// ======================================================
+
 
 router.get("/", async (_req, res) => {
   try {
@@ -330,9 +330,9 @@ router.get("/", async (_req, res) => {
   }
 });
 
-// ======================================================
+
 // CREAR CUENTA DE USUARIO
-// ======================================================
+
 
 router.post("/", async (req, res) => {
   const b = req.body || {};
@@ -508,9 +508,9 @@ router.post("/", async (req, res) => {
   }
 });
 
-// ======================================================
+
 // ACTUALIZAR CUENTA DE USUARIO
-// ======================================================
+
 
 router.put("/:id", async (req, res) => {
   const id = Number(req.params.id);

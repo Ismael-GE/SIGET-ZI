@@ -7,7 +7,7 @@ import {
 } from "../services/administracionService";
 import "./Usuarios.css";
 
-const DEPARTAMENTO_TECNICO = "soporte e infraestructura";
+const DEPARTAMENTO_TECNICO = "tecnologias de la informacion";
 
 function obtenerIdRol(rol) {
   return rol?.id_rol ?? rol?.id ?? "";
@@ -29,14 +29,22 @@ function estaHabilitado(valor) {
   return valor === true || valor === 1 || valor === "1";
 }
 
-function esColaboradorTecnico(colaborador) {
-  const estado = String(
-    colaborador?.estado_colaborador || ""
-  ).trim().toLowerCase();
+function normalizarTexto(valor) {
+  return String(valor || "")
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+}
 
-  const departamento = String(
-    colaborador?.departamento || ""
-  ).trim().toLowerCase();
+function esColaboradorTecnico(colaborador) {
+  const estado = normalizarTexto(
+    colaborador?.estado_colaborador
+  );
+
+  const departamento = normalizarTexto(
+    colaborador?.departamento
+  );
 
   return (
     estado === "activo" &&

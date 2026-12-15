@@ -13,9 +13,7 @@ function Auditoria({ registros = [] }) {
   const [errorActualizacion, setErrorActualizacion] = useState("");
 
   useEffect(() => {
-    setRegistrosActuales(
-      Array.isArray(registros) ? registros : []
-    );
+    setRegistrosActuales(Array.isArray(registros) ? registros : []);
   }, [registros]);
 
   const listaRegistros = registrosActuales;
@@ -30,9 +28,7 @@ function Auditoria({ registros = [] }) {
       const respuesta = await obtenerAuditoria();
 
       if (!Array.isArray(respuesta)) {
-        throw new Error(
-          "El servidor devolvió un formato de datos no válido."
-        );
+        throw new Error("El servidor devolvió un formato de datos no válido.");
       }
 
       setRegistrosActuales(respuesta);
@@ -45,7 +41,7 @@ function Auditoria({ registros = [] }) {
     }
   };
 
-  // Convierte las operaciones técnicas en actividades comprensibles.
+  // Traduce los métodos HTTP a actividades comprensibles.
   const obtenerActividad = (registro) => {
     const accionOriginal = String(registro.accion || "").trim();
 
@@ -81,7 +77,8 @@ function Auditoria({ registros = [] }) {
     if (
       accionNormalizada.includes("update") ||
       accionNormalizada.includes("editar") ||
-      accionNormalizada.includes("modific")
+      accionNormalizada.includes("modific") ||
+      accionNormalizada.includes("actualiz")
     ) {
       return "Modificó";
     }
@@ -98,7 +95,6 @@ function Auditoria({ registros = [] }) {
       return "Consultó";
     }
 
-    // Conserva las acciones que ya estén expresadas en lenguaje claro.
     if (
       !accionOriginal.includes("/") &&
       !accionOriginal.includes("\\")
@@ -109,7 +105,7 @@ function Auditoria({ registros = [] }) {
     return "Realizó una operación";
   };
 
-  // Evita mostrar rutas de API o métodos HTTP como descripción.
+  // Evita mostrar rutas técnicas como detalle de una actividad.
   const obtenerDetalle = (registro) => {
     const descripcion = String(registro.descripcion || "").trim();
 
@@ -130,20 +126,16 @@ function Auditoria({ registros = [] }) {
     }
 
     const modulo = registro.modulo || "el sistema";
-    const tabla = registro.tabla_afectada;
-    const idRegistro = registro.id_registro_afectado;
+    const actividad = obtenerActividad(registro);
+    const idAfectado = registro.id_registro_afectado;
 
-    const partes = [];
+    let detalle = `${actividad} información en el módulo ${modulo}.`;
 
-    if (tabla && idRegistro != null) {
-      partes.push(`Se afectó un registro de ${modulo} (registro número ${idRegistro}).`);
-    } else if (idRegistro != null) {
-      partes.push(`Se afectó el registro número ${idRegistro} del módulo ${modulo}.`);
-    } else {
-      partes.push(`Se realizó una actividad en el módulo ${modulo}.`);
+    if (idAfectado !== null && idAfectado !== undefined) {
+      detalle += ` Registro relacionado: ${idAfectado}.`;
     }
 
-    return partes.join(" ");
+    return detalle;
   };
 
   const modulos = useMemo(
@@ -184,17 +176,42 @@ function Auditoria({ registros = [] }) {
     });
   }, [listaRegistros, busqueda, filtroModulo]);
 
-  const formatoFecha = (fecha) => {
-    if (!fecha) return "Sin fecha";
+  // SQL Server entrega la fecha sin zona horaria.
+  // El backend puede serializarla con una Z al convertirla a JSON.
+  // En ese caso conservamos sus componentes originales para no
+  // desplazar la hora seis horas al convertirla nuevamente.
 
-    const fechaConvertida = new Date(fecha);
+const formatoFecha = (fecha) => {
+  if (!fecha) return "Sin fecha";
 
-    if (Number.isNaN(fechaConvertida.getTime())) {
-      return "Fecha no válida";
-    }
+  const valor = String(fecha).trim();
 
-    return fechaConvertida.toLocaleString("es-MX");
-  };
+  const coincidencia = valor.match(
+    /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})/
+  );
+
+  if (coincidencia) {
+    const [, anio, mes, dia, hora, minuto, segundo] = coincidencia;
+
+    const hora24 = Number(hora);
+    const sufijo = hora24 >= 12 ? "p. m." : "a. m.";
+    const hora12 = hora24 % 12 || 12;
+
+    return `${dia}/${mes}/${anio}, ${String(hora12).padStart(2, "0")}:${minuto}:${segundo} ${sufijo}`;
+  }
+
+  const fechaConvertida = new Date(fecha);
+
+  if (Number.isNaN(fechaConvertida.getTime())) {
+    return "Fecha no válida";
+  }
+
+  return fechaConvertida.toLocaleString("es-MX", {
+    timeZone: "America/Mexico_City",
+    hour12: true,
+  });
+};
+
 
   return (
     <div className="auditoria-container">
@@ -319,9 +336,7 @@ function Auditoria({ registros = [] }) {
 
                   <td>{registro.modulo || "—"}</td>
 
-                  <td>
-                    {obtenerActividad(registro)}
-                  </td>
+                  <td>{obtenerActividad(registro)}</td>
 
                   <td className="auditoria-descripcion">
                     {obtenerDetalle(registro)}

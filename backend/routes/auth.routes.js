@@ -9,9 +9,9 @@ const {
   requireAuth,
 } = require("../middleware/auth.middleware");
 
-// ======================================================
+
 // REGISTRAR EVENTOS DE AUTENTICACIÓN
-// ======================================================
+
 
 async function registrarEventoAutenticacion(
   pool,
@@ -72,9 +72,9 @@ async function registrarEventoAutenticacion(
   }
 }
 
-// ======================================================
+
 // REGISTRAR RECHAZOS DE RECUPERACIÓN DE SESIÓN
-// ======================================================
+
 
 function registrarRechazoRecuperacionSesion(req, res, next) {
   res.on("finish", async () => {
@@ -120,9 +120,9 @@ function registrarRechazoRecuperacionSesion(req, res, next) {
   next();
 }
 
-// ======================================================
+
 // CONSULTAR ROLES ACTIVOS
-// ======================================================
+
 
 async function obtenerRoles(pool, idUsuario) {
   const resultado = await pool
@@ -147,9 +147,8 @@ async function obtenerRoles(pool, idUsuario) {
   return resultado.recordset;
 }
 
-// ======================================================
 // CONSULTAR PERMISOS EFECTIVOS
-// ======================================================
+
 
 async function obtenerPermisosEfectivos(pool, idUsuario) {
   const resultado = await pool
@@ -221,9 +220,9 @@ async function obtenerPermisosEfectivos(pool, idUsuario) {
   return resultado.recordset;
 }
 
-// ======================================================
+
 // INICIO DE SESIÓN
-// ======================================================
+
 
 router.post("/login", async (req, res) => {
   let pool;
@@ -373,9 +372,9 @@ router.post("/login", async (req, res) => {
   }
 });
 
-// ======================================================
+
 // RECUPERAR SESIÓN Y PERMISOS ACTUALES
-// ======================================================
+
 
 router.get(
   "/me",

@@ -34,23 +34,14 @@ function Colaboradores({
   const esActivo = (estado) =>
     String(estado || "").trim().toLowerCase() === "activo";
 
-  // ======================================================
-  // RECARGAR LISTADO
-  // ======================================================
-
   const recargarColaboradores = async () => {
     if (typeof setColaboradores !== "function") {
       throw new Error("No está disponible la actualización del listado.");
     }
 
     const resultado = await obtenerColaboradores();
-
     setColaboradores(Array.isArray(resultado) ? resultado : []);
   };
-
-  // ======================================================
-  // MANEJAR CAMBIOS DEL FORMULARIO
-  // ======================================================
 
   const manejarCambio = (e) => {
     const { name, value } = e.target;
@@ -61,10 +52,6 @@ function Colaboradores({
     }));
   };
 
-  // ======================================================
-  // CERRAR Y LIMPIAR FORMULARIO
-  // ======================================================
-
   const limpiarFormulario = () => {
     if (operacionEnCurso.current) return;
 
@@ -74,10 +61,6 @@ function Colaboradores({
     setMostrarFormulario(false);
   };
 
-  // ======================================================
-  // ABRIR FORMULARIO NUEVO
-  // ======================================================
-
   const abrirNuevoColaborador = () => {
     if (operacionEnCurso.current) return;
 
@@ -86,10 +69,6 @@ function Colaboradores({
     setColaboradorEditando(null);
     setMostrarFormulario(true);
   };
-
-  // ======================================================
-  // VALIDAR FORMULARIO
-  // ======================================================
 
   const validarFormulario = () => {
     const nombre = String(formulario.nombre || "").trim();
@@ -138,10 +117,6 @@ function Colaboradores({
 
     return null;
   };
-
-  // ======================================================
-  // GUARDAR COLABORADOR
-  // ======================================================
 
   const guardarColaborador = async (e) => {
     e.preventDefault();
@@ -198,10 +173,6 @@ function Colaboradores({
     }
   };
 
-  // ======================================================
-  // EDITAR COLABORADOR
-  // ======================================================
-
   const editarColaborador = (colaborador) => {
     if (operacionEnCurso.current) return;
 
@@ -221,10 +192,6 @@ function Colaboradores({
     setModoEdicion(true);
     setMostrarFormulario(true);
   };
-
-  // ======================================================
-  // DESACTIVAR COLABORADOR
-  // ======================================================
 
   const eliminarColaborador = async (id) => {
     if (operacionEnCurso.current) return;
@@ -277,7 +244,7 @@ function Colaboradores({
   };
 
   // ======================================================
-  // BUSCAR Y FILTRAR COLABORADORES
+  // LISTADO ALFABÉTICO Y BÚSQUEDA
   // ======================================================
 
   const colaboradoresLista = Array.isArray(colaboradores)
@@ -288,12 +255,22 @@ function Colaboradores({
     ? departamentos
     : [];
 
-  const textoBusqueda = busqueda.trim().toLowerCase();
+  const textoBusqueda = busqueda.trim().toLocaleLowerCase("es");
 
-  const colaboradoresFiltrados = colaboradoresLista.filter(
+  const colaboradoresOrdenados = [...colaboradoresLista].sort(
+    (a, b) => {
+      const nombreA = `${a.nombre || ""} ${a.apellidos || ""}`.trim();
+      const nombreB = `${b.nombre || ""} ${b.apellidos || ""}`.trim();
+
+      return nombreA.localeCompare(nombreB, "es", {
+        sensitivity: "base",
+      });
+    }
+  );
+
+  const colaboradoresFiltrados = colaboradoresOrdenados.filter(
     (colaborador) => {
       const datos = [
-        colaborador.id_colaborador,
         colaborador.nombre,
         colaborador.apellidos,
         colaborador.departamento,
@@ -306,14 +283,10 @@ function Colaboradores({
       return datos
         .map((dato) => String(dato ?? ""))
         .join(" ")
-        .toLowerCase()
+        .toLocaleLowerCase("es")
         .includes(textoBusqueda);
     }
   );
-
-  // ======================================================
-  // INTERFAZ
-  // ======================================================
 
   return (
     <section className="colaboradores-container">
@@ -373,7 +346,6 @@ function Colaboradores({
           <table className="colaboradores-tabla">
             <thead>
               <tr>
-                <th>ID</th>
                 <th>Nombre completo</th>
                 <th>Departamento</th>
                 <th>Correo</th>
@@ -393,12 +365,6 @@ function Colaboradores({
 
                   return (
                     <tr key={colaborador.id_colaborador}>
-                      <td>
-                        <strong className="colaborador-numero">
-                          {colaborador.id_colaborador}
-                        </strong>
-                      </td>
-
                       <td>
                         <div className="colaborador-identidad">
                           <span className="colaborador-avatar">
@@ -460,7 +426,7 @@ function Colaboradores({
                 })
               ) : (
                 <tr>
-                  <td colSpan="8" className="colaboradores-vacio">
+                  <td colSpan="7" className="colaboradores-vacio">
                     <span>♙</span>
 
                     <strong>

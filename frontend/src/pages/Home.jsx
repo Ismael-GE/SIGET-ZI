@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import "./Home.css";
 
@@ -65,9 +64,9 @@ import {
   obtenerCategorias,
 } from "../services/catalogosService";
 
-// ======================================================
+
 // FUNCIONES DE NORMALIZACIÓN
-// ======================================================
+
 
 // Normalizar valores BIT de SQL Server (0/1) y booleanos.
 const esValorActivo = (valor) =>
@@ -119,9 +118,8 @@ function Home({ usuario, onLogout }) {
   const [configuracionesRed, setConfiguracionesRed] = useState([]);
   const [resumenReportes, setResumenReportes] = useState(null);
 
-  // ======================================================
+  
   // CARGAR INFORMACIÓN DESDE EL BACKEND
-  // ======================================================
 
   useEffect(() => {
     const cargarDatos = async () => {
@@ -227,10 +225,9 @@ function Home({ usuario, onLogout }) {
         datosColaboradores
       );
 
-      // ======================================================
+   
       // CARGAR PERMISOS DE CADA ROL
-      // ======================================================
-
+      
       const rolesResultados = await Promise.allSettled(
         datosRoles.map(async (rol) => {
           const permisosSQL = await obtenerPermisosPorRol(rol.id_rol);
@@ -304,10 +301,9 @@ function Home({ usuario, onLogout }) {
           .map((resultado) => resultado.value)
       );
 
-      // ======================================================
+     
       // CONSULTAS ADICIONALES
-      // ======================================================
-
+     
       const extras = await Promise.allSettled([
         obtenerInstalaciones(),
         obtenerLicenciasSoftware(),
@@ -362,10 +358,9 @@ function Home({ usuario, onLogout }) {
     });
   }, []);
 
-  // ======================================================
+  
   // INDICADORES DEL INVENTARIO
-  // ======================================================
-
+ 
   const totalEquipos = equipos.length;
 
   const totalGastos = gastosMantenimiento.reduce(
@@ -409,34 +404,30 @@ function Home({ usuario, onLogout }) {
     maximumFractionDigits: 2,
   });
 
-  // ======================================================
+ 
   // VALIDACIÓN DE PERMISOS EFECTIVOS
-  // ======================================================
+ 
+const puedeConsultar = (modulo) => {
+  const esAdministrador = usuario?.roles?.some(
+    (rol) =>
+      normalizarTexto(rol.nombre) === "administrador"
+  );
 
-  const puedeConsultar = (modulo) => {
-    const esAdministrador = usuario?.roles?.some(
-      (rol) =>
-        normalizarTexto(rol.nombre) === "administrador"
-    );
+  if (esAdministrador) return true;
 
-    if (esAdministrador) return true;
+  const moduloBuscado = normalizarTexto(modulo);
 
-    const moduloBuscado = normalizarTexto(modulo);
-
-    return (
-      usuario?.permisos?.some(
-        (permiso) =>
-          normalizarTexto(permiso.modulo) === moduloBuscado &&
-          normalizarTexto(permiso.nombre) === "consultar" &&
-          esValorActivo(permiso.autorizado)
-      ) || false
-    );
-  };
-
-  // ======================================================
+  return (
+    usuario?.permisos?.some(
+      (permiso) =>
+        normalizarTexto(permiso.modulo) === moduloBuscado &&
+        normalizarTexto(permiso.nombre) === "consultar"
+    ) || false
+  );
+};
+ 
   // NOMBRE DE CADA PANTALLA
-  // ======================================================
-
+ 
   const nombresVistas = {
     inicio: "Panel principal",
     inventario: "Inventario de activos",

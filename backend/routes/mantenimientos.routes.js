@@ -1,11 +1,10 @@
-
 const express = require("express");
 const router = express.Router();
 const { sql } = require("../config/database");
 
-// =====================================================
+
 // TIPOS DE EVENTO CONFIRMADOS EN CAT_TIPO_EVENTO
-// =====================================================
+
 
 const EVENTOS_MANTENIMIENTO = {
   preventivo: 6,
@@ -13,9 +12,8 @@ const EVENTOS_MANTENIMIENTO = {
   reparacion: 8
 };
 
-// =====================================================
 // FUNCIONES AUXILIARES
-// =====================================================
+
 
 function validarId(valor) {
   const id = Number(valor);
@@ -138,9 +136,9 @@ async function registrarEventoMantenimiento(
 }
 
 
-// =====================================================
+
 // CONSULTAR TÉCNICOS AUTORIZADOS
-// =====================================================
+
 
 router.get("/tecnicos", async (req, res) => {
   try {
@@ -184,9 +182,8 @@ router.get("/tecnicos", async (req, res) => {
 });
 
 
-// =====================================================
 // CONSULTAR MANTENIMIENTOS
-// =====================================================
+
 
 router.get("/", async (req, res) => {
   try {
@@ -240,9 +237,9 @@ router.get("/", async (req, res) => {
 });
 
 
-// =====================================================
+
 // REGISTRAR MANTENIMIENTO
-// =====================================================
+
 
 router.post("/", async (req, res) => {
   let transaccion;
@@ -423,9 +420,8 @@ router.post("/", async (req, res) => {
 });
 
 
-// =====================================================
 // ACTUALIZAR MANTENIMIENTO
-// =====================================================
+
 
 router.put("/:id", async (req, res) => {
   let transaccion;
@@ -671,7 +667,6 @@ router.put("/:id", async (req, res) => {
         `Se actualizó el mantenimiento ${registro.tipo_mantenimiento.toLowerCase()} del activo ${registro.numero_inventario}.`;
 
       const observacionesEvento = [
-        `Mantenimiento ID ${id}.`,
         `Estado del mantenimiento: ${registro.estado_mantenimiento} → ${estadoMantenimientoNuevo}.`,
         cambioEstadoActivo
           ? `Estado del activo: ${estadoActivoAnterior} → ${estadoActivoNuevo}.`

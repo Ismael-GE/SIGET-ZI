@@ -1,3 +1,4 @@
+
 const express = require("express");
 const crypto = require("crypto");
 const router = express.Router();
@@ -5,7 +6,6 @@ const router = express.Router();
 const { connectDB, sql } = require("../config/database");
 
 // CIFRADO AES-256-GCM
-
 
 function claveCifrado() {
   const valor = process.env.DATA_ENCRYPTION_KEY || "";
@@ -74,9 +74,7 @@ function descifrar(valor) {
   ]).toString("utf8");
 }
 
-
 // VALIDACIONES
-
 
 function fechaValida(valor) {
   if (!valor || !/^\d{4}-\d{2}-\d{2}$/.test(valor)) {
@@ -108,14 +106,9 @@ function validarId(valor) {
   return /^\d+$/.test(String(valor || "")) && Number(valor) > 0;
 }
 
-
 // REGISTRAR MOVIMIENTO DE LICENCIA
 
-
-async function registrarMovimiento(
-  transaccion,
-  datos
-) {
+async function registrarMovimiento(transaccion, datos) {
   await transaccion.request()
     .input("id_licencia", sql.BigInt, datos.id_licencia)
     .input("id_instalacion", sql.BigInt, null)
@@ -150,9 +143,7 @@ async function registrarMovimiento(
     `);
 }
 
-
 // AUDITORÍA DE VISUALIZACIÓN DE CLAVES
-
 
 async function registrarAuditoriaClave(
   pool,
@@ -197,10 +188,8 @@ async function registrarAuditoriaClave(
   }
 }
 
-
 // CONSULTAR LICENCIAS
 // GET /api/software
-
 
 router.get("/", async (_req, res) => {
   try {
@@ -240,10 +229,8 @@ router.get("/", async (_req, res) => {
   }
 });
 
-
 // REGISTRAR LICENCIA
 // POST /api/software
-
 
 router.post("/", async (req, res) => {
   const datos = req.body || {};
@@ -426,9 +413,9 @@ router.post("/", async (req, res) => {
     });
   }
 });
+
 // CONSULTAR HISTORIAL
 // GET /api/software/:id/movimientos
-
 
 router.get("/:id/movimientos", async (req, res) => {
   if (!validarId(req.params.id)) {
@@ -467,10 +454,8 @@ router.get("/:id/movimientos", async (req, res) => {
   }
 });
 
-
 // VISUALIZAR CLAVE
 // GET /api/software/:id/clave
-
 
 router.get("/:id/clave", async (req, res) => {
   if (!validarId(req.params.id)) {
@@ -511,12 +496,17 @@ router.get("/:id/clave", async (req, res) => {
             WHERE up.id_usuario = @id_usuario
               AND up.autorizado = 1
               AND p.habilitado = 1
-              AND p.nombre = N'INSTALACIONES_SOFTWARE_VER_CLAVES'
+              AND p.codigo = N'INSTALACIONES_SOFTWARE_VER_CLAVES'
           ) THEN 1 ELSE 0 END AS permiso_claves;
       `);
 
     const fila = autorizacion.recordset[0] || {};
-
+    console.log("[DEBUG CLAVES]", {
+  id_usuario: req.usuario.id_usuario,
+  es_administrador: fila.es_administrador,
+  permiso_claves: fila.permiso_claves,
+  base_datos: pool.config.database,
+});
     if (!fila.es_administrador && !fila.permiso_claves) {
       await registrarAuditoriaClave(
         pool,
@@ -565,7 +555,6 @@ router.get("/:id/clave", async (req, res) => {
 
 // EDITAR LICENCIA
 // PUT /api/software/:id
-
 
 router.put("/:id", async (req, res) => {
   if (!validarId(req.params.id)) {
@@ -769,10 +758,8 @@ router.put("/:id", async (req, res) => {
   }
 });
 
-
 // DAR DE BAJA LICENCIA
 // PATCH /api/software/:id/baja
-
 
 router.patch("/:id/baja", async (req, res) => {
   if (!validarId(req.params.id)) {
