@@ -1,15 +1,19 @@
-/* =========================================
-   CONTENEDOR PRINCIPAL
-========================================= */
+
+/* SIGET-ZI | MÓDULO DE INCIDENCIAS */
+
+/* CONTENEDOR PRINCIPAL */
 
 .incidencias-container {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 22px;
   width: 100%;
-  color: #17243b;
+  min-width: 0;
+  color: #dce8f5;
   box-sizing: border-box;
 }
+
+/* ENCABEZADO */
 
 .incidencias-header {
   display: flex;
@@ -20,15 +24,17 @@
 
 .incidencias-header h2 {
   margin: 0 0 7px;
-  font-size: 23px;
-  font-weight: 700;
-  color: #17243b;
+  color: #f1f7ff;
+  font-size: 25px;
+  font-weight: 750;
+  letter-spacing: -0.5px;
 }
 
 .incidencias-header p {
   margin: 0;
-  color: #718096;
-  font-size: 14px;
+  color: #91a9c4;
+  font-size: 13px;
+  line-height: 1.6;
 }
 
 /* BOTÓN NUEVA INCIDENCIA */
@@ -38,16 +44,18 @@
   align-items: center;
   justify-content: center;
   gap: 9px;
-  padding: 12px 18px;
-  background: #3867e8;
+  min-height: 42px;
+  padding: 11px 18px;
+  background: linear-gradient(135deg, #1768d1, #168bd4);
   color: #ffffff;
-  border: none;
-  border-radius: 9px;
-  font-size: 13px;
-  font-weight: 600;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 750;
   cursor: pointer;
-  transition: background 0.2s, transform 0.2s;
+  transition: background 0.2s ease, transform 0.2s ease;
   white-space: nowrap;
+  box-shadow: 0 5px 15px rgba(16, 110, 220, 0.17);
 }
 
 .incidencias-btn-nueva span {
@@ -56,30 +64,34 @@
 }
 
 .incidencias-btn-nueva:hover {
-  background: #2853c7;
+  background: linear-gradient(135deg, #1256b4, #0877bd);
   transform: translateY(-1px);
 }
 
-/* =========================================
-   TARJETAS DE RESUMEN
-========================================= */
+/* TARJETAS DE RESUMEN */
 
 .incidencias-resumen {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 18px;
+  gap: 15px;
 }
 
 .incidencias-resumen article {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 15px;
   min-width: 0;
-  padding: 21px;
-  background: #ffffff;
-  border: 1px solid #e5eaf2;
-  border-radius: 13px;
-  box-shadow: 0 3px 12px rgba(20, 35, 63, 0.035);
+  padding: 20px;
+  border: 1px solid rgba(83, 151, 222, 0.2);
+  border-radius: 12px;
+  background: linear-gradient(145deg, #102943, #0c2035);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.12);
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.incidencias-resumen article:hover {
+  transform: translateY(-2px);
+  border-color: rgba(53, 170, 224, 0.4);
 }
 
 .resumen-icono {
@@ -89,84 +101,84 @@
   flex-shrink: 0;
   width: 45px;
   height: 45px;
-  border-radius: 12px;
-  font-size: 23px;
-  font-weight: 700;
+  border-radius: 11px;
+  font-size: 22px;
+  font-weight: 750;
 }
 
 .resumen-total .resumen-icono {
-  color: #3867e8;
-  background: #edf2ff;
+  color: #55c9f0;
+  background: rgba(32, 169, 229, 0.14);
+  border: 1px solid rgba(32, 169, 229, 0.2);
 }
 
 .resumen-abiertas .resumen-icono {
-  color: #d97706;
-  background: #fff5e6;
+  color: #ffc66d;
+  background: rgba(245, 158, 11, 0.13);
+  border: 1px solid rgba(245, 158, 11, 0.2);
 }
 
 .resumen-proceso .resumen-icono {
-  color: #2563eb;
-  background: #eaf1ff;
+  color: #82b8ff;
+  background: rgba(59, 130, 246, 0.14);
+  border: 1px solid rgba(59, 130, 246, 0.2);
 }
 
 .resumen-cerradas .resumen-icono {
-  color: #15945b;
-  background: #e8f8ef;
+  color: #65dfa2;
+  background: rgba(34, 197, 94, 0.13);
+  border: 1px solid rgba(34, 197, 94, 0.2);
+}
+
+.incidencias-resumen article > div:last-child {
+  min-width: 0;
 }
 
 .incidencias-resumen h3 {
   margin: 0 0 5px;
-  color: #17243b;
+  color: #f1f8ff;
   font-size: 27px;
-  font-weight: 700;
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
 }
 
 .incidencias-resumen p {
   margin: 0;
-  color: #718096;
-  font-size: 12px;
+  color: #a7bdd5;
+  font-size: 11px;
+  line-height: 1.4;
 }
 
-/* =========================================
-   MODAL DE REGISTRO
-========================================= */
+/* MODAL DE REGISTRO */
 
 .incidencias-modal-overlay {
   position: fixed;
   inset: 0;
-  z-index: 1000;
+  z-index: 9999;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 20px;
-  background: rgba(15, 27, 48, 0.58);
-  backdrop-filter: blur(3px);
+  background: rgba(2, 10, 22, 0.8);
+  backdrop-filter: blur(7px);
   overflow-y: auto;
+  animation: incidencia-fondo-aparece 0.2s ease;
 }
 
 .incidencias-modal {
+  box-sizing: border-box;
   width: 100%;
-  max-width: 680px;
+  max-width: 720px;
   max-height: 90vh;
   display: flex;
   flex-direction: column;
-  background: #ffffff;
-  border-radius: 15px;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.22);
+  border: 1px solid rgba(66, 166, 222, 0.3);
+  border-radius: 14px;
+  background: linear-gradient(150deg, #122f4b, #0a1d31);
+  box-shadow: 0 24px 65px rgba(0, 0, 0, 0.45);
   overflow: hidden;
-  animation: incidenciaModalEntrada 0.2s ease-out;
-}
-
-@keyframes incidenciaModalEntrada {
-  from {
-    opacity: 0;
-    transform: translateY(12px) scale(0.98);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
+  animation: incidencia-modal-aparece 0.22s ease;
 }
 
 /* ENCABEZADO DEL MODAL */
@@ -176,30 +188,30 @@
   justify-content: space-between;
   align-items: flex-start;
   gap: 15px;
-  padding: 24px 28px;
-  border-bottom: 1px solid #edf0f5;
+  padding: 24px 27px;
+  border-bottom: 1px solid rgba(102, 153, 198, 0.2);
 }
 
 .incidencias-modal-etiqueta {
   display: inline-block;
   margin-bottom: 8px;
-  color: #3867e8;
+  color: #55c9f0;
   font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 1px;
+  font-weight: 800;
+  letter-spacing: 1.2px;
 }
 
 .incidencias-modal-header h3 {
   margin: 0 0 7px;
-  color: #17243b;
-  font-size: 20px;
-  font-weight: 700;
+  color: #f0f8ff;
+  font-size: 21px;
+  font-weight: 750;
 }
 
 .incidencias-modal-header p {
   margin: 0;
-  color: #718096;
-  font-size: 13px;
+  color: #91a9c4;
+  font-size: 12px;
   line-height: 1.5;
 }
 
@@ -208,21 +220,22 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 34px;
-  height: 34px;
-  background: #f2f4f8;
-  color: #64748b;
-  border: none;
+  width: 35px;
+  height: 35px;
+  background: #1a344e;
+  color: #b9cee2;
+  border: 1px solid #38536e;
   border-radius: 8px;
   font-size: 25px;
   line-height: 1;
   cursor: pointer;
-  transition: background 0.2s, color 0.2s;
+  transition: background 0.2s ease, color 0.2s ease;
 }
 
 .incidencias-modal-cerrar:hover {
-  background: #e6eaf1;
-  color: #17243b;
+  background: rgba(239, 68, 68, 0.15);
+  border-color: rgba(248, 113, 113, 0.35);
+  color: #ff9292;
 }
 
 /* FORMULARIO DEL MODAL */
@@ -237,8 +250,8 @@
 .incidencias-formulario-contenido {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
-  padding: 25px 28px;
+  gap: 19px;
+  padding: 25px 27px;
 }
 
 .incidencias-formulario .form-group {
@@ -253,29 +266,29 @@
 }
 
 .incidencias-formulario label {
-  color: #34445e;
-  font-size: 13px;
-  font-weight: 600;
+  color: #b9d2e9;
+  font-size: 12px;
+  font-weight: 700;
 }
 
 .incidencias-formulario label span {
-  color: #e05252;
+  color: #ff8585;
 }
 
 .incidencias-formulario input,
 .incidencias-formulario select,
 .incidencias-formulario textarea {
-  width: 100%;
   box-sizing: border-box;
-  padding: 12px 13px;
-  background: #ffffff;
-  border: 1px solid #dce3ed;
+  width: 100%;
+  padding: 11px 13px;
+  background: #0a1d30;
+  border: 1px solid #294968;
   border-radius: 8px;
-  color: #26364f;
-  font-family: Arial, sans-serif;
-  font-size: 13px;
+  color: #e7f2ff;
+  font-family: inherit;
+  font-size: 12px;
   outline: none;
-  transition: border-color 0.2s, box-shadow 0.2s;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .incidencias-formulario input,
@@ -285,14 +298,19 @@
 
 .incidencias-formulario input::placeholder,
 .incidencias-formulario textarea::placeholder {
-  color: #a0aabb;
+  color: #718ba8;
+}
+
+.incidencias-formulario select option {
+  background: #102943;
+  color: #e7f2ff;
 }
 
 .incidencias-formulario input:focus,
 .incidencias-formulario select:focus,
 .incidencias-formulario textarea:focus {
-  border-color: #3867e8;
-  box-shadow: 0 0 0 3px rgba(56, 103, 232, 0.10);
+  border-color: #20a9e5;
+  box-shadow: 0 0 0 3px rgba(32, 169, 229, 0.13);
 }
 
 .incidencias-formulario textarea {
@@ -313,20 +331,20 @@
   justify-content: space-between;
   align-items: center;
   gap: 15px;
-  padding: 18px 28px;
-  background: #fafbfc;
-  border-top: 1px solid #edf0f5;
+  padding: 18px 27px;
+  background: rgba(5, 22, 39, 0.55);
+  border-top: 1px solid rgba(102, 153, 198, 0.2);
 }
 
 .incidencias-modal-footer p {
   margin: 0;
-  color: #718096;
+  color: #91a9c4;
   font-size: 11px;
 }
 
 .incidencias-modal-footer p span {
-  color: #e05252;
-  font-weight: 700;
+  color: #ff8585;
+  font-weight: 750;
 }
 
 .incidencias-modal-acciones {
@@ -337,46 +355,47 @@
 
 .incidencias-btn-cancelar,
 .incidencias-btn-guardar {
-  padding: 11px 17px;
+  min-height: 39px;
+  padding: 10px 17px;
   border-radius: 8px;
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 11px;
+  font-weight: 750;
   cursor: pointer;
-  transition: background 0.2s;
+  transition: background 0.2s ease, transform 0.2s ease;
 }
 
 .incidencias-btn-cancelar {
-  background: #ffffff;
-  color: #53627a;
-  border: 1px solid #dce3ed;
+  background: #1a344e;
+  color: #c2d3e4;
+  border: 1px solid #38536e;
 }
 
 .incidencias-btn-cancelar:hover {
-  background: #f0f2f6;
+  background: #294762;
 }
 
 .incidencias-btn-guardar {
-  background: #3867e8;
+  background: linear-gradient(135deg, #1768d1, #168bd4);
   color: #ffffff;
-  border: 1px solid #3867e8;
+  border: 1px solid transparent;
 }
 
 .incidencias-btn-guardar:hover {
-  background: #2853c7;
-  border-color: #2853c7;
+  background: linear-gradient(135deg, #1256b4, #0877bd);
+  transform: translateY(-1px);
 }
 
-/* =========================================
-   TABLA DE INCIDENCIAS
-========================================= */
+/* TABLA DE INCIDENCIAS */
 
 .incidencias-tabla-contenedor {
   width: 100%;
+  min-width: 0;
   box-sizing: border-box;
-  background: #ffffff;
-  border: 1px solid #e5eaf2;
-  border-radius: 14px;
-  padding: 24px;
+  padding: 22px;
+  background: linear-gradient(145deg, #102943, #0b2035);
+  border: 1px solid rgba(83, 151, 222, 0.2);
+  border-radius: 12px;
+  box-shadow: 0 9px 26px rgba(0, 0, 0, 0.13);
   overflow: hidden;
 }
 
@@ -385,70 +404,73 @@
   justify-content: space-between;
   align-items: center;
   gap: 15px;
-  margin-bottom: 20px;
+  margin-bottom: 19px;
 }
 
 .incidencias-tabla-header h3 {
   margin: 0 0 6px;
-  color: #17243b;
+  color: #edf6ff;
   font-size: 17px;
+  font-weight: 750;
 }
 
 .incidencias-tabla-header p {
   margin: 0;
-  color: #718096;
+  color: #91a9c4;
   font-size: 12px;
 }
 
 .incidencias-contador {
-  padding: 7px 11px;
-  background: #edf2ff;
-  color: #3867e8;
+  padding: 7px 12px;
+  background: rgba(32, 169, 229, 0.13);
+  color: #8edcff;
+  border: 1px solid rgba(32, 169, 229, 0.22);
   border-radius: 20px;
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 750;
   white-space: nowrap;
 }
 
 .tabla-scroll {
   width: 100%;
   overflow-x: auto;
+  border: 1px solid rgba(102, 153, 198, 0.15);
+  border-radius: 9px;
 }
 
 .incidencias-tabla {
   width: 100%;
-  min-width: 1050px;
+  min-width: 1250px;
   border-collapse: collapse;
   text-align: left;
+  white-space: nowrap;
 }
 
 .incidencias-tabla th {
   padding: 14px 13px;
-  background: #f4f6fb;
-  color: #53627a;
-  font-size: 11px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.incidencias-tabla th:first-child {
-  border-radius: 7px 0 0 7px;
-}
-
-.incidencias-tabla th:last-child {
-  border-radius: 0 7px 7px 0;
+  background: #0b1e32;
+  color: #8edcff;
+  border-bottom: 1px solid rgba(102, 153, 198, 0.2);
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
 }
 
 .incidencias-tabla td {
-  padding: 14px 13px;
-  border-bottom: 1px solid #edf0f5;
-  color: #53627a;
-  font-size: 12px;
+  padding: 13px;
+  border-bottom: 1px solid rgba(102, 153, 198, 0.14);
+  color: #c8d8e9;
+  font-size: 11px;
   vertical-align: middle;
 }
 
+.incidencias-tabla tbody tr {
+  transition: background 0.18s ease;
+}
+
 .incidencias-tabla tbody tr:hover {
-  background: #fafbfe;
+  background: rgba(31, 119, 184, 0.11);
 }
 
 .incidencias-tabla tbody tr:last-child td {
@@ -456,159 +478,190 @@
 }
 
 .incidencia-equipo {
-  color: #263d68 !important;
-  font-weight: 600;
-  white-space: nowrap;
+  color: #8edcff !important;
+  font-weight: 750;
 }
 
 .incidencia-titulo {
-  min-width: 140px;
-  color: #26364f !important;
-  font-weight: 600;
+  min-width: 150px;
+  color: #e4effb !important;
+  font-weight: 650;
+  white-space: normal;
 }
 
-/* =========================================
-   ETIQUETAS DE PRIORIDAD
-========================================= */
+/* ETIQUETAS DE PRIORIDAD */
 
 .prioridad-incidencia {
   display: inline-block;
   padding: 6px 10px;
   border-radius: 20px;
-  font-size: 11px;
-  font-weight: 600;
+  font-size: 10px;
+  font-weight: 750;
   white-space: nowrap;
 }
 
 .prioridad-baja {
-  background: #e8f8ef;
-  color: #16834e;
+  background: rgba(34, 197, 94, 0.13);
+  color: #65dfa2;
+  border: 1px solid rgba(34, 197, 94, 0.2);
 }
 
 .prioridad-media {
-  background: #fff5df;
-  color: #a66a00;
+  background: rgba(245, 158, 11, 0.13);
+  color: #ffc66d;
+  border: 1px solid rgba(245, 158, 11, 0.2);
 }
 
 .prioridad-alta {
-  background: #fff0e5;
-  color: #d05b16;
+  background: rgba(249, 115, 22, 0.13);
+  color: #ffab72;
+  border: 1px solid rgba(249, 115, 22, 0.2);
 }
 
 .prioridad-critica {
-  background: #fdeaea;
-  color: #cf3434;
+  background: rgba(239, 68, 68, 0.14);
+  color: #ff9292;
+  border: 1px solid rgba(239, 68, 68, 0.23);
 }
 
-/* =========================================
-   ESTADOS DE INCIDENCIA
-========================================= */
+/* ESTADOS DE INCIDENCIA */
 
 .estado-incidencia {
   display: inline-block;
   padding: 6px 10px;
   border-radius: 20px;
-  font-size: 11px;
-  font-weight: 600;
+  font-size: 10px;
+  font-weight: 750;
   white-space: nowrap;
 }
 
 .estado-incidencia.abierta {
-  background: #fff5df;
-  color: #a66a00;
+  background: rgba(245, 158, 11, 0.13);
+  color: #ffc66d;
+  border: 1px solid rgba(245, 158, 11, 0.2);
 }
 
 .estado-incidencia.en-proceso {
-  background: #eaf1ff;
-  color: #2859c5;
+  background: rgba(59, 130, 246, 0.14);
+  color: #82b8ff;
+  border: 1px solid rgba(59, 130, 246, 0.22);
 }
 
 .estado-incidencia.cerrada {
-  background: #e8f8ef;
-  color: #16834e;
+  background: rgba(34, 197, 94, 0.13);
+  color: #65dfa2;
+  border: 1px solid rgba(34, 197, 94, 0.2);
 }
 
 .estado-incidencia.cancelada {
-  background: #f0f1f4;
-  color: #64748b;
+  background: rgba(148, 163, 184, 0.12);
+  color: #b0bfd0;
+  border: 1px solid rgba(148, 163, 184, 0.2);
 }
 
-/* =========================================
-   CAMPO DE SOLUCIÓN
-========================================= */
+/* CAMPO DE SOLUCIÓN */
 
 .incidencia-solucion {
-  width: 175px;
-  min-height: 65px;
   box-sizing: border-box;
+  width: 185px;
+  min-height: 65px;
   padding: 9px;
-  border: 1px solid #dce3ed;
+  border: 1px solid #294968;
   border-radius: 7px;
-  color: #34445e;
-  font-family: Arial, sans-serif;
+  background: #0a1d30;
+  color: #dce8f5;
+  font-family: inherit;
   font-size: 11px;
   resize: vertical;
   outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  white-space: normal;
+}
+
+.incidencia-solucion::placeholder {
+  color: #718ba8;
 }
 
 .incidencia-solucion:focus {
-  border-color: #3867e8;
-  box-shadow: 0 0 0 2px rgba(56, 103, 232, 0.08);
+  border-color: #20a9e5;
+  box-shadow: 0 0 0 2px rgba(32, 169, 229, 0.13);
 }
 
 .incidencia-solucion:disabled {
-  background: #f4f6f9;
-  color: #8b96a8;
+  background: #172f47;
+  color: #8196ad;
   cursor: not-allowed;
 }
 
-/* =========================================
-   BOTONES DE ACCIONES
-========================================= */
+/* BOTONES DE ACCIONES */
 
 .incidencia-acciones {
   display: flex;
-  align-items: center;
-  min-width: 130px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 7px;
+  min-width: 145px;
 }
 
 .btn-iniciar-atencion,
 .btn-cerrar-incidencia {
   padding: 9px 11px;
-  border: none;
+  border: 1px solid transparent;
   border-radius: 7px;
-  font-size: 11px;
-  font-weight: 600;
+  font-size: 10px;
+  font-weight: 750;
   cursor: pointer;
-  transition: background 0.2s;
+  transition: background 0.2s ease, border-color 0.2s ease;
 }
 
 .btn-iniciar-atencion {
-  background: #edf2ff;
-  color: #315dc9;
+  background: rgba(59, 130, 246, 0.14);
+  color: #82b8ff;
+  border-color: rgba(59, 130, 246, 0.22);
 }
 
 .btn-iniciar-atencion:hover {
-  background: #dce6ff;
+  background: rgba(59, 130, 246, 0.25);
+  border-color: rgba(59, 130, 246, 0.4);
 }
 
 .btn-cerrar-incidencia {
-  background: #e8f8ef;
-  color: #16834e;
+  background: rgba(34, 197, 94, 0.13);
+  color: #65dfa2;
+  border-color: rgba(34, 197, 94, 0.22);
 }
 
 .btn-cerrar-incidencia:hover {
-  background: #d5f1e1;
+  background: rgba(34, 197, 94, 0.23);
+  border-color: rgba(34, 197, 94, 0.4);
+}
+
+.incidencia-acciones .incidencias-btn-cancelar {
+  width: 100%;
+  min-height: 32px;
+  padding: 8px 10px;
+  border: 1px solid rgba(239, 68, 68, 0.25);
+  border-radius: 7px;
+  background: rgba(239, 68, 68, 0.11);
+  color: #ff9292;
+  font-size: 10px;
+  font-weight: 750;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.incidencia-acciones .incidencias-btn-cancelar:hover {
+  background: rgba(239, 68, 68, 0.2);
+  border-color: rgba(239, 68, 68, 0.4);
 }
 
 .incidencia-sin-acciones {
-  color: #9aa4b3;
-  font-size: 11px;
+  color: #91a9c4;
+  font-size: 10px;
+  white-space: normal;
 }
 
-/* =========================================
-   ESTADO VACÍO
-========================================= */
+/* ESTADO VACÍO */
 
 .incidencias-vacio {
   display: flex;
@@ -626,27 +679,62 @@
   width: 55px;
   height: 55px;
   margin-bottom: 14px;
-  background: #edf2ff;
-  color: #3867e8;
-  border-radius: 15px;
+  background: rgba(32, 169, 229, 0.13);
+  color: #55c9f0;
+  border: 1px solid rgba(32, 169, 229, 0.2);
+  border-radius: 13px;
   font-size: 25px;
 }
 
 .incidencias-vacio h4 {
   margin: 0 0 7px;
-  color: #34445e;
+  color: #e7f2ff;
   font-size: 15px;
 }
 
 .incidencias-vacio p {
   margin: 0;
-  color: #8a96a8;
+  color: #91a9c4;
   font-size: 12px;
 }
 
-/* =========================================
-   DISEÑO RESPONSIVE
-========================================= */
+/* ACCESIBILIDAD */
+
+.incidencias-container button:focus-visible,
+.incidencias-modal button:focus-visible,
+.incidencias-modal input:focus-visible,
+.incidencias-modal select:focus-visible,
+.incidencias-modal textarea:focus-visible,
+.incidencias-tabla textarea:focus-visible {
+  outline: 2px solid #36c5f0;
+  outline-offset: 3px;
+}
+
+/* ANIMACIONES */
+
+@keyframes incidencia-fondo-aparece {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes incidencia-modal-aparece {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* RESPONSIVE */
 
 @media (max-width: 1100px) {
   .incidencias-resumen {
@@ -730,5 +818,20 @@
 
   .incidencias-modal-acciones button {
     width: 100%;
+  }
+}
+
+/* REDUCCIÓN DE MOVIMIENTO */
+
+@media (prefers-reduced-motion: reduce) {
+  .incidencias-container *,
+  .incidencias-container *::before,
+  .incidencias-container *::after,
+  .incidencias-modal *,
+  .incidencias-modal *::before,
+  .incidencias-modal *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

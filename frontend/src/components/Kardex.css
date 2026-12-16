@@ -1,137 +1,438 @@
 
-/* CONTENEDOR PRINCIPAL */
+/* SIGET-ZI | KARDEX DE ACTIVOS */
+
 .kardex-container {
   width: 100%;
+  min-width: 0;
   padding: 10px 0 30px;
+  color: #dce8f5;
+}
+
+/* ENCABEZADO Y CONTROLES */
+
+.kardex-controles {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  margin: 10px 0 25px;
+}
+
+.kardex-controles h2 {
+  margin: 0 0 7px;
+  color: #f1f7ff;
+  font-size: 24px;
+  font-weight: 750;
+  letter-spacing: 0.2px;
+}
+
+.kardex-controles p {
+  margin: 0;
+  color: #91a9c2;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+/* BOTÓN DE DESCARGA PDF */
+
+.kardex-boton-imprimir {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 9px;
+  min-height: 42px;
+  padding: 11px 18px;
+  border: 1px solid rgba(65, 190, 230, 0.4);
+  border-radius: 9px;
+  background: linear-gradient(135deg, #087cae, #075b91);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 5px 18px rgba(0, 125, 190, 0.18);
+  transition: background 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.kardex-boton-imprimir:hover {
+  background: linear-gradient(135deg, #0798ca, #0870ad);
+  box-shadow: 0 7px 22px rgba(0, 155, 210, 0.25);
+  transform: translateY(-1px);
 }
 
 /* INDICADORES */
+
 .kardex-resumen {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
-  margin: 25px 0;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin: 22px 0;
 }
 
 .kardex-resumen .summary-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   min-width: 0;
+  min-height: 105px;
+  padding: 19px;
+  overflow: hidden;
+  border: 1px solid rgba(87, 145, 190, 0.23);
+  border-radius: 12px;
+  background: linear-gradient(145deg, #142c45, #102238);
+  box-shadow: 0 7px 20px rgba(0, 0, 0, 0.16);
+  transition: border-color 0.2s ease, transform 0.2s ease;
+}
+
+.kardex-resumen .summary-card::before {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 4px;
+  height: 100%;
+  background: linear-gradient(180deg, #23c8e8, #1681c5);
+  content: "";
+}
+
+.kardex-resumen .summary-card:hover {
+  border-color: rgba(35, 195, 230, 0.5);
+  transform: translateY(-2px);
+}
+
+.kardex-resumen .summary-card h3 {
+  margin: 0 0 8px;
+  color: #45d4f1;
+  font-size: 29px;
+  font-weight: 800;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.kardex-resumen .summary-card p {
+  margin: 0;
+  color: #a9bfd4;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
 }
 
 /* FILTROS */
+
 .kardex-filtros {
   display: grid;
-  grid-template-columns: minmax(200px, 1fr) 240px;
-  gap: 15px;
-  margin-bottom: 20px;
+  grid-template-columns: minmax(190px, 1fr) minmax(240px, 2fr) minmax(190px, 1fr);
+  gap: 12px;
+  margin: 22px 0;
 }
 
 .kardex-filtros input,
 .kardex-filtros select {
   width: 100%;
   min-width: 0;
-  padding: 13px 15px;
-  border: 1px solid #dce2eb;
-  border-radius: 9px;
-  background: #ffffff;
-  color: #263449;
-  font-size: 14px;
+  min-height: 43px;
+  box-sizing: border-box;
+  padding: 11px 13px;
+  border: 1px solid #294765;
+  border-radius: 8px;
   outline: none;
-  transition: border-color 0.2s, box-shadow 0.2s;
+  background: #10243a;
+  color: #e2edf8;
+  font-family: inherit;
+  font-size: 13px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.kardex-filtros input::placeholder {
+  color: #829bb4;
 }
 
 .kardex-filtros input:focus,
 .kardex-filtros select:focus {
-  border-color: #315c9b;
-  box-shadow: 0 0 0 3px rgba(49, 92, 155, 0.12);
+  border-color: #25bde2;
+  box-shadow: 0 0 0 3px rgba(37, 189, 226, 0.13);
 }
 
-/* TABLA */
+.kardex-filtros select option {
+  background: #10243a;
+  color: #e2edf8;
+}
+
+/* PANELES DEL EXPEDIENTE Y CRONOLOGÍA */
+
+.kardex-container .dashboard-panel {
+  min-width: 0;
+  margin: 20px 0;
+  padding: 21px;
+  border: 1px solid rgba(76, 133, 179, 0.25);
+  border-radius: 12px;
+  background: linear-gradient(145deg, #142b43, #102238);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+}
+
+.kardex-container .dashboard-panel > h2,
+.kardex-container .dashboard-panel > h3 {
+  margin: 0 0 13px;
+  color: #e9f5ff;
+  font-weight: 750;
+}
+
+.kardex-container .dashboard-panel > h2 {
+  font-size: 19px;
+}
+
+.kardex-container .dashboard-panel > h3 {
+  font-size: 16px;
+}
+
+.kardex-container .dashboard-panel > p {
+  margin: 0 0 14px;
+  color: #9db4ca;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+/* SECCIONES DEL EXPEDIENTE */
+
+.kardex-container .formulario-seccion {
+  margin-top: 16px;
+  padding: 17px;
+  border: 1px solid rgba(75, 135, 180, 0.2);
+  border-radius: 10px;
+  background: rgba(7, 24, 42, 0.38);
+}
+
+.kardex-container .formulario-seccion h3 {
+  margin: 0;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #29445f;
+  color: #45c9e9;
+  font-size: 15px;
+  font-weight: 750;
+}
+
+/* DATOS GENERALES DEL ACTIVO */
+
+.kardex-detalle-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 15px;
+}
+
+.kardex-detalle-grid p {
+  min-width: 0;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid rgba(85, 145, 190, 0.2);
+  border-radius: 8px;
+  background: #10243a;
+  color: #c6d8e9;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.kardex-detalle-grid p strong {
+  color: #53c9e8 !important;
+  font-weight: 750;
+}
+
+.kardex-detalle-completo {
+  grid-column: 1 / -1;
+}
+
+/* TABLAS DEL KARDEX */
+
 .kardex-tabla-contenedor {
   width: 100%;
+  min-width: 0;
+  margin-top: 15px;
   overflow-x: auto;
-  background: #ffffff;
-  border: 1px solid #e5eaf1;
-  border-radius: 12px;
+  border: 1px solid #294661;
+  border-radius: 9px;
+  background: #0e2034;
+  scrollbar-color: #287ca9 #10243a;
+  scrollbar-width: thin;
 }
 
 .kardex-tabla {
   width: 100%;
   min-width: 1100px;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   text-align: left;
 }
 
 .kardex-tabla th {
-  padding: 16px 14px;
-  background: #f3f6fa;
-  color: #34445c;
-  font-size: 12px;
-  font-weight: 700;
+  padding: 14px 13px;
+  border-bottom: 1px solid #31536f;
+  background: #193954;
+  color: #65d8f2;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.45px;
   text-transform: uppercase;
   white-space: nowrap;
-  border-bottom: 1px solid #e5eaf1;
 }
 
 .kardex-tabla td {
-  padding: 15px 14px;
-  color: #625276;
-  font-size: 13px;
-  border-bottom: 1px solid #edf0f5;
+  padding: 13px;
+  border-bottom: 1px solid rgba(73, 117, 153, 0.2);
+  color: #d0deeb;
+  font-size: 12px;
+  line-height: 1.55;
   vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+
+.kardex-tabla tbody tr {
+  background: #10243a;
+  transition: background 0.18s ease;
+}
+
+.kardex-tabla tbody tr:nth-child(even) {
+  background: #132a42;
 }
 
 .kardex-tabla tbody tr:hover {
-  background: #f8faff;
+  background: #1b3c59;
 }
 
 .kardex-tabla tbody tr:last-child td {
   border-bottom: none;
 }
 
-/* MENSAJE SIN REGISTROS */
-.kardex-vacio {
-  padding: 35px !important;
+/* MENSAJES SIN REGISTROS */
+
+.kardex-vacio,
+.kardex-container .empty-state {
+  padding: 30px 20px;
+  border: 1px dashed #365875;
+  border-radius: 9px;
+  background: rgba(12, 32, 52, 0.65);
   text-align: center;
-  color: #7b8798 !important;
 }
 
-/* RESPONSIVE */
-@media (max-width: 768px) {
-  .kardex-resumen {
-    grid-template-columns: 1fr;
-    gap: 12px;
-  }
-
-  .kardex-filtros {
-    grid-template-columns: 1fr;
-  }
+.kardex-vacio {
+  color: #9db4ca !important;
 }
 
-/* Botón de impresión */
-.kardex-boton-imprimir {
-  background: #174a75;
-  color: white;
-  border: none;
-  border-radius: 6px;
-  padding: 11px 18px;
-  cursor: pointer;
-  font-weight: 600;
+.kardex-container .empty-state p {
+  margin: 0;
+  color: #a9bfd4;
+  font-size: 13px;
 }
 
-.kardex-boton-imprimir:hover {
-  background: #103653;
+/* CONTRASTE Y LEGIBILIDAD */
+
+.kardex-container strong {
+  color: #52cce9 !important;
+  font-weight: 750;
 }
 
-/* Encabezado que aparecerá en la impresión */
-.kardex-encabezado-impresion {
-  display: none;
+.kardex-container p {
+  color: #c0d1e1;
 }
 
+.kardex-container span,
+.kardex-container label {
+  color: #c0d1e1;
+}
+
+/* ENCABEZADO DE IMPRESIÓN */
+
+.kardex-encabezado-impresion,
 .kardex-firmas {
   display: none;
 }
 
-/* Configuración de impresión */
+/* ACCESIBILIDAD */
+
+.kardex-container button:focus-visible,
+.kardex-container input:focus-visible,
+.kardex-container select:focus-visible {
+  outline: 2px solid #42c8eb;
+  outline-offset: 3px;
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 1000px) {
+  .kardex-resumen {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .kardex-detalle-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .kardex-filtros {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .kardex-filtros input {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+}
+
+@media (max-width: 650px) {
+  .kardex-controles {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .kardex-boton-imprimir {
+    width: 100%;
+  }
+
+  .kardex-resumen,
+  .kardex-detalle-grid,
+  .kardex-filtros {
+    grid-template-columns: 1fr;
+  }
+
+  .kardex-filtros input {
+    grid-column: auto;
+    grid-row: auto;
+  }
+
+  .kardex-detalle-completo {
+    grid-column: auto;
+  }
+
+  .kardex-container .dashboard-panel {
+    padding: 14px;
+  }
+
+  .kardex-container .formulario-seccion {
+    padding: 13px;
+  }
+
+  .kardex-resumen .summary-card {
+    min-height: 85px;
+  }
+
+  .kardex-tabla {
+    min-width: 950px;
+  }
+}
+
+/* REDUCCIÓN DE MOVIMIENTO */
+
+@media (prefers-reduced-motion: reduce) {
+  .kardex-container *,
+  .kardex-container *::before,
+  .kardex-container *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
+/* IMPRESIÓN */
+
 @media print {
   @page {
     size: landscape;
@@ -149,8 +450,8 @@
 
   .kardex-area-impresion {
     position: absolute;
-    left: 0;
     top: 0;
+    left: 0;
     width: 100%;
     color: #000;
     background: #fff;
@@ -164,33 +465,17 @@
 
   .kardex-encabezado-impresion {
     display: block;
-    text-align: center;
     margin-bottom: 20px;
-  }
-
-  .kardex-tabla {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 9px;
-  }
-
-  .kardex-tabla th,
-  .kardex-tabla td {
-    border: 1px solid #555;
-    padding: 6px;
     color: #000;
-  }
-
-  .kardex-tabla th {
-    background: #e5e5e5 !important;
-    print-color-adjust: exact;
+    text-align: center;
   }
 
   .kardex-firmas {
     display: flex;
     justify-content: space-around;
-    text-align: center;
     margin-top: 55px;
+    color: #000;
+    text-align: center;
   }
 
   .kardex-firmas div {
@@ -201,141 +486,53 @@
     margin-top: 8px;
   }
 
+  .kardex-container .dashboard-panel,
+  .kardex-container .formulario-seccion {
+    border: none;
+    background: #fff;
+    box-shadow: none;
+  }
+
+  .kardex-container .dashboard-panel h2,
+  .kardex-container .dashboard-panel h3,
+  .kardex-container .dashboard-panel p,
+  .kardex-container .formulario-seccion h3,
+  .kardex-detalle-grid p,
+  .kardex-detalle-grid strong {
+    color: #000 !important;
+  }
+
+  .kardex-tabla-contenedor {
+    overflow: visible;
+    border: none;
+    background: #fff;
+  }
+
+  .kardex-tabla {
+    width: 100%;
+    min-width: 0;
+    border-collapse: collapse;
+    font-size: 9px;
+  }
+
+  .kardex-tabla th,
+  .kardex-tabla td {
+    padding: 6px;
+    border: 1px solid #555;
+    color: #000 !important;
+  }
+
+  .kardex-tabla th {
+    background: #e5e5e5 !important;
+    print-color-adjust: exact;
+  }
+
+  .kardex-tabla tbody tr,
+  .kardex-tabla tbody tr:nth-child(even) {
+    background: #fff !important;
+  }
+
   .kardex-tabla tr {
     break-inside: avoid;
   }
-}
-
-/* Distribución de los datos generales del activo */
-.kardex-detalle-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px 20px;
-  margin-top: 15px;
-}
-
-.kardex-detalle-grid p {
-  margin: 0;
-  padding: 10px;
-  background: #f7f8fa;
-  border-radius: 6px;
-  overflow-wrap: anywhere;
-}
-
-.kardex-detalle-completo {
-  grid-column: 1 / -1;
-}
-
-/* Tablas del expediente */
-.kardex-tabla-contenedor {
-  width: 100%;
-  overflow-x: auto;
-  margin-top: 15px;
-}
-
-.kardex-tabla {
-  width: 100%;
-  border-collapse: collapse;
-  min-width: 850px;
-}
-
-.kardex-tabla th,
-.kardex-tabla td {
-  padding: 10px;
-  border: 1px solid #e1e5ea;
-  text-align: left;
-  font-size: 13px;
-  vertical-align: top;
-}
-
-.kardex-tabla th {
-  background: #233d59;
-  color: white;
-  font-weight: 600;
-}
-
-.kardex-tabla tbody tr:nth-child(even) {
-  background: #f7f8fa;
-}
-
-.kardex-tabla tbody tr:hover {
-  background: #edf3f9;
-}
-
-/* Filtros */
-.kardex-filtros {
-  display: grid;
-  grid-template-columns: 1fr 2fr 1fr;
-  gap: 12px;
-  margin: 20px 0;
-}
-
-.kardex-filtros input,
-.kardex-filtros select {
-  width: 100%;
-  min-width: 0;
-  padding: 11px 12px;
-  border: 1px solid #d5dce5;
-  border-radius: 6px;
-  background: white;
-}
-
-/* Botón PDF */
-.kardex-boton-imprimir {
-  padding: 11px 18px;
-  border: none;
-  border-radius: 6px;
-  background: #233d59;
-  color: white;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.kardex-boton-imprimir:hover {
-  background: #172b40;
-}
-
-/* Indicadores */
-.kardex-resumen {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 15px;
-  margin: 20px 0;
-}
-
-@media (max-width: 900px) {
-  .kardex-detalle-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .kardex-resumen {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .kardex-filtros {
-    grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 550px) {
-  .kardex-detalle-grid,
-  .kardex-resumen {
-    grid-template-columns: 1fr;
-  }
-}
-/* Mejorar contraste de los datos del Kardex */
-.kardex-container strong,
-.kardex-container span,
-.kardex-container p,
-.kardex-container label {
-  color: #1e293b !important;
-}
-
-/* Texto dentro de las tarjetas de información */
-.kardex-container div {
-  /* No modificar fondos ni distribución */
-}
-
-.kardex-container strong {
-  font-weight: 700;
 }

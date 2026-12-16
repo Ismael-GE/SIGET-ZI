@@ -5,21 +5,90 @@
   gap: 22px;
   width: 100%;
   min-width: 0;
-  color: #263445;
+  padding: 14px 0 24px;
+  color: #e7eefb;
+  box-sizing: border-box;
+}
+
+/* ENCABEZADO */
+
+.software-encabezado {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin: 5px 0 8px;
 }
 
 .software-encabezado h2 {
-  margin: 0 0 7px;
+  margin: 0 0 8px;
+  color: #f0f6ff;
   font-size: 25px;
-  color: #20344a;
+  font-weight: 750;
+  letter-spacing: -0.5px;
 }
 
 .software-encabezado p,
 .software-panel-encabezado p {
   margin: 0;
-  color: #687789;
-  font-size: 14px;
-  line-height: 1.5;
+  color: #9aacc6;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+/* PANELES */
+
+.software-panel {
+  min-width: 0;
+  padding: 21px;
+  border: 1px solid #294361;
+  border-radius: 13px;
+  background: linear-gradient(145deg, #142942, #101f33);
+  box-shadow: 0 9px 27px rgba(0, 0, 0, 0.16);
+}
+
+.software-panel-encabezado {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.software-panel-encabezado h3 {
+  margin: 0 0 7px;
+  color: #f0f6ff;
+  font-size: 18px;
+  font-weight: 750;
+}
+
+/* BOTÓN DE REGISTRO */
+
+.btn-registrar-licencia {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 10px 17px;
+  color: #ffffff;
+  background: linear-gradient(135deg, #2467d8, #168fc5);
+  border: 1px solid rgba(75, 164, 255, 0.45);
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 5px 15px rgba(25, 112, 218, 0.2);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+}
+
+.btn-registrar-licencia:hover {
+  filter: brightness(1.12);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(25, 112, 218, 0.3);
 }
 
 /* RESÚMENES */
@@ -28,83 +97,58 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
   gap: 15px;
+  margin-bottom: 20px;
 }
 
 .software-indicador {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 9px;
   min-width: 0;
   padding: 19px;
-  background: #fff;
-  border: 1px solid #e2e8ef;
-  border-radius: 10px;
-  box-shadow: 0 2px 8px rgba(20, 40, 60, 0.04);
+  overflow: hidden;
+  border: 1px solid #304b69;
+  border-radius: 11px;
+  background: linear-gradient(145deg, #192f4b, #14263d);
+  box-shadow: 0 7px 19px rgba(0, 0, 0, 0.13);
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.software-indicador::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 4px;
+  height: 100%;
+  background: linear-gradient(180deg, #36c8e8, #2673dd);
+}
+
+.software-indicador:hover {
+  transform: translateY(-3px);
+  border-color: #4381ad;
 }
 
 .software-indicador span {
-  color: #58697c;
-  font-size: 13px;
-  font-weight: 600;
+  color: #a9bfdc;
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.2px;
 }
 
 .software-indicador strong {
-  color: #203b59;
-  font-size: 29px;
+  color: #f3f8ff;
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
 }
 
 .software-indicador small {
-  color: #8793a1;
-  font-size: 12px;
-}
-
-/* PANELES */
-
-.software-panel {
-  min-width: 0;
-  padding: 20px;
-  background: #fff;
-  border: 1px solid #e2e8ef;
-  border-radius: 10px;
-  box-shadow: 0 2px 8px rgba(20, 40, 60, 0.04);
-}
-
-.software-panel-encabezado {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 15px;
-  flex-wrap: wrap;
-  margin-bottom: 18px;
-}
-
-.software-panel-encabezado h3 {
-  margin: 0 0 6px;
-  color: #20344a;
-  font-size: 18px;
-}
-
-/* BOTÓN DE REGISTRO */
-
-.btn-registrar-licencia {
-  padding: 10px 16px;
-  color: #fff;
-  background: #294f73;
-  border: 1px solid #294f73;
-  border-radius: 7px;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 0.2s ease;
-}
-
-.btn-registrar-licencia:hover {
-  background: #203e5c;
-}
-
-.btn-registrar-licencia:focus-visible {
-  outline: 3px solid rgba(66, 107, 145, 0.35);
-  outline-offset: 2px;
+  color: #8299b7;
+  font-size: 11px;
+  line-height: 1.5;
 }
 
 /* FILTROS */
@@ -119,20 +163,27 @@
 .software-filtros input,
 .software-filtros select {
   width: 100%;
-  min-height: 42px;
-  padding: 10px 12px;
-  color: #263445;
-  background: #fff;
-  border: 1px solid #d5dee8;
-  border-radius: 7px;
-  font: inherit;
+  min-height: 43px;
+  padding: 10px 13px;
+  box-sizing: border-box;
+  color: #edf5ff;
+  background: #101e32;
+  border: 1px solid #304663;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 13px;
   outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.software-filtros input::placeholder {
+  color: #8193ad;
 }
 
 .software-filtros input:focus,
 .software-filtros select:focus {
-  border-color: #426b91;
-  box-shadow: 0 0 0 3px rgba(66, 107, 145, 0.12);
+  border-color: #39c6e8;
+  box-shadow: 0 0 0 3px rgba(57, 198, 232, 0.13);
 }
 
 /* TABLAS */
@@ -141,167 +192,162 @@
   width: 100%;
   min-width: 0;
   overflow-x: auto;
+  border: 1px solid #2b425e;
+  border-radius: 10px;
+  background: #101e32;
   -webkit-overflow-scrolling: touch;
 }
 
 .software-tabla {
   width: 100%;
   min-width: 1100px;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   text-align: left;
+  font-size: 13px;
+}
+
+.software-tabla thead {
+  background: #192e49;
 }
 
 .software-tabla th {
-  padding: 13px 12px;
-  color: #526477;
-  background: #f4f7fa;
-  border-bottom: 1px solid #dfe6ed;
-  font-size: 12px;
-  font-weight: 700;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 14px 12px;
+  color: #a9c5e9;
+  background: #192e49;
+  border-bottom: 1px solid #354e6d;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
   white-space: nowrap;
 }
 
 .software-tabla td {
   padding: 13px 12px;
-  color: #425267;
-  border-bottom: 1px solid #edf0f4;
-  font-size: 13px;
+  color: #dce7f7;
+  border-bottom: 1px solid #263b55;
+  font-size: 12px;
   vertical-align: middle;
+  line-height: 1.5;
+}
+
+.software-tabla tbody tr {
+  transition: background 0.18s ease;
 }
 
 .software-tabla tbody tr:hover {
-  background: #f8fafc;
+  background: rgba(49, 133, 207, 0.11);
+}
+
+.software-tabla tbody tr:last-child td {
+  border-bottom: none;
 }
 
 .software-tabla td strong {
-  color: #263c53;
+  color: #edf5ff;
+  font-size: 13px;
+  font-weight: 750;
 }
 
-.software-tabla button:focus-visible,
-.software-acciones-licencia button:focus-visible,
-.software-clave-visible button:focus-visible {
-  outline: 3px solid rgba(66, 107, 145, 0.3);
-  outline-offset: 2px;
-}
-
-/* ESTADOS */
+/* ESTADOS GENERALES */
 
 .software-estado,
 .software-situacion,
 .software-clave-si,
 .software-clave-no {
-  display: inline-block;
-  padding: 5px 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 10px;
+  border: 1px solid transparent;
   border-radius: 20px;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 750;
   white-space: nowrap;
 }
 
-.software-estado-activa {
-  color: #176b45;
-  background: #e5f5ec;
+.software-estado-activa,
+.software-licencia-disponible {
+  color: #8ce5c2;
+  background: #123c35;
+  border-color: #267e66;
 }
 
-.software-estado-retirada {
-  color: #687383;
-  background: #edf0f3;
+.software-estado-retirada,
+.software-licencia-baja {
+  color: #b6c8df;
+  background: #253a53;
+  border-color: #526b89;
 }
 
 .software-estado-otro {
-  color: #805c19;
-  background: #fff3d8;
+  color: #f6d38a;
+  background: #493b22;
+  border-color: #8b713a;
 }
 
-/* ESTADOS DEL INVENTARIO DE LICENCIAS */
-
-.software-licencia-disponible {
-  color: #176b45;
-  background: #e5f5ec;
-}
+/* ESTADOS DEL INVENTARIO */
 
 .software-licencia-asignada {
-  color: #2457a7;
-  background: #e8f0fc;
+  color: #a9d4ff;
+  background: #193e68;
+  border-color: #3979b9;
 }
 
 .software-licencia-vencida {
-  color: #a52e35;
-  background: #fde9e9;
-}
-
-.software-licencia-baja {
-  color: #687383;
-  background: #edf0f3;
+  color: #ffc1cd;
+  background: #492b38;
+  border-color: #a64d64;
 }
 
 /* SITUACIÓN DE LAS INSTALACIONES */
 
 .software-situacion-vigente {
-  color: #176b45;
-  background: #e5f5ec;
+  color: #8ce5c2;
+  background: #123c35;
+  border-color: #267e66;
 }
 
 .software-situacion-vencida {
-  color: #a52e35;
-  background: #fde9e9;
+  color: #ffc1cd;
+  background: #492b38;
+  border-color: #a64d64;
 }
 
 .software-situacion-próxima-a-vencer {
-  color: #8a5b0b;
-  background: #fff1d5;
+  color: #f6d38a;
+  background: #493b22;
+  border-color: #8b713a;
 }
 
 .software-situacion-retirada {
-  color: #687383;
-  background: #edf0f3;
+  color: #b6c8df;
+  background: #253a53;
+  border-color: #526b89;
 }
 
 .software-situacion-sin-vencimiento-registrado {
-  color: #526477;
-  background: #edf2f7;
+  color: #a9bfdc;
+  background: #25374e;
+  border-color: #435a76;
 }
 
 /* ESTADO DE CLAVE */
 
 .software-clave-si {
-  color: #176b45;
-  background: #e5f5ec;
+  color: #8ce5c2;
+  background: #123c35;
+  border-color: #267e66;
 }
 
 .software-clave-no {
-  color: #687383;
-  background: #edf0f3;
-}
-
-/* CELDAS VACÍAS */
-
-.software-vacio {
-  padding: 35px 15px !important;
-  color: #7b8795 !important;
-  text-align: center;
-}
-
-/* PIE DE TABLA */
-
-.software-pie-tabla {
-  padding-top: 13px;
-  color: #7b8795;
-  font-size: 12px;
-  text-align: right;
-}
-
-/* NOTA DE SEGURIDAD */
-
-.software-nota-seguridad {
-  margin: 0;
-  padding: 13px 16px;
-  color: #526477;
-  background: #f3f6f9;
-  border-left: 3px solid #718ba5;
-  border-radius: 5px;
-  font-size: 13px;
-  line-height: 1.5;
+  color: #b6c8df;
+  background: #253a53;
+  border-color: #526b89;
 }
 
 /* ACCIONES DEL INVENTARIO */
@@ -310,34 +356,41 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 6px;
-  min-width: 95px;
+  gap: 7px;
+  min-width: 100px;
 }
 
 .software-acciones-licencia button,
 .software-tabla td > button,
 .software-clave-visible button {
+  min-height: 29px;
   padding: 6px 10px;
-  color: #294f73;
-  background: #f0f5fa;
-  border: 1px solid #d4e0eb;
-  border-radius: 5px;
-  font-size: 12px;
-  font-weight: 600;
+  color: #c8e6ff;
+  background: #1b4774;
+  border: 1px solid #3979b9;
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
+  transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
 }
 
 .software-acciones-licencia button:hover,
 .software-tabla td > button:hover,
 .software-clave-visible button:hover {
-  background: #e1ebf5;
+  background: #2469a5;
+  border-color: #54c6e7;
+  transform: translateY(-1px);
 }
 
 .software-acciones-licencia button:disabled,
-.software-tabla button:disabled {
-  opacity: 0.55;
+.software-tabla button:disabled,
+.software-clave-visible button:disabled {
+  opacity: 0.5;
   cursor: not-allowed;
+  transform: none;
 }
 
 /* CLAVE DE LICENCIA VISIBLE */
@@ -353,14 +406,46 @@
 .software-clave-visible code {
   display: block;
   max-width: 220px;
-  padding: 7px;
-  color: #263445;
-  background: #f1f4f7;
-  border: 1px solid #dce3ea;
-  border-radius: 5px;
+  padding: 8px;
+  color: #c9f1ff;
+  background: #0b1727;
+  border: 1px solid #315a78;
+  border-radius: 6px;
   font-size: 12px;
   overflow-wrap: anywhere;
   user-select: text;
+}
+
+/* CELDAS VACÍAS */
+
+.software-vacio {
+  padding: 38px 18px !important;
+  color: #91a5c1 !important;
+  text-align: center;
+  font-size: 13px !important;
+}
+
+/* PIE DE TABLA */
+
+.software-pie-tabla {
+  padding-top: 13px;
+  color: #8da5c2;
+  font-size: 12px;
+  text-align: right;
+}
+
+/* NOTA DE SEGURIDAD */
+
+.software-nota-seguridad {
+  margin: 0;
+  padding: 15px 17px;
+  color: #b8cde5;
+  background: #142942;
+  border: 1px solid #2c4b68;
+  border-left: 4px solid #36b9d8;
+  border-radius: 9px;
+  font-size: 12px;
+  line-height: 1.6;
 }
 
 /* VENTANAS MODALES */
@@ -373,7 +458,10 @@
   justify-content: center;
   align-items: center;
   padding: 20px;
-  background: rgba(19, 33, 48, 0.58);
+  box-sizing: border-box;
+  background: rgba(3, 9, 20, 0.8);
+  backdrop-filter: blur(7px);
+  -webkit-backdrop-filter: blur(7px);
   overflow-y: auto;
 }
 
@@ -381,45 +469,79 @@
   width: 100%;
   max-width: 850px;
   max-height: 90vh;
-  padding: 24px;
-  background: #fff;
-  border: 1px solid #e0e6ed;
-  border-radius: 12px;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.2);
+  padding: 0;
+  box-sizing: border-box;
+  color: #26384e;
+  background: #f8fbff;
+  border: 1px solid rgba(87, 164, 226, 0.4);
+  border-radius: 14px;
+  box-shadow: 0 25px 75px rgba(0, 0, 0, 0.42);
   overflow-y: auto;
+  animation: softwareEntrada 0.22s ease-out;
 }
 
+@keyframes softwareEntrada {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.99);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* ENCABEZADO DEL MODAL */
+
 .software-formulario-encabezado {
+  position: sticky;
+  top: 0;
+  z-index: 5;
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
+  align-items: center;
   gap: 15px;
   margin-bottom: 22px;
+  padding: 22px 25px;
+  background: linear-gradient(115deg, #10243e, #173b65);
+  border-bottom: 1px solid #2b537d;
 }
 
 .software-formulario-encabezado h3 {
   margin: 0;
-  color: #20344a;
+  color: #ffffff;
   font-size: 19px;
+  font-weight: 750;
 }
 
 .software-formulario-encabezado p {
   margin: 7px 0 0;
-  color: #687789;
-  font-size: 13px;
+  color: #b6cce7;
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .software-formulario-encabezado button {
+  min-height: 34px;
   padding: 7px 12px;
-  color: #526477;
-  background: #f3f6f9;
-  border: 1px solid #dce3ea;
-  border-radius: 6px;
+  color: #e4f1ff;
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 7px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 650;
   cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.software-formulario-encabezado button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.18);
 }
 
 .software-formulario-encabezado button:disabled {
-  opacity: 0.6;
+  opacity: 0.5;
   cursor: not-allowed;
 }
 
@@ -428,110 +550,157 @@
 .software-formulario-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  gap: 18px 20px;
+  padding: 0 25px;
 }
 
 .software-formulario-grid label {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 8px;
   min-width: 0;
-  color: #425267;
-  font-size: 13px;
-  font-weight: 600;
+  color: #34465f;
+  font-size: 12px;
+  font-weight: 700;
 }
 
 .software-formulario-grid input,
 .software-formulario-grid select,
 .software-formulario-grid textarea {
+  display: block;
   width: 100%;
-  min-height: 40px;
-  padding: 9px 11px;
-  color: #263445;
-  background: #fff;
-  border: 1px solid #d5dee8;
-  border-radius: 6px;
-  font: inherit;
+  min-height: 42px;
+  padding: 10px 12px;
+  box-sizing: border-box;
+  color: #26384e;
+  background: #f9fbfe;
+  border: 1px solid #d4dfeb;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 13px;
   font-weight: 400;
   outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
 }
 
-.software-formulario-grid textarea {
-  min-height: 85px;
-  resize: vertical;
+.software-formulario-grid input::placeholder,
+.software-formulario-grid textarea::placeholder {
+  color: #9aa9ba;
+}
+
+.software-formulario-grid input:hover,
+.software-formulario-grid select:hover,
+.software-formulario-grid textarea:hover {
+  border-color: #9cb9d7;
 }
 
 .software-formulario-grid input:focus,
 .software-formulario-grid select:focus,
 .software-formulario-grid textarea:focus {
-  border-color: #426b91;
-  box-shadow: 0 0 0 3px rgba(66, 107, 145, 0.12);
+  border-color: #1b9fca;
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(32, 174, 211, 0.13);
+}
+
+.software-formulario-grid select {
+  cursor: pointer;
+}
+
+.software-formulario-grid textarea {
+  min-height: 85px;
+  resize: vertical;
+  line-height: 1.5;
 }
 
 .software-formulario-grid small {
-  color: #7b8795;
+  color: #75869b;
   font-size: 11px;
   font-weight: 400;
+  line-height: 1.5;
 }
 
 /* BOTONES DEL FORMULARIO */
 
 .software-formulario-acciones {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
   display: flex;
   justify-content: flex-end;
-  gap: 10px;
-  margin-top: 22px;
+  gap: 11px;
+  margin-top: 23px;
+  padding: 17px 25px 21px;
+  background: rgba(248, 251, 255, 0.97);
+  border-top: 1px solid #e1e9f2;
+  backdrop-filter: blur(8px);
 }
 
 .software-formulario-acciones button {
-  padding: 9px 16px;
-  color: #425267;
-  background: #f3f6f9;
-  border: 1px solid #d5dee8;
-  border-radius: 6px;
-  font-size: 13px;
-  font-weight: 600;
+  min-height: 40px;
+  padding: 9px 17px;
+  color: #40536b;
+  background: #ffffff;
+  border: 1px solid #cbd7e5;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
   cursor: pointer;
-}
-
-.software-formulario-acciones button[type="submit"] {
-  color: #fff;
-  background: #294f73;
-  border-color: #294f73;
+  transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
 }
 
 .software-formulario-acciones button:hover:not(:disabled) {
-  filter: brightness(0.96);
+  background: #edf4fb;
+  border-color: #8ba7c5;
+}
+
+.software-formulario-acciones button[type="submit"] {
+  color: #ffffff;
+  background: linear-gradient(135deg, #2467d8, #168fc5);
+  border-color: #277fc4;
+  box-shadow: 0 4px 13px rgba(25, 112, 218, 0.18);
+}
+
+.software-formulario-acciones button[type="submit"]:hover:not(:disabled) {
+  filter: brightness(1.1);
+  transform: translateY(-1px);
 }
 
 .software-formulario-acciones button:disabled {
-  opacity: 0.6;
+  opacity: 0.55;
   cursor: not-allowed;
+  transform: none;
 }
 
 /* MENSAJES */
 
 .software-formulario-error,
 .software-formulario-exito {
-  padding: 11px 14px;
-  border-radius: 6px;
-  font-size: 13px;
-  line-height: 1.5;
+  margin: 16px 25px;
+  padding: 12px 15px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.6;
 }
 
 .software-formulario-error {
-  color: #a52e35;
-  background: #fde9e9;
-  border: 1px solid #f3caca;
+  color: #ffc1cd;
+  background: #492b38;
+  border: 1px solid #a64d64;
 }
 
 .software-formulario-exito {
-  color: #176b45;
-  background: #e5f5ec;
-  border: 1px solid #c5e8d3;
+  color: #a6f0d1;
+  background: #123a34;
+  border: 1px solid #237d67;
 }
 
-/* BOTÓN PARA CERRAR MENSAJES */
+/* MENSAJES GENERALES DEL MÓDULO */
+
+.software-page > .software-formulario-error,
+.software-page > .software-formulario-exito {
+  margin: 0;
+}
 
 .software-page > .software-formulario-error button,
 .software-page > .software-formulario-exito button {
@@ -551,40 +720,100 @@
   min-width: 850px;
 }
 
-.software-formulario-modal .software-vacio {
-  text-align: center;
+.software-formulario-modal > p {
+  margin: 16px 25px;
+  color: #526477;
+  font-size: 13px;
+  line-height: 1.6;
 }
 
-/* RESPONSIVE */
+.software-formulario-modal .software-tabla-contenedor {
+  margin: 0 0 5px;
+}
+
+/* ACCESIBILIDAD */
+
+.software-page button:focus-visible,
+.software-page input:focus-visible,
+.software-page select:focus-visible,
+.software-formulario-modal button:focus-visible,
+.software-formulario-modal input:focus-visible,
+.software-formulario-modal select:focus-visible,
+.software-formulario-modal textarea:focus-visible {
+  outline: 3px solid rgba(39, 190, 226, 0.65);
+  outline-offset: 2px;
+}
+
+/* DESPLAZAMIENTO */
+
+.software-tabla-contenedor::-webkit-scrollbar,
+.software-formulario-modal::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.software-tabla-contenedor::-webkit-scrollbar-thumb,
+.software-formulario-modal::-webkit-scrollbar-thumb {
+  border-radius: 10px;
+  background: #7892ad;
+}
+
+.software-tabla-contenedor::-webkit-scrollbar-track {
+  background: #1a2b41;
+}
+
+/* TABLET */
+
+@media (max-width: 900px) {
+  .software-resumen {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* MÓVIL */
 
 @media (max-width: 700px) {
   .software-page {
-    gap: 16px;
+    gap: 17px;
+    padding-top: 8px;
   }
 
   .software-encabezado h2 {
-    font-size: 21px;
+    font-size: 22px;
+  }
+
+  .software-panel {
+    padding: 15px;
+  }
+
+  .software-panel-encabezado {
+    align-items: stretch;
+  }
+
+  .software-panel-encabezado h3 {
+    font-size: 16px;
+  }
+
+  .software-resumen {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 15px;
+  }
+
+  .software-indicador {
+    padding: 15px;
+  }
+
+  .software-indicador strong {
+    font-size: 26px;
   }
 
   .software-filtros {
     grid-template-columns: 1fr;
   }
 
-  .software-panel {
-    padding: 14px;
-  }
-
-  .software-panel-encabezado {
-    align-items: flex-start;
-  }
-
-  .software-resumen {
-    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-    gap: 10px;
-  }
-
-  .software-indicador {
-    padding: 14px;
+  .btn-registrar-licencia {
+    width: 100%;
   }
 
   .software-formulario-fondo {
@@ -593,27 +822,51 @@
   }
 
   .software-formulario-modal {
-    max-height: 95vh;
-    padding: 16px;
+    max-height: calc(100vh - 20px);
+    border-radius: 11px;
+  }
+
+  .software-formulario-encabezado {
+    padding: 18px;
   }
 
   .software-formulario-grid {
     grid-template-columns: 1fr;
-  }
-
-  .software-formulario-encabezado {
-    flex-wrap: wrap;
+    gap: 16px;
+    padding: 0 18px;
   }
 
   .software-formulario-acciones {
-    flex-wrap: wrap;
+    flex-direction: column-reverse;
+    padding: 15px 18px;
   }
 
   .software-formulario-acciones button {
-    flex: 1;
+    width: 100%;
   }
 
-  .btn-registrar-licencia {
-    width: 100%;
+  .software-formulario-error,
+  .software-formulario-exito {
+    margin: 14px 18px;
+  }
+
+  .software-formulario-modal > p {
+    margin: 14px 18px;
+  }
+}
+
+@media (max-width: 420px) {
+  .software-resumen {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* REDUCCIÓN DE MOVIMIENTO */
+
+@media (prefers-reduced-motion: reduce) {
+  .software-page *,
+  .software-formulario-modal * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
   }
 }

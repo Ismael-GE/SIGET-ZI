@@ -1,4 +1,3 @@
-
 const express = require("express");
 const router = express.Router();
 
@@ -11,6 +10,70 @@ const EVENTOS = {
     CAMBIO_ESTADO: 19,
     BAJA: 10
 };
+
+// ESTRUCTURA REAL DE LAS CARACTERÍSTICAS TÉCNICAS EN SQL SERVER
+const CAMPOS_TECNICOS = {
+    tipo_equipo: { etiqueta: "Tipo de equipo", longitud: 200 },
+    sistema_operativo: { etiqueta: "Sistema operativo", longitud: 300 },
+    procesador: { etiqueta: "Procesador", longitud: 400 },
+    memoria_ram: { etiqueta: "Memoria RAM", longitud: 200 },
+    almacenamiento: { etiqueta: "Almacenamiento", longitud: 300 },
+    tamano_pantalla: { etiqueta: "Tamaño de pantalla", longitud: 100 },
+    resolucion: { etiqueta: "Resolución", longitud: 200 },
+    tipo_lectura_codigo: { etiqueta: "Tipo de lectura de código", longitud: 200 },
+    tipo_conexion: { etiqueta: "Tipo de conexión", longitud: 200 },
+    consumible: { etiqueta: "Consumible", longitud: 200 },
+    tipo_impresion: { etiqueta: "Tipo de impresión", longitud: 200 },
+    color: { etiqueta: "Color", longitud: 100 },
+    imei: { etiqueta: "IMEI", longitud: 100 },
+    numero_telefonico: { etiqueta: "Número telefónico", longitud: 60 },
+    conectividad_movil: { etiqueta: "Conectividad móvil", longitud: 200 },
+    tipo_dispositivo_red: { etiqueta: "Tipo de dispositivo de red", longitud: 200 },
+    numero_puertos: { etiqueta: "Número de puertos", tipo: "int" },
+    velocidad_puertos: { etiqueta: "Velocidad de puertos", longitud: 200 },
+    tipo_conexion_red: { etiqueta: "Tipo de conexión de red", longitud: 200 },
+    estandar_wifi: { etiqueta: "Estándar Wi-Fi", longitud: 200 },
+    firmware: { etiqueta: "Firmware", longitud: 300 },
+    direccion_ip: { etiqueta: "Dirección IP", longitud: 45 },
+    direccion_mac: { etiqueta: "Dirección MAC", longitud: 17 }
+};
+
+// NORMALIZAR VALORES TÉCNICOS RECIBIDOS
+function obtenerTecnicos(datos = {}) {
+    const tecnicos = {};
+
+    for (const [campo, configuracion] of Object.entries(CAMPOS_TECNICOS)) {
+        const valor = datos[campo];
+
+        if (configuracion.tipo === "int") {
+            tecnicos[campo] =
+                valor === "" || valor === null || valor === undefined
+                    ? null
+                    : Number(valor);
+        } else {
+            tecnicos[campo] =
+                valor === null || valor === undefined || String(valor).trim() === ""
+                    ? null
+                    : String(valor).trim();
+        }
+    }
+
+    return tecnicos;
+}
+
+// AGREGAR CARACTERÍSTICAS TÉCNICAS A UNA CONSULTA
+function agregarParametrosTecnicos(request, tecnicos) {
+    for (const [campo, configuracion] of Object.entries(CAMPOS_TECNICOS)) {
+        const tipoSQL = configuracion.tipo === "int"
+            ? sql.Int
+            : sql.NVarChar(configuracion.longitud);
+
+        request.input(campo, tipoSQL, tecnicos[campo]);
+    }
+
+    return request;
+}
+
 
 // REGISTRAR MOVIMIENTO EN KARDEX
 async function registrarEvento(transaction, datos) {
@@ -28,7 +91,6 @@ async function registrarEvento(transaction, datos) {
         .input("idActivo", sql.BigInt, idActivo)
         .input("idTipoEvento", sql.BigInt, idTipoEvento)
         .input("idUsuario", sql.BigInt, idUsuario)
-        .input("fechaEvento", sql.DateTime2, new Date())
         .input("descripcion", sql.NVarChar(1000), descripcion)
         .input("estadoAnterior", sql.NVarChar(50), estadoAnterior)
         .input("estadoNuevo", sql.NVarChar(50), estadoNuevo)
@@ -48,7 +110,7 @@ async function registrarEvento(transaction, datos) {
                 @idActivo,
                 @idTipoEvento,
                 @idUsuario,
-                @fechaEvento,
+                SYSDATETIME(),
                 @descripcion,
                 @estadoAnterior,
                 @estadoNuevo,
@@ -56,6 +118,7 @@ async function registrarEvento(transaction, datos) {
             );
         `);
 }
+
 
 // NORMALIZAR VALORES PARA COMPARAR CAMBIOS
 function normalizar(valor) {
@@ -109,7 +172,7 @@ router.get("/catalogos", async (req, res) => {
             ORDER BY nombre;
         `);
 
-        res.json({
+        return res.json({
             mensaje: "Catálogos consultados correctamente",
             tipos: tipos.recordset,
             estados: estados.recordset
@@ -118,7 +181,7 @@ router.get("/catalogos", async (req, res) => {
     } catch (error) {
         console.error("Error al consultar catálogos:", error.message);
 
-        res.status(500).json({
+        return res.status(500).json({
             mensaje: "Error al consultar los catálogos"
         });
     }
@@ -172,7 +235,9 @@ router.get("/", async (req, res) => {
                 d.velocidad_puertos,
                 d.tipo_conexion_red,
                 d.estandar_wifi,
-                d.firmware
+                d.firmware,
+                d.direccion_ip,
+                d.direccion_mac
             FROM dbo.SIS_ACTIVO a
             INNER JOIN dbo.CAT_TIPO_ACTIVO t
                 ON a.id_tipo_activo = t.id_tipo_activo
@@ -185,7 +250,7 @@ router.get("/", async (req, res) => {
             ORDER BY a.id_activo DESC;
         `);
 
-        res.json({
+        return res.json({
             mensaje: "Activos consultados correctamente",
             activos: resultado.recordset
         });
@@ -193,7 +258,7 @@ router.get("/", async (req, res) => {
     } catch (error) {
         console.error("Error al consultar activos:", error.message);
 
-        res.status(500).json({
+        return res.status(500).json({
             mensaje: "Error al consultar los activos"
         });
     }
@@ -201,8 +266,6 @@ router.get("/", async (req, res) => {
 
 // REGISTRAR UN NUEVO ACTIVO
 router.post("/", async (req, res) => {
-    const transaction = null;
-
     try {
         const {
             id_tipo_activo,
@@ -219,29 +282,10 @@ router.post("/", async (req, res) => {
             observaciones,
             costo_adquisicion,
             moneda,
-            motivo_baja,
-            tipo_equipo,
-            sistema_operativo,
-            procesador,
-            memoria_ram,
-            almacenamiento,
-            tamano_pantalla,
-            resolucion,
-            tipo_lectura_codigo,
-            tipo_conexion,
-            consumible,
-            tipo_impresion,
-            color,
-            imei,
-            numero_telefonico,
-            conectividad_movil,
-            tipo_dispositivo_red,
-            numero_puertos,
-            velocidad_puertos,
-            tipo_conexion_red,
-            estandar_wifi,
-            firmware
+            motivo_baja
         } = req.body;
+
+        const tecnicos = obtenerTecnicos(req.body);
 
         if (
             !id_tipo_activo ||
@@ -270,6 +314,16 @@ router.post("/", async (req, res) => {
         ) {
             return res.status(400).json({
                 mensaje: "Los identificadores proporcionados no son válidos."
+            });
+        }
+
+        if (
+            tecnicos.numero_puertos !== null &&
+            (!Number.isSafeInteger(tecnicos.numero_puertos) ||
+                tecnicos.numero_puertos < 0)
+        ) {
+            return res.status(400).json({
+                mensaje: "El número de puertos debe ser un número entero válido."
             });
         }
 
@@ -308,10 +362,13 @@ router.post("/", async (req, res) => {
                 .input("numero_orden_compra", sql.NVarChar(100), numero_orden_compra?.trim() || null)
                 .input("fecha_baja", sql.Date, fecha_baja || null)
                 .input("observaciones", sql.NVarChar(2000), observaciones?.trim() || null)
-                .input("costo_adquisicion", sql.Decimal(18, 2),
+                .input(
+                    "costo_adquisicion",
+                    sql.Decimal(18, 2),
                     costo_adquisicion === "" || costo_adquisicion == null
                         ? null
-                        : Number(costo_adquisicion))
+                        : Number(costo_adquisicion)
+                )
                 .input("moneda", sql.Char(3), moneda?.trim() || null)
                 .input("motivo_baja", sql.NVarChar(500), motivo_baja?.trim() || null)
                 .query(`
@@ -356,50 +413,65 @@ router.post("/", async (req, res) => {
 
             const idActivoNuevo = resultado.recordset[0].id_activo;
 
-            await new sql.Request(tx)
-                .input("id_activo", sql.BigInt, idActivoNuevo)
-                .input("tipo_equipo", sql.NVarChar(100), tipo_equipo?.trim() || null)
-                .input("sistema_operativo", sql.NVarChar(150), sistema_operativo?.trim() || null)
-                .input("procesador", sql.NVarChar(200), procesador?.trim() || null)
-                .input("memoria_ram", sql.NVarChar(100), memoria_ram?.trim() || null)
-                .input("almacenamiento", sql.NVarChar(150), almacenamiento?.trim() || null)
-                .input("tamano_pantalla", sql.NVarChar(50), tamano_pantalla?.trim() || null)
-                .input("resolucion", sql.NVarChar(100), resolucion?.trim() || null)
-                .input("tipo_lectura_codigo", sql.NVarChar(100), tipo_lectura_codigo?.trim() || null)
-                .input("tipo_conexion", sql.NVarChar(100), tipo_conexion?.trim() || null)
-                .input("consumible", sql.NVarChar(100), consumible?.trim() || null)
-                .input("tipo_impresion", sql.NVarChar(100), tipo_impresion?.trim() || null)
-                .input("color", sql.NVarChar(50), color?.trim() || null)
-                .input("imei", sql.NVarChar(50), imei?.trim() || null)
-                .input("numero_telefonico", sql.NVarChar(30), numero_telefonico?.trim() || null)
-                .input("conectividad_movil", sql.NVarChar(100), conectividad_movil?.trim() || null)
-                .input("tipo_dispositivo_red", sql.NVarChar(100), tipo_dispositivo_red?.trim() || null)
-                .input("numero_puertos", sql.Int,
-                    numero_puertos === "" || numero_puertos == null
-                        ? null
-                        : Number(numero_puertos))
-                .input("velocidad_puertos", sql.NVarChar(100), velocidad_puertos?.trim() || null)
-                .input("tipo_conexion_red", sql.NVarChar(100), tipo_conexion_red?.trim() || null)
-                .input("estandar_wifi", sql.NVarChar(100), estandar_wifi?.trim() || null)
-                .input("firmware", sql.NVarChar(150), firmware?.trim() || null)
-                .query(`
-                    INSERT INTO dbo.SIS_DETALLE_TECNICO_ACTIVO (
-                        id_activo, tipo_equipo, sistema_operativo, procesador,
-                        memoria_ram, almacenamiento, tamano_pantalla, resolucion,
-                        tipo_lectura_codigo, tipo_conexion, consumible, tipo_impresion,
-                        color, imei, numero_telefonico, conectividad_movil,
-                        tipo_dispositivo_red, numero_puertos, velocidad_puertos,
-                        tipo_conexion_red, estandar_wifi, firmware
-                    )
-                    VALUES (
-                        @id_activo, @tipo_equipo, @sistema_operativo, @procesador,
-                        @memoria_ram, @almacenamiento, @tamano_pantalla, @resolucion,
-                        @tipo_lectura_codigo, @tipo_conexion, @consumible, @tipo_impresion,
-                        @color, @imei, @numero_telefonico, @conectividad_movil,
-                        @tipo_dispositivo_red, @numero_puertos, @velocidad_puertos,
-                        @tipo_conexion_red, @estandar_wifi, @firmware
-                    );
-                `);
+            const solicitudTecnica = new sql.Request(tx)
+                .input("id_activo", sql.BigInt, idActivoNuevo);
+
+            agregarParametrosTecnicos(solicitudTecnica, tecnicos);
+
+            await solicitudTecnica.query(`
+                INSERT INTO dbo.SIS_DETALLE_TECNICO_ACTIVO (
+                    id_activo,
+                    tipo_equipo,
+                    sistema_operativo,
+                    procesador,
+                    memoria_ram,
+                    almacenamiento,
+                    tamano_pantalla,
+                    resolucion,
+                    tipo_lectura_codigo,
+                    tipo_conexion,
+                    consumible,
+                    tipo_impresion,
+                    color,
+                    imei,
+                    numero_telefonico,
+                    conectividad_movil,
+                    tipo_dispositivo_red,
+                    numero_puertos,
+                    velocidad_puertos,
+                    tipo_conexion_red,
+                    estandar_wifi,
+                    firmware,
+                    direccion_ip,
+                    direccion_mac
+                )
+                VALUES (
+                    @id_activo,
+                    @tipo_equipo,
+                    @sistema_operativo,
+                    @procesador,
+                    @memoria_ram,
+                    @almacenamiento,
+                    @tamano_pantalla,
+                    @resolucion,
+                    @tipo_lectura_codigo,
+                    @tipo_conexion,
+                    @consumible,
+                    @tipo_impresion,
+                    @color,
+                    @imei,
+                    @numero_telefonico,
+                    @conectividad_movil,
+                    @tipo_dispositivo_red,
+                    @numero_puertos,
+                    @velocidad_puertos,
+                    @tipo_conexion_red,
+                    @estandar_wifi,
+                    @firmware,
+                    @direccion_ip,
+                    @direccion_mac
+                );
+            `);
 
             const estadoInicial = await new sql.Request(tx)
                 .input("id_estado_activo", sql.BigInt, idEstado)
@@ -435,6 +507,7 @@ router.post("/", async (req, res) => {
             } catch (rollbackError) {
                 console.error("Error al revertir registro:", rollbackError.message);
             }
+
             throw error;
         }
 
@@ -473,29 +546,10 @@ router.put("/:id", async (req, res) => {
             numero_orden_compra,
             fecha_baja,
             motivo_baja,
-            observaciones,
-            tipo_equipo,
-            sistema_operativo,
-            procesador,
-            memoria_ram,
-            almacenamiento,
-            tamano_pantalla,
-            resolucion,
-            tipo_lectura_codigo,
-            tipo_conexion,
-            consumible,
-            tipo_impresion,
-            color,
-            imei,
-            numero_telefonico,
-            conectividad_movil,
-            tipo_dispositivo_red,
-            numero_puertos,
-            velocidad_puertos,
-            tipo_conexion_red,
-            estandar_wifi,
-            firmware
+            observaciones
         } = req.body;
+
+        const tecnicos = obtenerTecnicos(req.body);
 
         if (
             !id_tipo_activo ||
@@ -523,6 +577,16 @@ router.put("/:id", async (req, res) => {
         ) {
             return res.status(400).json({
                 mensaje: "Los identificadores proporcionados no son válidos."
+            });
+        }
+
+        if (
+            tecnicos.numero_puertos !== null &&
+            (!Number.isSafeInteger(tecnicos.numero_puertos) ||
+                tecnicos.numero_puertos < 0)
+        ) {
+            return res.status(400).json({
+                mensaje: "El número de puertos debe ser un número entero válido."
             });
         }
 
@@ -558,7 +622,9 @@ router.put("/:id", async (req, res) => {
                         d.velocidad_puertos,
                         d.tipo_conexion_red,
                         d.estandar_wifi,
-                        d.firmware
+                        d.firmware,
+                        d.direccion_ip,
+                        d.direccion_mac
                     FROM dbo.SIS_ACTIVO a WITH (UPDLOCK, HOLDLOCK)
                     INNER JOIN dbo.CAT_ESTADO_ACTIVO e
                         ON e.id_estado_activo = a.id_estado_activo
@@ -613,33 +679,6 @@ router.put("/:id", async (req, res) => {
                 observaciones: observaciones?.trim() || null
             };
 
-            const tecnicos = {
-                tipo_equipo: tipo_equipo?.trim() || null,
-                sistema_operativo: sistema_operativo?.trim() || null,
-                procesador: procesador?.trim() || null,
-                memoria_ram: memoria_ram?.trim() || null,
-                almacenamiento: almacenamiento?.trim() || null,
-                tamano_pantalla: tamano_pantalla?.trim() || null,
-                resolucion: resolucion?.trim() || null,
-                tipo_lectura_codigo: tipo_lectura_codigo?.trim() || null,
-                tipo_conexion: tipo_conexion?.trim() || null,
-                consumible: consumible?.trim() || null,
-                tipo_impresion: tipo_impresion?.trim() || null,
-                color: color?.trim() || null,
-                imei: imei?.trim() || null,
-                numero_telefonico: numero_telefonico?.trim() || null,
-                conectividad_movil: conectividad_movil?.trim() || null,
-                tipo_dispositivo_red: tipo_dispositivo_red?.trim() || null,
-                numero_puertos:
-                    numero_puertos === "" || numero_puertos == null
-                        ? null
-                        : Number(numero_puertos),
-                velocidad_puertos: velocidad_puertos?.trim() || null,
-                tipo_conexion_red: tipo_conexion_red?.trim() || null,
-                estandar_wifi: estandar_wifi?.trim() || null,
-                firmware: firmware?.trim() || null
-            };
-
             const camposGenerales = {
                 id_tipo_activo: "Tipo de activo",
                 id_proveedor_adquisicion: "Proveedor de adquisición",
@@ -657,30 +696,6 @@ router.put("/:id", async (req, res) => {
                 observaciones: "Observaciones"
             };
 
-            const camposTecnicos = {
-                tipo_equipo: "Tipo de equipo",
-                sistema_operativo: "Sistema operativo",
-                procesador: "Procesador",
-                memoria_ram: "Memoria RAM",
-                almacenamiento: "Almacenamiento",
-                tamano_pantalla: "Tamaño de pantalla",
-                resolucion: "Resolución",
-                tipo_lectura_codigo: "Tipo de lectura de código",
-                tipo_conexion: "Tipo de conexión",
-                consumible: "Consumible",
-                tipo_impresion: "Tipo de impresión",
-                color: "Color",
-                imei: "IMEI",
-                numero_telefonico: "Número telefónico",
-                conectividad_movil: "Conectividad móvil",
-                tipo_dispositivo_red: "Tipo de dispositivo de red",
-                numero_puertos: "Número de puertos",
-                velocidad_puertos: "Velocidad de puertos",
-                tipo_conexion_red: "Tipo de conexión de red",
-                estandar_wifi: "Estándar Wi-Fi",
-                firmware: "Firmware"
-            };
-
             const cambios = [];
 
             for (const [campo, etiqueta] of Object.entries(camposGenerales)) {
@@ -689,9 +704,9 @@ router.put("/:id", async (req, res) => {
                 }
             }
 
-            for (const [campo, etiqueta] of Object.entries(camposTecnicos)) {
+            for (const [campo, configuracion] of Object.entries(CAMPOS_TECNICOS)) {
                 if (cambio(anterior[campo], tecnicos[campo])) {
-                    cambios.push(etiqueta);
+                    cambios.push(configuracion.etiqueta);
                 }
             }
 
@@ -739,76 +754,96 @@ router.put("/:id", async (req, res) => {
                     WHERE id_activo = @id_activo;
                 `);
 
-            // ACTUALIZAR O INSERTAR DATOS TÉCNICOS
-            await new sql.Request(tx)
-                .input("id_activo", sql.BigInt, idActivo)
-                .input("tipo_equipo", sql.NVarChar(100), tecnicos.tipo_equipo)
-                .input("sistema_operativo", sql.NVarChar(150), tecnicos.sistema_operativo)
-                .input("procesador", sql.NVarChar(200), tecnicos.procesador)
-                .input("memoria_ram", sql.NVarChar(100), tecnicos.memoria_ram)
-                .input("almacenamiento", sql.NVarChar(150), tecnicos.almacenamiento)
-                .input("tamano_pantalla", sql.NVarChar(50), tecnicos.tamano_pantalla)
-                .input("resolucion", sql.NVarChar(100), tecnicos.resolucion)
-                .input("tipo_lectura_codigo", sql.NVarChar(100), tecnicos.tipo_lectura_codigo)
-                .input("tipo_conexion", sql.NVarChar(100), tecnicos.tipo_conexion)
-                .input("consumible", sql.NVarChar(100), tecnicos.consumible)
-                .input("tipo_impresion", sql.NVarChar(100), tecnicos.tipo_impresion)
-                .input("color", sql.NVarChar(50), tecnicos.color)
-                .input("imei", sql.NVarChar(50), tecnicos.imei)
-                .input("numero_telefonico", sql.NVarChar(30), tecnicos.numero_telefonico)
-                .input("conectividad_movil", sql.NVarChar(100), tecnicos.conectividad_movil)
-                .input("tipo_dispositivo_red", sql.NVarChar(100), tecnicos.tipo_dispositivo_red)
-                .input("numero_puertos", sql.Int, tecnicos.numero_puertos)
-                .input("velocidad_puertos", sql.NVarChar(100), tecnicos.velocidad_puertos)
-                .input("tipo_conexion_red", sql.NVarChar(100), tecnicos.tipo_conexion_red)
-                .input("estandar_wifi", sql.NVarChar(100), tecnicos.estandar_wifi)
-                .input("firmware", sql.NVarChar(150), tecnicos.firmware)
-                .query(`
-                    UPDATE dbo.SIS_DETALLE_TECNICO_ACTIVO
-                    SET
-                        tipo_equipo = @tipo_equipo,
-                        sistema_operativo = @sistema_operativo,
-                        procesador = @procesador,
-                        memoria_ram = @memoria_ram,
-                        almacenamiento = @almacenamiento,
-                        tamano_pantalla = @tamano_pantalla,
-                        resolucion = @resolucion,
-                        tipo_lectura_codigo = @tipo_lectura_codigo,
-                        tipo_conexion = @tipo_conexion,
-                        consumible = @consumible,
-                        tipo_impresion = @tipo_impresion,
-                        color = @color,
-                        imei = @imei,
-                        numero_telefonico = @numero_telefonico,
-                        conectividad_movil = @conectividad_movil,
-                        tipo_dispositivo_red = @tipo_dispositivo_red,
-                        numero_puertos = @numero_puertos,
-                        velocidad_puertos = @velocidad_puertos,
-                        tipo_conexion_red = @tipo_conexion_red,
-                        estandar_wifi = @estandar_wifi,
-                        firmware = @firmware
-                    WHERE id_activo = @id_activo;
+            // ACTUALIZAR O INSERTAR CARACTERÍSTICAS TÉCNICAS
+            const solicitudTecnica = new sql.Request(tx)
+                .input("id_activo", sql.BigInt, idActivo);
 
-                    IF @@ROWCOUNT = 0
-                    BEGIN
-                        INSERT INTO dbo.SIS_DETALLE_TECNICO_ACTIVO (
-                            id_activo, tipo_equipo, sistema_operativo, procesador,
-                            memoria_ram, almacenamiento, tamano_pantalla, resolucion,
-                            tipo_lectura_codigo, tipo_conexion, consumible, tipo_impresion,
-                            color, imei, numero_telefonico, conectividad_movil,
-                            tipo_dispositivo_red, numero_puertos, velocidad_puertos,
-                            tipo_conexion_red, estandar_wifi, firmware
-                        )
-                        VALUES (
-                            @id_activo, @tipo_equipo, @sistema_operativo, @procesador,
-                            @memoria_ram, @almacenamiento, @tamano_pantalla, @resolucion,
-                            @tipo_lectura_codigo, @tipo_conexion, @consumible, @tipo_impresion,
-                            @color, @imei, @numero_telefonico, @conectividad_movil,
-                            @tipo_dispositivo_red, @numero_puertos, @velocidad_puertos,
-                            @tipo_conexion_red, @estandar_wifi, @firmware
-                        );
-                    END;
-                `);
+            agregarParametrosTecnicos(solicitudTecnica, tecnicos);
+
+            await solicitudTecnica.query(`
+                UPDATE dbo.SIS_DETALLE_TECNICO_ACTIVO
+                SET
+                    tipo_equipo = @tipo_equipo,
+                    sistema_operativo = @sistema_operativo,
+                    procesador = @procesador,
+                    memoria_ram = @memoria_ram,
+                    almacenamiento = @almacenamiento,
+                    tamano_pantalla = @tamano_pantalla,
+                    resolucion = @resolucion,
+                    tipo_lectura_codigo = @tipo_lectura_codigo,
+                    tipo_conexion = @tipo_conexion,
+                    consumible = @consumible,
+                    tipo_impresion = @tipo_impresion,
+                    color = @color,
+                    imei = @imei,
+                    numero_telefonico = @numero_telefonico,
+                    conectividad_movil = @conectividad_movil,
+                    tipo_dispositivo_red = @tipo_dispositivo_red,
+                    numero_puertos = @numero_puertos,
+                    velocidad_puertos = @velocidad_puertos,
+                    tipo_conexion_red = @tipo_conexion_red,
+                    estandar_wifi = @estandar_wifi,
+                    firmware = @firmware,
+                    direccion_ip = @direccion_ip,
+                    direccion_mac = @direccion_mac
+                WHERE id_activo = @id_activo;
+
+                IF @@ROWCOUNT = 0
+                BEGIN
+                    INSERT INTO dbo.SIS_DETALLE_TECNICO_ACTIVO (
+                        id_activo,
+                        tipo_equipo,
+                        sistema_operativo,
+                        procesador,
+                        memoria_ram,
+                        almacenamiento,
+                        tamano_pantalla,
+                        resolucion,
+                        tipo_lectura_codigo,
+                        tipo_conexion,
+                        consumible,
+                        tipo_impresion,
+                        color,
+                        imei,
+                        numero_telefonico,
+                        conectividad_movil,
+                        tipo_dispositivo_red,
+                        numero_puertos,
+                        velocidad_puertos,
+                        tipo_conexion_red,
+                        estandar_wifi,
+                        firmware,
+                        direccion_ip,
+                        direccion_mac
+                    )
+                    VALUES (
+                        @id_activo,
+                        @tipo_equipo,
+                        @sistema_operativo,
+                        @procesador,
+                        @memoria_ram,
+                        @almacenamiento,
+                        @tamano_pantalla,
+                        @resolucion,
+                        @tipo_lectura_codigo,
+                        @tipo_conexion,
+                        @consumible,
+                        @tipo_impresion,
+                        @color,
+                        @imei,
+                        @numero_telefonico,
+                        @conectividad_movil,
+                        @tipo_dispositivo_red,
+                        @numero_puertos,
+                        @velocidad_puertos,
+                        @tipo_conexion_red,
+                        @estandar_wifi,
+                        @firmware,
+                        @direccion_ip,
+                        @direccion_mac
+                    );
+                END;
+            `);
 
             // EVENTO POR CAMBIOS DE INFORMACIÓN
             if (cambios.length > 0) {
@@ -847,7 +882,7 @@ router.put("/:id", async (req, res) => {
             await tx.commit();
 
             return res.json({
-                mensaje: "Activo y datos técnicos actualizados correctamente.",
+                mensaje: "Activo y características técnicas actualizados correctamente.",
                 movimientos_registrados:
                     (cambios.length > 0 ? 1 : 0) + (cambioEstado ? 1 : 0)
             });
@@ -858,6 +893,7 @@ router.put("/:id", async (req, res) => {
             } catch (rollbackError) {
                 console.error("Error al revertir actualización:", rollbackError.message);
             }
+
             throw error;
         }
 
@@ -924,6 +960,7 @@ router.patch("/:id/estado", async (req, res) => {
 
         if (!activo.recordset.length) {
             await transaction.rollback();
+
             return res.status(404).json({
                 mensaje: "No se encontró el activo."
             });
@@ -934,6 +971,7 @@ router.patch("/:id/estado", async (req, res) => {
 
         if (estadoAnterior === estado_activo) {
             await transaction.rollback();
+
             return res.status(409).json({
                 mensaje: "El activo ya se encuentra en ese estado. No se registró ningún movimiento."
             });
@@ -950,6 +988,7 @@ router.patch("/:id/estado", async (req, res) => {
 
         if (!estado.recordset.length) {
             await transaction.rollback();
+
             return res.status(404).json({
                 mensaje: "No se encontró el estado solicitado."
             });
@@ -958,10 +997,16 @@ router.patch("/:id/estado", async (req, res) => {
         await new sql.Request(transaction)
             .input("id_activo", sql.BigInt, idActivo)
             .input("id_estado_activo", sql.BigInt, estado.recordset[0].id_estado_activo)
-            .input("fecha_baja", sql.Date,
-                estado_activo === "Baja" ? (fecha_baja || new Date()) : null)
-            .input("motivo_baja", sql.NVarChar(500),
-                estado_activo === "Baja" ? String(motivo_baja).trim() : null)
+            .input(
+                "fecha_baja",
+                sql.Date,
+                estado_activo === "Baja" ? (fecha_baja || new Date()) : null
+            )
+            .input(
+                "motivo_baja",
+                sql.NVarChar(500),
+                estado_activo === "Baja" ? String(motivo_baja).trim() : null
+            )
             .input("id_usuario_actualizacion", sql.BigInt, idUsuario)
             .query(`
                 UPDATE dbo.SIS_ACTIVO

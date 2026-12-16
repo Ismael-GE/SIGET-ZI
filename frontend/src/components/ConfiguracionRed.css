@@ -1,137 +1,223 @@
 
+/* SIGET-ZI | CONFIGURACIÓN DE RED */
+
 .configuracion-red {
-  padding: 24px;
   width: 100%;
-  color: #17243b;
+  min-width: 0;
+  padding: 10px;
+  color: #dce8f5;
 }
+
+/* ENCABEZADO */
 
 .configuracion-red__encabezado {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 24px;
+  gap: 18px;
+  margin: 10px 0 25px;
 }
 
 .configuracion-red__encabezado h1 {
   margin: 0 0 8px;
-  font-size: 26px;
-  font-weight: 700;
+  color: #f0f6ff;
+  font-size: 25px;
+  font-weight: 750;
+  letter-spacing: -0.5px;
 }
 
 .configuracion-red__encabezado p {
   margin: 0;
-  color: #64748b;
-  font-size: 14px;
+  color: #91a8c2;
+  font-size: 13px;
+  line-height: 1.6;
 }
+
+/* PANELES */
 
 .configuracion-red__formulario,
 .configuracion-red__listado {
-  background: #ffffff;
-  padding: 24px;
-  border-radius: 12px;
-  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
-  margin-bottom: 24px;
+  margin-bottom: 22px;
+  padding: 23px;
+  background: linear-gradient(145deg, #101f35, #0c192b);
+  border: 1px solid rgba(91, 145, 205, 0.19);
+  border-radius: 15px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.17);
 }
 
 .configuracion-red__formulario h2,
 .configuracion-red__listado h2 {
-  margin: 0 0 20px;
-  font-size: 19px;
-  color: #17243b;
+  margin: 0;
+  color: #e6f1ff;
+  font-size: 17px;
+  font-weight: 700;
 }
+
+/* FORMULARIO */
 
 .configuracion-red__grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 18px;
+  gap: 19px;
+  margin-top: 23px;
 }
 
 .configuracion-red__campo {
   display: flex;
+  min-width: 0;
   flex-direction: column;
-  gap: 7px;
+  gap: 8px;
 }
 
 .configuracion-red__campo label {
-  font-size: 13px;
-  font-weight: 600;
-  color: #475569;
+  color: #b7cbe1;
+  font-size: 12px;
+  font-weight: 650;
 }
 
 .configuracion-red__campo input,
 .configuracion-red__campo select {
   width: 100%;
+  min-width: 0;
   box-sizing: border-box;
   padding: 11px 12px;
-  border: 1px solid #cbd5e1;
-  border-radius: 7px;
-  font-size: 14px;
-  color: #17243b;
-  background: #ffffff;
+  color: #e5f1ff;
+  background: #091629;
+  border: 1px solid #29415e;
+  border-radius: 8px;
+  outline: none;
+  font-family: inherit;
+  font-size: 13px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.configuracion-red__campo input::placeholder {
+  color: #71869f;
+}
+
+.configuracion-red__campo select {
+  cursor: pointer;
+}
+
+.configuracion-red__campo select option {
+  color: #e5f1ff;
+  background: #101f35;
 }
 
 .configuracion-red__campo input:focus,
 .configuracion-red__campo select:focus {
-  outline: none;
-  border-color: #3867e8;
-  box-shadow: 0 0 0 3px rgba(56, 103, 232, 0.12);
+  border-color: #21b9ed;
+  box-shadow: 0 0 0 3px rgba(33, 185, 237, 0.13);
 }
+
+/* NOTA INFORMATIVA */
+
+.configuracion-red__nota {
+  margin-top: 21px;
+  padding: 13px 15px;
+  color: #a9c4df;
+  background: rgba(20, 116, 177, 0.10);
+  border: 1px solid rgba(44, 174, 226, 0.23);
+  border-left: 3px solid #20b9e9;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.configuracion-red__nota strong {
+  color: #50d5f4;
+}
+
+/* ACCIONES DEL FORMULARIO */
 
 .configuracion-red__acciones {
   display: flex;
   justify-content: flex-end;
-  gap: 12px;
-  margin-top: 24px;
+  flex-wrap: wrap;
+  gap: 11px;
+  margin-top: 23px;
 }
 
 .configuracion-red__acciones button {
-  padding: 11px 18px;
-  border: none;
-  border-radius: 7px;
-  cursor: pointer;
-  font-weight: 600;
-  background: #3867e8;
+  min-height: 39px;
+  padding: 10px 17px;
   color: #ffffff;
+  background: linear-gradient(135deg, #087fc1, #1761bd);
+  border: 1px solid rgba(88, 185, 255, 0.25);
+  border-radius: 8px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  transition: transform 0.2s ease, filter 0.2s ease, box-shadow 0.2s ease;
 }
 
 .configuracion-red__acciones button:first-child {
-  background: #e2e8f0;
-  color: #334155;
+  color: #c2d3e6;
+  background: #1b2d43;
+  border-color: #344b66;
 }
 
 .configuracion-red__acciones button:hover {
-  opacity: 0.88;
+  filter: brightness(1.15);
+  transform: translateY(-1px);
 }
+
+.configuracion-red__acciones button:last-child:hover {
+  box-shadow: 0 5px 16px rgba(15, 130, 218, 0.22);
+}
+
+/* ENCABEZADO DEL HISTORIAL */
 
 .configuracion-red__listado-encabezado {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 12px;
+  margin-bottom: 20px;
 }
 
 .configuracion-red__listado-encabezado span {
-  font-size: 13px;
-  color: #64748b;
+  padding: 6px 11px;
+  color: #70d5f2;
+  background: rgba(17, 153, 207, 0.12);
+  border: 1px solid rgba(42, 180, 225, 0.22);
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 700;
 }
 
+/* ESTADO VACÍO */
+
 .configuracion-red__vacio {
-  padding: 24px;
+  margin: 0;
+  padding: 30px 20px;
+  color: #91a8c2;
+  background: rgba(5, 17, 32, 0.55);
+  border: 1px dashed #344c68;
+  border-radius: 10px;
   text-align: center;
-  color: #64748b;
-  background: #f8fafc;
-  border-radius: 8px;
+  font-size: 13px;
 }
+
+/* TABLA */
 
 .configuracion-red__tabla-contenedor {
   width: 100%;
   overflow-x: auto;
+  border: 1px solid #263e59;
+  border-radius: 10px;
+  scrollbar-color: #315b82 #101f35;
+  scrollbar-width: thin;
 }
 
 .configuracion-red__tabla {
   width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
+  min-width: 1050px;
+  border-collapse: separate;
+  border-spacing: 0;
+  color: #c9d9eb;
+  font-size: 12px;
   white-space: nowrap;
 }
 
@@ -139,73 +225,187 @@
 .configuracion-red__tabla td {
   padding: 13px 12px;
   text-align: left;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid rgba(77, 111, 148, 0.19);
 }
 
 .configuracion-red__tabla th {
-  background: #f1f5f9;
-  color: #475569;
-  font-weight: 700;
+  position: sticky;
+  top: 0;
+  color: #9fc5e9;
+  background: #172b44;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
 }
 
 .configuracion-red__tabla td {
-  color: #334155;
+  color: #c5d6e9;
+  background: rgba(12, 27, 46, 0.55);
 }
 
-.configuracion-red__tabla tbody tr:hover {
-  background: #f8fafc;
+.configuracion-red__tabla tbody tr {
+  transition: background 0.18s ease;
 }
 
-@media (max-width: 900px) {
+.configuracion-red__tabla tbody tr:hover td {
+  background: rgba(28, 91, 137, 0.17);
+}
+
+.configuracion-red__tabla tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* ESTADOS */
+
+.configuracion-red__estado {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 10px;
+  border: 1px solid transparent;
+  border-radius: 20px;
+  font-size: 10px;
+  font-weight: 750;
+}
+
+.configuracion-red__estado--vigente {
+  color: #65e6b2;
+  background: rgba(22, 163, 111, 0.13);
+  border-color: rgba(54, 211, 151, 0.25);
+}
+
+.configuracion-red__estado--finalizada {
+  color: #b5c2d1;
+  background: rgba(119, 137, 157, 0.13);
+  border-color: rgba(143, 160, 180, 0.23);
+}
+
+/* ACCIONES DE TABLA */
+
+.configuracion-red__acciones-tabla {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.configuracion-red__boton-editar,
+.configuracion-red__boton-finalizar {
+  padding: 7px 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.configuracion-red__boton-editar {
+  color: #8ccaff;
+  background: rgba(37, 119, 201, 0.15);
+  border-color: rgba(66, 157, 231, 0.25);
+}
+
+.configuracion-red__boton-editar:hover {
+  background: rgba(37, 119, 201, 0.30);
+}
+
+.configuracion-red__boton-finalizar {
+  color: #ffc47c;
+  background: rgba(196, 117, 35, 0.14);
+  border-color: rgba(226, 153, 68, 0.25);
+}
+
+.configuracion-red__boton-finalizar:hover {
+  background: rgba(196, 117, 35, 0.27);
+}
+
+.configuracion-red__boton-editar:hover,
+.configuracion-red__boton-finalizar:hover {
+  transform: translateY(-1px);
+}
+
+.configuracion-red__sin-acciones {
+  color: #8094aa;
+  font-size: 11px;
+  font-style: italic;
+}
+
+/* SCROLLBAR */
+
+.configuracion-red__tabla-contenedor::-webkit-scrollbar {
+  height: 7px;
+}
+
+.configuracion-red__tabla-contenedor::-webkit-scrollbar-track {
+  background: #101f35;
+}
+
+.configuracion-red__tabla-contenedor::-webkit-scrollbar-thumb {
+  background: #315b82;
+  border-radius: 10px;
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 1000px) {
   .configuracion-red__grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-@media (max-width: 600px) {
+@media (max-width: 650px) {
+  .configuracion-red {
+    padding: 5px;
+  }
+
+  .configuracion-red__encabezado {
+    align-items: flex-start;
+  }
+
+  .configuracion-red__encabezado h1 {
+    font-size: 21px;
+  }
+
+  .configuracion-red__formulario,
+  .configuracion-red__listado {
+    padding: 16px;
+    border-radius: 11px;
+  }
+
   .configuracion-red__grid {
     grid-template-columns: 1fr;
+    gap: 15px;
+  }
+
+  .configuracion-red__listado-encabezado {
+    align-items: flex-start;
+    flex-direction: column;
   }
 
   .configuracion-red__acciones {
-    flex-direction: column;
+    flex-direction: column-reverse;
+  }
+
+  .configuracion-red__acciones button {
+    width: 100%;
   }
 }
 
-.configuracion-red__acciones-tabla {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+/* ACCESIBILIDAD */
+
+.configuracion-red button:focus-visible {
+  outline: 2px solid #36c9f2;
+  outline-offset: 3px;
 }
 
-.configuracion-red__acciones-tabla button {
-  border: none;
-  border-radius: 6px;
-  padding: 8px 12px;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 0.2s ease, transform 0.2s ease;
-}
-
-.configuracion-red__acciones-tabla button:first-child {
-  background: #e0eaff;
-  color: #2454bd;
-}
-
-.configuracion-red__acciones-tabla button:first-child:hover {
-  background: #cbdcff;
-}
-
-.configuracion-red__acciones-tabla button:last-child {
-  background: #fee2e2;
-  color: #b91c1c;
-}
-
-.configuracion-red__acciones-tabla button:last-child:hover {
-  background: #fecaca;
-}
-
-.configuracion-red__acciones-tabla button:hover {
-  transform: translateY(-1px);
+@media (prefers-reduced-motion: reduce) {
+  .configuracion-red *,
+  .configuracion-red *::before,
+  .configuracion-red *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }

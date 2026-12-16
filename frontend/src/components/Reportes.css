@@ -1,108 +1,118 @@
 
-/* =========================================
-   CONTENEDOR PRINCIPAL
-========================================= */
+/* SIGET-ZI | REPORTES E INDICADORES */
+
+/* CONTENEDOR PRINCIPAL */
 
 .reportes-container {
   width: 100%;
-  padding: 24px;
+  min-width: 0;
+  padding: 20px;
   box-sizing: border-box;
-  color: #17243b;
+  color: #dce8f5;
+  font-family: inherit;
 }
 
-/* =========================================
-   ENCABEZADO
-========================================= */
+/* ENCABEZADO */
 
 .reportes-container > header {
-  margin-bottom: 25px;
+  margin-bottom: 26px;
 }
 
 .reportes-container > header h2 {
-  margin: 0 0 7px;
-  color: #17243b;
-  font-size: 23px;
-  font-weight: 700;
+  margin: 0 0 8px;
+  color: #f1f7ff;
+  font-size: 25px;
+  font-weight: 750;
+  letter-spacing: 0.2px;
 }
 
 .reportes-container > header p {
   margin: 0;
-  color: #718096;
-  font-size: 14px;
-  line-height: 1.5;
+  color: #9bb1c8;
+  font-size: 13px;
+  line-height: 1.6;
 }
 
-/* =========================================
-   INDICADORES
-========================================= */
+/* INDICADORES */
 
 .reportes-indicadores {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 18px;
+  gap: 17px;
   margin-bottom: 25px;
 }
 
 .reporte-indicador {
+  position: relative;
   display: flex;
   flex-direction: column;
   justify-content: center;
   min-width: 0;
-  min-height: 115px;
+  min-height: 120px;
   padding: 21px;
   box-sizing: border-box;
-  background: #ffffff;
-  border: 1px solid #e5eaf2;
-  border-radius: 13px;
-  box-shadow: 0 3px 12px rgba(20, 35, 63, 0.035);
-  transition: transform 0.2s, box-shadow 0.2s;
+  overflow: hidden;
+  border: 1px solid rgba(87, 145, 190, 0.23);
+  border-radius: 12px;
+  background: linear-gradient(145deg, #142c45, #102238);
+  box-shadow: 0 7px 20px rgba(0, 0, 0, 0.16);
+  transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.reporte-indicador::before {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 4px;
+  height: 100%;
+  background: linear-gradient(180deg, #24c8e8, #1681c5);
+  content: "";
 }
 
 .reporte-indicador:hover {
+  border-color: rgba(35, 195, 230, 0.5);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.22);
   transform: translateY(-2px);
-  box-shadow: 0 7px 18px rgba(20, 35, 63, 0.07);
 }
 
 .reporte-indicador span {
   margin-bottom: 12px;
-  color: #718096;
+  color: #a9bfd4;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 650;
   line-height: 1.5;
 }
 
 .reporte-indicador strong {
-  color: #263d68;
-  font-size: 29px;
-  font-weight: 700;
+  color: #48d4f0;
+  font-size: 30px;
+  font-weight: 800;
   line-height: 1.2;
   overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
 }
 
-/* =========================================
-   RESULTADOS DEL REPORTE
-========================================= */
+/* RESULTADOS DEL REPORTE */
 
 .reporte-resultados {
   width: 100%;
-  padding: 23px;
+  min-width: 0;
+  padding: 22px;
   box-sizing: border-box;
-  background: #ffffff;
-  border: 1px solid #e5eaf2;
-  border-radius: 14px;
-  box-shadow: 0 3px 12px rgba(20, 35, 63, 0.025);
+  border: 1px solid rgba(76, 133, 179, 0.25);
+  border-radius: 13px;
+  background: linear-gradient(145deg, #142b43, #102238);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
 }
 
 .reporte-resultados h3 {
   margin: 0 0 20px;
-  color: #17243b;
-  font-size: 17px;
-  font-weight: 700;
+  color: #eaf5ff;
+  font-size: 18px;
+  font-weight: 750;
 }
 
-/* =========================================
-   TABLA
-========================================= */
+/* TABLA */
 
 .reporte-resultados table {
   width: 100%;
@@ -111,14 +121,16 @@
 }
 
 .reporte-resultados thead {
-  background: #f4f6fb;
+  background: #1b3853;
 }
 
 .reporte-resultados th {
   padding: 14px 16px;
-  color: #53627a;
+  color: #8bdcf0;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
   white-space: nowrap;
 }
 
@@ -133,55 +145,58 @@
 
 .reporte-resultados td {
   padding: 15px 16px;
-  border-bottom: 1px solid #edf0f5;
-  color: #53627a;
+  border-bottom: 1px solid rgba(76, 133, 179, 0.17);
+  color: #cbdced;
   font-size: 13px;
   vertical-align: middle;
 }
 
 .reporte-resultados td:last-child {
-  color: #263d68;
-  font-weight: 700;
+  color: #65d8f2;
+  font-weight: 750;
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
 .reporte-resultados tbody tr {
-  transition: background 0.2s;
+  transition: background 0.2s ease;
 }
 
 .reporte-resultados tbody tr:hover {
-  background: #fafbfe;
+  background: rgba(37, 126, 169, 0.12);
 }
 
 .reporte-resultados tbody tr:last-child td {
   border-bottom: none;
 }
 
-/* =========================================
-   ESTADOS DE CARGA Y MENSAJES
-========================================= */
+/* ESTADOS DE CARGA Y MENSAJES */
 
 .reportes-container > p {
   margin: 15px 0;
   padding: 17px 19px;
-  color: #64748b;
+  color: #a9bfd4;
   font-size: 13px;
-  line-height: 1.5;
-  background: #ffffff;
-  border: 1px solid #e5eaf2;
+  line-height: 1.6;
+  background: linear-gradient(145deg, #142b43, #102238);
+  border: 1px solid rgba(76, 133, 179, 0.25);
   border-radius: 10px;
 }
 
 .reportes-container > p[role="alert"] {
-  color: #bd3030;
-  background: #fff5f5;
-  border-color: #f5d1d1;
+  color: #fca5a5;
+  background: rgba(127, 29, 29, 0.2);
+  border-color: rgba(248, 113, 113, 0.4);
 }
 
-/* =========================================
-   RESPONSIVE
-========================================= */
+/* ACCESIBILIDAD */
+
+.reportes-container:focus-visible {
+  outline: 2px solid #42c8eb;
+  outline-offset: 3px;
+}
+
+/* RESPONSIVE */
 
 @media (max-width: 1000px) {
   .reportes-indicadores {
@@ -195,7 +210,7 @@
   }
 
   .reportes-container > header h2 {
-    font-size: 21px;
+    font-size: 22px;
   }
 
   .reportes-indicadores {
@@ -208,7 +223,7 @@
   }
 
   .reporte-indicador strong {
-    font-size: 25px;
+    font-size: 26px;
   }
 
   .reporte-resultados {
@@ -232,5 +247,18 @@
 
   .reporte-resultados h3 {
     font-size: 16px;
+  }
+}
+
+/* REDUCCIÓN DE MOVIMIENTO */
+
+@media (prefers-reduced-motion: reduce) {
+  .reportes-container *,
+  .reportes-container *::before,
+  .reportes-container *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
   }
 }

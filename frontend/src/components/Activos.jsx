@@ -274,41 +274,72 @@ function Activos({
       String(formulario.id_tipo_activo)
   );
 
-  const nombreCategoriaSeleccionada =
+    const nombreCategoriaSeleccionada =
     categoriaSeleccionada?.categoria?.toLowerCase() || "";
 
   const nombreCategoriaNormalizado = nombreCategoriaSeleccionada
     .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "");
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim();
 
+  // IDENTIFICAR FAMILIA DE EQUIPO
   const esComputadora =
-    nombreCategoriaNormalizado.includes("computadora") ||
-    nombreCategoriaNormalizado.includes("computo");
+    /laptop|pc|imac|mac|servidor|computo|computadora/.test(
+      nombreCategoriaNormalizado
+    );
 
-  const esTablet = nombreCategoriaNormalizado.includes("tablet");
-
-  const esImpresora =
-    nombreCategoriaNormalizado.includes("impresora");
-
-  const esMonitor =
-    nombreCategoriaNormalizado.includes("monitor");
-
-  const esLectorCodigo =
-    nombreCategoriaNormalizado.includes("lector") ||
-    nombreCategoriaNormalizado.includes("codigo de barras");
+  const esTablet =
+    /ipad|tableta/.test(nombreCategoriaNormalizado);
 
   const esDispositivoMovil =
-    nombreCategoriaNormalizado.includes("movil") ||
-    nombreCategoriaNormalizado.includes("celular") ||
-    nombreCategoriaNormalizado.includes("smartphone");
+    /telefono|celular/.test(nombreCategoriaNormalizado);
 
   const esEquipoRed =
-    nombreCategoriaNormalizado.includes("red") ||
-    nombreCategoriaNormalizado.includes("network");
+    /access point|acces point|router|switch|firewall|modem|modem|wifi|inalambrico|extensor|dvr|receptor|convertidor|fibra|red/.test(
+      nombreCategoriaNormalizado
+    );
+
+  const esImpresora =
+    /impresora|multifuncional|etiquetadora/.test(
+      nombreCategoriaNormalizado
+    );
+
+  const esEscaner =
+    /escaner|scanner|base escaner/.test(
+      nombreCategoriaNormalizado
+    );
+
+  const esMonitor =
+    /monitor|lcd/.test(nombreCategoriaNormalizado);
+
+  const esLectorCodigo =
+    /lector|caset/.test(nombreCategoriaNormalizado);
+
+  const esAlmacenamiento =
+    /disco externo|memoria|adaptador de memoria|tarjeta/.test(
+      nombreCategoriaNormalizado
+    );
+
+  const esEnergia =
+    /no-break|regulador|fuente de poder|fuente de alimentacion/.test(
+      nombreCategoriaNormalizado
+    );
 
   const esSoftware =
-    nombreCategoriaNormalizado.includes("software") ||
-    nombreCategoriaNormalizado.includes("licencia");
+    /software|licencia/.test(nombreCategoriaNormalizado);
+
+  const esPeriferico =
+    /mouse|teclado|bocinas|diadema|camara web|webcam|digital video|proyector|grabadora|accesorio|adaptador|dock|docking|pinza|espatula|boquilla|repuesto|limpiador|gabinete|rgb|pen y touch/.test(
+      nombreCategoriaNormalizado
+    );
+
+  // EQUIPOS QUE PUEDEN TENER DIRECCIÓN IP Y MAC
+  const permiteDireccionRed =
+    esComputadora ||
+    esTablet ||
+    esEquipoRed ||
+    esImpresora ||
+    esEscaner;
 
   // Guardar activo.
   const guardarActivo = async (e) => {
@@ -333,10 +364,10 @@ function Activos({
     }
 
     // Validar tipo de equipo.
-    if ((esComputadora || esTablet) && !formulario.tipo_equipo) {
+   if ((esComputadora || esTablet) && !formulario.tipo_equipo.trim()) {
       mostrarMensaje("Selecciona el tipo de equipo.");
-      return;
-    }
+    return;
+   }
 
     // Validar número de inventario duplicado.
     const inventarioDuplicado = equipos.some(
@@ -480,6 +511,7 @@ const respuesta = await actualizarActivo(activoEditando, {
   observaciones: datosActivo.observaciones || null,
 
   // Datos técnicos
+  // DATOS TÉCNICOS
   tipo_equipo: datosActivo.tipo_equipo || null,
   sistema_operativo: datosActivo.sistema_operativo || null,
   procesador: datosActivo.procesador || null,
@@ -505,6 +537,8 @@ const respuesta = await actualizarActivo(activoEditando, {
   tipo_conexion_red: datosActivo.tipo_conexion_red || null,
   estandar_wifi: datosActivo.estandar_wifi || null,
   firmware: datosActivo.firmware || null,
+  direccion_ip: datosActivo.direccion_ip || null,
+  direccion_mac: datosActivo.direccion_mac || null,
 });
 
 
@@ -1316,421 +1350,393 @@ const eliminarActivo = async (id_activo) => {
                   </div>
                 </div>
               </div>
-
-              {/* COMPUTADORAS Y TABLETS */}
-              {(esComputadora || esTablet) && (
+                            {/* CARACTERÍSTICAS TÉCNICAS POR CATEGORÍA */}
+              {!esSoftware && formulario.id_tipo_activo && (
                 <div className="formulario-seccion">
                   <h3>
-                    {esTablet
-                      ? "Características técnicas de la tablet"
-                      : "Características técnicas de la computadora"}
+                    Características técnicas de{" "}
+                    {categoriaSeleccionada?.categoria || "el equipo"}
                   </h3>
 
                   <div className="formulario-grid">
-                    <div className="campo-formulario">
-                      <label>Sistema operativo</label>
-                      <input
-                        type="text"
-                        name="sistema_operativo"
-                        value={formulario.sistema_operativo}
-                        onChange={manejarCambio}
-                        placeholder="Ej. Windows 11, macOS, iPadOS"
-                      />
-                    </div>
 
-                    <div className="campo-formulario">
-                      <label>Procesador</label>
-                      <input
-                        type="text"
-                        name="procesador"
-                        value={formulario.procesador}
-                        onChange={manejarCambio}
-                        placeholder="Ej. Intel Core i5 o Apple M3"
-                      />
-                    </div>
+                    {/* TIPO DE EQUIPO */}
+                    {(esComputadora || esTablet) && (
+                      <div className="campo-formulario">
+                        <label>Tipo de equipo</label>
+                        <select
+                          name="tipo_equipo"
+                          value={formulario.tipo_equipo}
+                          onChange={manejarCambio}
+                        >
+                          <option value="">Selecciona una opción</option>
+                          {esComputadora && (
+                            <>
+                              <option value="Escritorio">Computadora de escritorio</option>
+                              <option value="Laptop">Laptop</option>
+                              <option value="MacBook">MacBook</option>
+                              <option value="iMac">iMac</option>
+                              <option value="Mac mini">Mac mini</option>
+                              <option value="Servidor">Servidor</option>
+                            </>
+                          )}
+                          {esTablet && (
+                            <>
+                              <option value="iPad">iPad</option>
+                              <option value="Tablet Android">Tablet Android</option>
+                              <option value="Tableta con lápiz">Tableta con lápiz</option>
+                              <option value="Otra tablet">Otra tablet</option>
+                            </>
+                          )}
+                        </select>
+                      </div>
+                    )}
 
-                    <div className="campo-formulario">
-                      <label>Memoria RAM</label>
-                      <input
-                        type="text"
-                        name="memoria_ram"
-                        value={formulario.memoria_ram}
-                        onChange={manejarCambio}
-                        placeholder="Ej. 16 GB"
-                      />
-                    </div>
+                    {/* SISTEMA OPERATIVO */}
+                    {(esComputadora || esTablet || esDispositivoMovil) && (
+                      <div className="campo-formulario">
+                        <label>Sistema operativo</label>
+                        <input
+                          name="sistema_operativo"
+                          value={formulario.sistema_operativo}
+                          onChange={manejarCambio}
+                          placeholder="Ej. Windows 11, macOS, Android"
+                        />
+                      </div>
+                    )}
 
-                    <div className="campo-formulario">
-                      <label>Almacenamiento</label>
-                      <input
-                        type="text"
-                        name="almacenamiento"
-                        value={formulario.almacenamiento}
-                        onChange={manejarCambio}
-                        placeholder="Ej. SSD 512 GB"
-                      />
-                    </div>
+                    {/* PROCESADOR */}
+                    {(esComputadora || esTablet) && (
+                      <div className="campo-formulario">
+                        <label>Procesador</label>
+                        <input
+                          name="procesador"
+                          value={formulario.procesador}
+                          onChange={manejarCambio}
+                          placeholder="Ej. Intel Core i5, AMD Ryzen, Apple M3"
+                        />
+                      </div>
+                    )}
 
-                    <div className="campo-formulario">
-                      <label>Dirección IP</label>
-                      <input
-                        type="text"
-                        name="direccion_ip"
-                        value={formulario.direccion_ip}
-                        onChange={manejarCambio}
-                        placeholder="Ej. 192.168.1.100"
-                      />
-                    </div>
+                    {/* MEMORIA RAM */}
+                    {(esComputadora || esTablet || esDispositivoMovil) && (
+                      <div className="campo-formulario">
+                        <label>Memoria RAM</label>
+                        <input
+                          name="memoria_ram"
+                          value={formulario.memoria_ram}
+                          onChange={manejarCambio}
+                          placeholder="Ej. 8 GB, 16 GB"
+                        />
+                      </div>
+                    )}
 
-                    <div className="campo-formulario">
-                      <label>Dirección MAC</label>
-                      <input
-                        type="text"
-                        name="direccion_mac"
-                        value={formulario.direccion_mac}
-                        onChange={manejarCambio}
-                        placeholder="Dirección MAC del equipo"
-                      />
-                    </div>
+                    {/* ALMACENAMIENTO */}
+                    {(esComputadora || esTablet || esDispositivoMovil || esAlmacenamiento) && (
+                      <div className="campo-formulario">
+                        <label>Almacenamiento / capacidad</label>
+                        <input
+                          name="almacenamiento"
+                          value={formulario.almacenamiento}
+                          onChange={manejarCambio}
+                          placeholder="Ej. SSD 512 GB, HDD 1 TB, 128 GB"
+                        />
+                      </div>
+                    )}
+
+                    {/* PANTALLAS */}
+                    {(esMonitor || esComputadora || esTablet || esDispositivoMovil || nombreCategoriaNormalizado.includes("proyector")) && (
+                      <>
+                        <div className="campo-formulario">
+                          <label>Tamaño de pantalla</label>
+                          <input
+                            name="tamano_pantalla"
+                            value={formulario.tamano_pantalla}
+                            onChange={manejarCambio}
+                            placeholder="Ej. 24 pulgadas"
+                          />
+                        </div>
+
+                        <div className="campo-formulario">
+                          <label>Resolución</label>
+                          <input
+                            name="resolucion"
+                            value={formulario.resolucion}
+                            onChange={manejarCambio}
+                            placeholder="Ej. 1920 x 1080, Full HD, 4K"
+                          />
+                        </div>
+                      </>
+                    )}
+
+                    {/* IMPRESORAS Y MULTIFUNCIONALES */}
+                    {(esImpresora || esEscaner) && (
+                      <>
+                        <div className="campo-formulario">
+                          <label>Consumible</label>
+                          <input
+                            name="consumible"
+                            value={formulario.consumible}
+                            onChange={manejarCambio}
+                            placeholder="Ej. Tóner, tinta, cinta"
+                          />
+                        </div>
+
+                        <div className="campo-formulario">
+                          <label>Tipo de impresión</label>
+                          <select
+                            name="tipo_impresion"
+                            value={formulario.tipo_impresion}
+                            onChange={manejarCambio}
+                          >
+                            <option value="">Selecciona una opción</option>
+                            <option value="Láser">Láser</option>
+                            <option value="Inyección de tinta">Inyección de tinta</option>
+                            <option value="Térmica">Térmica</option>
+                            <option value="Matriz de puntos">Matriz de puntos</option>
+                            <option value="Térmica directa">Térmica directa</option>
+                            <option value="Transferencia térmica">Transferencia térmica</option>
+                            <option value="No aplica">No aplica</option>
+                          </select>
+                        </div>
+
+                        <div className="campo-formulario">
+                          <label>Impresión a color</label>
+                          <select
+                            name="color"
+                            value={formulario.color}
+                            onChange={manejarCambio}
+                          >
+                            <option value="">Selecciona una opción</option>
+                            <option value="Color">Color</option>
+                            <option value="Blanco y negro">Blanco y negro</option>
+                            <option value="Monocromática">Monocromática</option>
+                          </select>
+                        </div>
+                      </>
+                    )}
+
+                    {/* LECTORES DE CÓDIGO */}
+                    {(esLectorCodigo || nombreCategoriaNormalizado.includes("receptor")) && (
+                      <>
+                        <div className="campo-formulario">
+                          <label>Tipo de lectura</label>
+                          <select
+                            name="tipo_lectura_codigo"
+                            value={formulario.tipo_lectura_codigo}
+                            onChange={manejarCambio}
+                          >
+                            <option value="">Selecciona una opción</option>
+                            <option value="1D">Código de barras 1D</option>
+                            <option value="2D">Código 2D / QR</option>
+                            <option value="1D y 2D">Código 1D y 2D</option>
+                            <option value="No aplica">No aplica</option>
+                          </select>
+                        </div>
+
+                        <div className="campo-formulario">
+                          <label>Tipo de conexión</label>
+                          <select
+                            name="tipo_conexion"
+                            value={formulario.tipo_conexion}
+                            onChange={manejarCambio}
+                          >
+                            <option value="">Selecciona una opción</option>
+                            <option value="USB">USB</option>
+                            <option value="Bluetooth">Bluetooth</option>
+                            <option value="Inalámbrica 2.4 GHz">Inalámbrica 2.4 GHz</option>
+                            <option value="Cable USB y Bluetooth">Cable USB y Bluetooth</option>
+                            <option value="Ethernet">Ethernet</option>
+                          </select>
+                        </div>
+                      </>
+                    )}
+
+                    {/* DISPOSITIVOS MÓVILES */}
+                    {esDispositivoMovil && (
+                      <>
+                        <div className="campo-formulario">
+                          <label>IMEI</label>
+                          <input
+                            name="imei"
+                            value={formulario.imei}
+                            onChange={manejarCambio}
+                            placeholder="Número IMEI"
+                          />
+                        </div>
+
+                        <div className="campo-formulario">
+                          <label>Número telefónico</label>
+                          <input
+                            name="numero_telefonico"
+                            value={formulario.numero_telefonico}
+                            onChange={manejarCambio}
+                            placeholder="Número de línea"
+                          />
+                        </div>
+
+                        <div className="campo-formulario">
+                          <label>Conectividad móvil</label>
+                          <select
+                            name="conectividad_movil"
+                            value={formulario.conectividad_movil}
+                            onChange={manejarCambio}
+                          >
+                            <option value="">Selecciona una opción</option>
+                            <option value="Wi-Fi">Wi-Fi</option>
+                            <option value="4G">4G</option>
+                            <option value="5G">5G</option>
+                            <option value="Wi-Fi y 4G">Wi-Fi y 4G</option>
+                            <option value="Wi-Fi y 5G">Wi-Fi y 5G</option>
+                          </select>
+                        </div>
+                      </>
+                    )}
+
+                    {/* EQUIPOS DE RED */}
+                    {esEquipoRed && (
+                      <>
+                        <div className="campo-formulario">
+                          <label>Tipo de dispositivo de red</label>
+                          <input
+                            name="tipo_dispositivo_red"
+                            value={formulario.tipo_dispositivo_red}
+                            onChange={manejarCambio}
+                            placeholder="Ej. Router, Switch, Access Point, Firewall"
+                          />
+                        </div>
+
+                        <div className="campo-formulario">
+                          <label>Número de puertos</label>
+                          <input
+                            type="number"
+                            min="0"
+                            name="numero_puertos"
+                            value={formulario.numero_puertos}
+                            onChange={manejarCambio}
+                            placeholder="Ej. 24"
+                          />
+                        </div>
+
+                        <div className="campo-formulario">
+                          <label>Velocidad de puertos</label>
+                          <input
+                            name="velocidad_puertos"
+                            value={formulario.velocidad_puertos}
+                            onChange={manejarCambio}
+                            placeholder="Ej. 1 Gbps, 10 Gbps"
+                          />
+                        </div>
+
+                        <div className="campo-formulario">
+                          <label>Tipo de conexión de red</label>
+                          <select
+                            name="tipo_conexion_red"
+                            value={formulario.tipo_conexion_red}
+                            onChange={manejarCambio}
+                          >
+                            <option value="">Selecciona una opción</option>
+                            <option value="Ethernet">Ethernet</option>
+                            <option value="Fibra óptica">Fibra óptica</option>
+                            <option value="Inalámbrica">Inalámbrica</option>
+                            <option value="Ethernet y fibra óptica">Ethernet y fibra óptica</option>
+                          </select>
+                        </div>
+
+                        <div className="campo-formulario">
+                          <label>Estándar Wi-Fi</label>
+                          <select
+                            name="estandar_wifi"
+                            value={formulario.estandar_wifi}
+                            onChange={manejarCambio}
+                          >
+                            <option value="">No aplica / Selecciona</option>
+                            <option value="Wi-Fi 4">Wi-Fi 4</option>
+                            <option value="Wi-Fi 5">Wi-Fi 5</option>
+                            <option value="Wi-Fi 6">Wi-Fi 6</option>
+                            <option value="Wi-Fi 6E">Wi-Fi 6E</option>
+                            <option value="Wi-Fi 7">Wi-Fi 7</option>
+                          </select>
+                        </div>
+
+                        <div className="campo-formulario">
+                          <label>Firmware</label>
+                          <input
+                            name="firmware"
+                            value={formulario.firmware}
+                            onChange={manejarCambio}
+                            placeholder="Versión de firmware"
+                          />
+                        </div>
+                      </>
+                    )}
+
+                    {/* DIRECCIONES DE RED */}
+                    {permiteDireccionRed && (
+                      <>
+                        <div className="campo-formulario">
+                          <label>Dirección IP</label>
+                          <input
+                            name="direccion_ip"
+                            value={formulario.direccion_ip}
+                            onChange={manejarCambio}
+                            placeholder="Ej. 192.168.1.100"
+                            maxLength={45}
+                          />
+                        </div>
+
+                        <div className="campo-formulario">
+                          <label>Dirección MAC</label>
+                          <input
+                            name="direccion_mac"
+                            value={formulario.direccion_mac}
+                            onChange={manejarCambio}
+                            placeholder="Ej. 00:1A:2B:3C:4D:5E"
+                            maxLength={17}
+                          />
+                        </div>
+                      </>
+                    )}
+
+                    {/* PERIFÉRICOS Y ACCESORIOS */}
+                    {(esPeriferico || esEnergia || esAlmacenamiento || (!esComputadora && !esTablet && !esDispositivoMovil && !esEquipoRed && !esImpresora && !esEscaner && !esMonitor && !esLectorCodigo)) && (
+                      <>
+                        <div className="campo-formulario">
+                          <label>Tipo de conexión</label>
+                          <select
+                            name="tipo_conexion"
+                            value={formulario.tipo_conexion}
+                            onChange={manejarCambio}
+                          >
+                            <option value="">Selecciona una opción</option>
+                            <option value="USB">USB</option>
+                            <option value="USB-C">USB-C</option>
+                            <option value="HDMI">HDMI</option>
+                            <option value="DisplayPort">DisplayPort</option>
+                            <option value="Bluetooth">Bluetooth</option>
+                            <option value="Inalámbrica">Inalámbrica</option>
+                            <option value="Ethernet">Ethernet</option>
+                            <option value="SATA">SATA</option>
+                            <option value="PCI Express">PCI Express</option>
+                            <option value="No aplica">No aplica</option>
+                          </select>
+                        </div>
+
+                        <div className="campo-formulario">
+                          <label>Características / tipo de componente</label>
+                          <input
+                            name="tipo_equipo"
+                            value={formulario.tipo_equipo}
+                            onChange={manejarCambio}
+                            placeholder="Describe el tipo o característica del equipo"
+                          />
+                        </div>
+                      </>
+                    )}
+
                   </div>
                 </div>
               )}
-
-              {/* IMPRESORAS */}
-              {esImpresora && (
-                <div className="formulario-seccion">
-                  <h3>Características de la impresora</h3>
-
-                  <div className="formulario-grid">
-                    <div className="campo-formulario">
-                      <label>Dirección IP</label>
-                      <input
-                        type="text"
-                        name="direccion_ip"
-                        value={formulario.direccion_ip}
-                        onChange={manejarCambio}
-                        placeholder="Ej. 192.168.1.100"
-                      />
-                    </div>
-
-                    <div className="campo-formulario">
-                      <label>Consumible</label>
-                      <input
-                        type="text"
-                        name="consumible"
-                        value={formulario.consumible}
-                        onChange={manejarCambio}
-                        placeholder="Ej. Tóner HP 58A"
-                      />
-                    </div>
-
-                    <div className="campo-formulario">
-                      <label>Tipo de impresión</label>
-                      <select
-                        name="tipo_impresion"
-                        value={formulario.tipo_impresion}
-                        onChange={manejarCambio}
-                      >
-                        <option value="">Selecciona una opción</option>
-                        <option value="Láser">Láser</option>
-                        <option value="Inyección de tinta">
-                          Inyección de tinta
-                        </option>
-                        <option value="Térmica">Térmica</option>
-                        <option value="Matriz de puntos">
-                          Matriz de puntos
-                        </option>
-                      </select>
-                    </div>
-
-                    <div className="campo-formulario">
-                      <label>Color de impresión</label>
-                      <select
-                        name="color"
-                        value={formulario.color}
-                        onChange={manejarCambio}
-                      >
-                        <option value="">Selecciona una opción</option>
-                        <option value="Color">Color</option>
-                        <option value="Blanco y negro">
-                          Blanco y negro
-                        </option>
-                      </select>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* MONITORES */}
-              {esMonitor && (
-                <div className="formulario-seccion">
-                  <h3>Características del monitor</h3>
-
-                  <div className="formulario-grid">
-                    <div className="campo-formulario">
-                      <label>Tamaño de pantalla</label>
-                      <input
-                        type="text"
-                        name="tamano_pantalla"
-                        value={formulario.tamano_pantalla}
-                        onChange={manejarCambio}
-                        placeholder="Ej. 24 pulgadas"
-                      />
-                    </div>
-
-                    <div className="campo-formulario">
-                      <label>Resolución</label>
-                      <input
-                        type="text"
-                        name="resolucion"
-                        value={formulario.resolucion}
-                        onChange={manejarCambio}
-                        placeholder="Ej. 1920 x 1080"
-                      />
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* LECTORES DE CÓDIGO DE BARRAS */}
-              {esLectorCodigo && (
-                <div className="formulario-seccion">
-                  <h3>Características del lector de código de barras</h3>
-
-                  <div className="formulario-grid">
-                    <div className="campo-formulario">
-                      <label>Tipo de lectura</label>
-                      <select
-                        name="tipo_lectura_codigo"
-                        value={formulario.tipo_lectura_codigo}
-                        onChange={manejarCambio}
-                      >
-                        <option value="">Selecciona una opción</option>
-                        <option value="1D">Código de barras 1D</option>
-                        <option value="2D">Código 2D / QR</option>
-                        <option value="1D y 2D">Código 1D y 2D</option>
-                      </select>
-                    </div>
-
-                    <div className="campo-formulario">
-                      <label>Tipo de conexión</label>
-                      <select
-                        name="tipo_conexion"
-                        value={formulario.tipo_conexion}
-                        onChange={manejarCambio}
-                      >
-                        <option value="">Selecciona una opción</option>
-                        <option value="Bluetooth">Bluetooth</option>
-                        <option value="USB">USB</option>
-                        <option value="Receptor inalámbrico 2.4 GHz">
-                          Receptor inalámbrico 2.4 GHz
-                        </option>
-                        <option value="Cable USB y Bluetooth">
-                          Cable USB y Bluetooth
-                        </option>
-                      </select>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* DISPOSITIVOS MÓVILES */}
-              {esDispositivoMovil && (
-                <div className="formulario-seccion">
-                  <h3>Características del dispositivo móvil</h3>
-
-                  <div className="formulario-grid">
-                    <div className="campo-formulario">
-                      <label>Sistema operativo</label>
-                      <input
-                        type="text"
-                        name="sistema_operativo"
-                        value={formulario.sistema_operativo}
-                        onChange={manejarCambio}
-                        placeholder="Ej. Android 15 o iOS 18"
-                      />
-                    </div>
-
-                    <div className="campo-formulario">
-                      <label>Memoria RAM</label>
-                      <input
-                        type="text"
-                        name="memoria_ram"
-                        value={formulario.memoria_ram}
-                        onChange={manejarCambio}
-                        placeholder="Ej. 8 GB"
-                      />
-                    </div>
-
-                    <div className="campo-formulario">
-                      <label>Almacenamiento</label>
-                      <input
-                        type="text"
-                        name="almacenamiento"
-                        value={formulario.almacenamiento}
-                        onChange={manejarCambio}
-                        placeholder="Ej. 128 GB"
-                      />
-                    </div>
-
-                    <div className="campo-formulario">
-                      <label>IMEI</label>
-                      <input
-                        type="text"
-                        name="imei"
-                        value={formulario.imei}
-                        onChange={manejarCambio}
-                        placeholder="Número IMEI del dispositivo"
-                      />
-                    </div>
-
-                    <div className="campo-formulario">
-                      <label>Número telefónico</label>
-                      <input
-                        type="tel"
-                        name="numero_telefonico"
-                        value={formulario.numero_telefonico}
-                        onChange={manejarCambio}
-                        placeholder="Número de la línea asignada"
-                      />
-                    </div>
-
-                    <div className="campo-formulario">
-                      <label>Conectividad móvil</label>
-                      <select
-                        name="conectividad_movil"
-                        value={formulario.conectividad_movil}
-                        onChange={manejarCambio}
-                      >
-                        <option value="">Selecciona una opción</option>
-                        <option value="Wi-Fi">Wi-Fi</option>
-                        <option value="4G">4G</option>
-                        <option value="5G">5G</option>
-                        <option value="Wi-Fi y 4G">Wi-Fi y 4G</option>
-                        <option value="Wi-Fi y 5G">Wi-Fi y 5G</option>
-                      </select>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* EQUIPOS DE RED */}
-              {esEquipoRed && (
-                <div className="formulario-seccion">
-                  <h3>Características técnicas del equipo de red</h3>
-
-                  <div className="formulario-grid">
-                    <div className="campo-formulario">
-                      <label>Tipo de dispositivo</label>
-                      <select
-                        name="tipo_dispositivo_red"
-                        value={formulario.tipo_dispositivo_red}
-                        onChange={manejarCambio}
-                      >
-                        <option value="">Selecciona una opción</option>
-                        <option value="Switch">Switch</option>
-                        <option value="Router">Router</option>
-                        <option value="Access Point">Access Point</option>
-                        <option value="Firewall">Firewall</option>
-                        <option value="Convertidor de medios">
-                          Convertidor de medios
-                        </option>
-                        <option value="Otro">Otro</option>
-                      </select>
-                    </div>
-
-                    <div className="campo-formulario">
-                      <label>Dirección IP</label>
-                      <input
-                        type="text"
-                        name="direccion_ip"
-                        value={formulario.direccion_ip}
-                        onChange={manejarCambio}
-                        placeholder="Ej. 192.168.1.10"
-                      />
-                    </div>
-
-                    <div className="campo-formulario">
-                      <label>Dirección MAC</label>
-                      <input
-                        type="text"
-                        name="direccion_mac"
-                        value={formulario.direccion_mac}
-                        onChange={manejarCambio}
-                        placeholder="Ej. 00:1A:2B:3C:4D:5E"
-                      />
-                    </div>
-
-                    <div className="campo-formulario">
-                      <label>Número de puertos</label>
-                      <input
-                        type="number"
-                        name="numero_puertos"
-                        value={formulario.numero_puertos}
-                        onChange={manejarCambio}
-                        min="0"
-                        placeholder="Ej. 24"
-                      />
-                    </div>
-
-                    <div className="campo-formulario">
-                      <label>Velocidad de puertos</label>
-                      <input
-                        type="text"
-                        name="velocidad_puertos"
-                        value={formulario.velocidad_puertos}
-                        onChange={manejarCambio}
-                        placeholder="Ej. 1 Gbps"
-                      />
-                    </div>
-
-                    <div className="campo-formulario">
-                      <label>Tipo de conexión</label>
-                      <select
-                        name="tipo_conexion_red"
-                        value={formulario.tipo_conexion_red}
-                        onChange={manejarCambio}
-                      >
-                        <option value="">Selecciona una opción</option>
-                        <option value="Ethernet">Ethernet</option>
-                        <option value="Fibra óptica">Fibra óptica</option>
-                        <option value="Inalámbrica">Inalámbrica</option>
-                        <option value="Ethernet y fibra óptica">
-                          Ethernet y fibra óptica
-                        </option>
-                      </select>
-                    </div>
-
-                    <div className="campo-formulario">
-                      <label>Estándar Wi-Fi</label>
-                      <select
-                        name="estandar_wifi"
-                        value={formulario.estandar_wifi}
-                        onChange={manejarCambio}
-                      >
-                        <option value="">No aplica / Selecciona</option>
-                        <option value="Wi-Fi 4">Wi-Fi 4</option>
-                        <option value="Wi-Fi 5">Wi-Fi 5</option>
-                        <option value="Wi-Fi 6">Wi-Fi 6</option>
-                        <option value="Wi-Fi 6E">Wi-Fi 6E</option>
-                        <option value="Wi-Fi 7">Wi-Fi 7</option>
-                      </select>
-                    </div>
-
-                    <div className="campo-formulario">
-                      <label>Firmware</label>
-                      <input
-                        type="text"
-                        name="firmware"
-                        value={formulario.firmware}
-                        onChange={manejarCambio}
-                        placeholder="Ej. Versión 2.1.0"
-                      />
-                    </div>
-                  </div>
-                </div>
-              )}
-
               {/* SOFTWARE Y LICENCIAMIENTO */}
               {esSoftware && (
                 <div className="formulario-seccion">
