@@ -61,9 +61,9 @@ export const eliminarInstalacion = (id) =>
     "No se pudo eliminar la instalación."
   );
 
-// ======================================================
+
 // CONFIGURACIÓN DE RED
-// ======================================================
+
 
 export const obtenerConfiguracionesRed = () =>
   solicitar(
@@ -110,9 +110,9 @@ export const eliminarConfiguracionRed = (id) =>
     "No se pudo eliminar la configuración de red."
   );
 
-// ======================================================
+
 // USUARIOS
-// ======================================================
+
 
 export const obtenerUsuarios = () =>
   solicitar(
@@ -140,10 +140,14 @@ export const actualizarUsuario = (id, data) =>
     },
     "No se pudo actualizar el usuario."
   );
+  export const eliminarUsuario = (id) =>
+  solicitar(`/usuarios/${id}`, {
+    method: "DELETE",
+  }, "No se pudo dar de baja el usuario.");
 
-// ======================================================
+
 // AUDITORÍA
-// ======================================================
+
 
 export const obtenerAuditoria = () =>
   solicitar(
@@ -152,9 +156,9 @@ export const obtenerAuditoria = () =>
     "No se pudo consultar la auditoría."
   );
 
-// ======================================================
+
 // REPORTES
-// ======================================================
+
 
 export const obtenerResumenReportes = () =>
   solicitar(
@@ -170,9 +174,9 @@ export const obtenerActivosPorEstado = () =>
     "No se pudo consultar el reporte de activos."
   );
 
-// ======================================================
+
 // UBICACIONES
-// ======================================================
+
 
 export const obtenerUbicacionesGestion = () =>
   solicitar(
@@ -211,9 +215,9 @@ export const cambiarEstadoUbicacion = (id, habilitado) =>
     "No se pudo cambiar el estado de la ubicación."
   );
 
-// ======================================================
+
 // COLABORADORES
-// ======================================================
+
 
 export const crearColaborador = (data) =>
   solicitar(
@@ -235,9 +239,9 @@ export const actualizarColaborador = (id, data) =>
     "No se pudo actualizar el colaborador."
   );
 
-// ======================================================
+
 // INVENTARIO DE SOFTWARE Y LICENCIAS
-// ======================================================
+
 
 export const obtenerLicenciasSoftware = () =>
   solicitar(
@@ -263,9 +267,9 @@ export const obtenerClaveLicencia = (id) =>
     "No se pudo consultar la clave de licencia."
   );
 
-// ======================================================
+
 // ADMINISTRACIÓN E HISTORIAL DE LICENCIAS
-// ======================================================
+
 
 // Editar información de una licencia.
 export const actualizarLicenciaSoftware = (id, data) =>

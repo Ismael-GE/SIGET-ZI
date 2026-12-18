@@ -115,6 +115,7 @@ function validarClasificacionTecnica(valor) {
     return valor === undefined || typeof valor === "boolean";
 }
 
+
 async function validarPermisosExistentes(request, permisos) {
     for (const permiso of permisos) {
         const resultado = await request
@@ -124,7 +125,7 @@ async function validarPermisosExistentes(request, permisos) {
                 permiso.id_permiso
             )
             .query(`
-                SELECT id_permiso
+                SELECT id_permiso, codigo
                 FROM dbo.SIS_PERMISO
                 WHERE id_permiso = @id_permiso_${permiso.id_permiso}
                     AND habilitado = 1;
@@ -135,8 +136,20 @@ async function validarPermisosExistentes(request, permisos) {
                 `El permiso ${permiso.id_permiso} no existe o está deshabilitado.`
             );
         }
+
+        const codigo = resultado.recordset[0].codigo || "";
+
+        if (
+            codigo.toUpperCase().endsWith("_ELIMINAR") &&
+            permiso.autorizado === true
+        ) {
+            throw new Error(
+                `El permiso ${codigo} no puede asignarse a ningún rol.`
+            );
+        }
     }
 }
+
 
 async function guardarPermisos(transaction, idRol, permisos) {
     for (const permiso of permisos) {

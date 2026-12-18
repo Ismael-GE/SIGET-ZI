@@ -1,3 +1,4 @@
+
 const express = require("express");
 const cors = require("cors");
 require("dotenv").config();
@@ -12,19 +13,26 @@ const app = express();
 
 app.disable("x-powered-by");
 
+// ORÍGENES AUTORIZADOS
+const origenesPermitidos = process.env.FRONTEND_ORIGIN
+  ? process.env.FRONTEND_ORIGIN.split(",").map((origen) => origen.trim()).filter(Boolean)
+  : [
+      "http://localhost:5173",
+      "http://localhost:5174",
+      "http://localhost:5175",
+    ];
+
 app.use(
   cors({
-    origin: process.env.FRONTEND_ORIGIN
-      ? process.env.FRONTEND_ORIGIN.split(",").map((v) => v.trim())
-      : true,
+    origin: origenesPermitidos,
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
   })
 );
 
 app.use(express.json({ limit: "1mb" }));
 
-
 // RUTAS PÚBLICAS
-
 
 app.get("/", (_req, res) => {
   res.json({
@@ -33,7 +41,7 @@ app.get("/", (_req, res) => {
   });
 });
 
-// Diagnóstico público de la API y conexión con SQL Server.
+// DIAGNÓSTICO DE LA API Y SQL SERVER
 app.get("/api/health", async (_req, res) => {
   try {
     const pool = await connectDB();
@@ -50,26 +58,20 @@ app.get("/api/health", async (_req, res) => {
       ...result.recordset[0],
     });
   } catch (error) {
+    console.error("Error en diagnóstico de SQL Server:", error.message);
+
     return res.status(503).json({
       api: "activa",
       sql_server: "no_conectado",
-      mensaje: error.message,
+      mensaje: "No fue posible establecer conexión con la base de datos.",
     });
   }
 });
 
-
 // AUTENTICACIÓN
-
-
-// Las rutas de autenticación mantienen su propio manejo
-// de registros para no duplicar eventos de inicio de sesión.
 app.use("/api/auth", require("./routes/auth.routes"));
 
-
 // REGISTRO GENERAL DE AUDITORÍA
-
-
 async function guardarRegistroAuditoria(req, res) {
   try {
     const pool = await connectDB();
@@ -152,10 +154,7 @@ async function guardarRegistroAuditoria(req, res) {
   }
 }
 
-
 // MIDDLEWARE DE AUDITORÍA, AUTENTICACIÓN Y PERMISOS
-
-
 app.use(
   "/api",
   (req, res, next) => {
@@ -170,8 +169,6 @@ app.use(
       const esModificacion = metodosModificacion.includes(req.method);
       const fueRechazada = res.statusCode >= 400;
 
-      // Registrar todas las modificaciones y los accesos rechazados.
-      // Las consultas GET correctas no generan registros innecesarios.
       if (esModificacion || fueRechazada) {
         guardarRegistroAuditoria(req, res);
       }
@@ -183,9 +180,7 @@ app.use(
   requirePermission
 );
 
-
 // RUTAS DE LA API
-
 app.use("/api/tablas", require("./routes/tablas.routes"));
 app.use("/api/software", require("./routes/software.routes"));
 app.use("/api/activos", require("./routes/activos.routes"));
@@ -205,7 +200,6 @@ app.use(
   require("./routes/instalacionesSoftware.routes")
 );
 
-
 app.use("/api/red", require("./routes/red.routes"));
 app.use("/api/colaboradores", require("./routes/colaboradores.routes"));
 app.use("/api/ubicaciones", require("./routes/ubicaciones.routes"));
@@ -213,37 +207,44 @@ app.use("/api/usuarios", require("./routes/usuarios.routes"));
 app.use("/api/auditoria", require("./routes/auditoria.routes"));
 app.use("/api/reportes", require("./routes/reportes.routes"));
 
+// RUTA NO ENCONTRADA
+app.use("/api", (_req, res) => {
+  res.status(404).json({
+    mensaje: "La ruta solicitada no existe.",
+  });
+});
 
 // MANEJO GENERAL DE ERRORES
-
-
 app.use((err, _req, res, _next) => {
   console.error("Error no controlado:", err);
+
+  if (res.headersSent) {
+    return;
+  }
 
   res.status(500).json({
     mensaje: "Error interno del servidor.",
   });
 });
 
-
 // INICIO DEL SERVIDOR
-
-
 const PORT = Number(process.env.PORT || 3000);
 
-app.listen(PORT, () => {
-  console.log(`SIGET-ZI API escuchando en http://localhost:${PORT}`);
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`SIGET-ZI API escuchando en http://localhost:${PORT}`);
 
-  connectDB()
-    .then(() => {
-      console.log("Conexión inicial con SQL Server establecida.");
-    })
-    .catch((error) => {
-      console.error(
-        "SQL Server todavía no está disponible:",
-        error.message
-      );
-    });
-});
+    connectDB()
+      .then(() => {
+        console.log("Conexión inicial con SQL Server establecida.");
+      })
+      .catch((error) => {
+        console.error(
+          "SQL Server todavía no está disponible:",
+          error.message
+        );
+      });
+  });
+}
 
 module.exports = app;

@@ -9,7 +9,6 @@ import {
 import "./Roles.css";
 
 // Catálogo de módulos disponibles en SIGET-ZI.
-// Configuración se retiró de la interfaz.
 const modulos = [
   "Inventario",
   "Componentes",
@@ -32,9 +31,9 @@ const modulos = [
   "Configuración de red",
 ];
 
-const acciones = ["Consultar", "Registrar", "Editar", "Eliminar"];
+// Los roles no podrán recibir permisos de eliminación.
+const acciones = ["Consultar", "Registrar", "Editar"];
 
-// Normalizar textos para comparar módulos y nombres.
 const normalizarTexto = (texto) =>
   String(texto || "")
     .normalize("NFD")
@@ -42,15 +41,12 @@ const normalizarTexto = (texto) =>
     .trim()
     .toLowerCase();
 
-// Interpretar correctamente valores BIT de SQL Server.
 const esValorActivo = (valor) =>
   valor === true ||
   valor === 1 ||
   valor === "1" ||
   String(valor).toLowerCase() === "true";
 
-// Identificar el rol Administrador independientemente de espacios
-// o de la propiedad protegido recibida desde Home.
 const rolEsProtegido = (rol) =>
   Boolean(
     rol &&
@@ -60,14 +56,12 @@ const rolEsProtegido = (rol) =>
     )
   );
 
-// Crear permisos vacíos.
 const crearPermisosVacios = () =>
   modulos.reduce((resultado, modulo) => {
     resultado[modulo] = [];
     return resultado;
   }, {});
 
-// Normalizar permisos recibidos.
 const normalizarPermisos = (permisos = {}) => {
   const resultado = crearPermisosVacios();
 
@@ -127,19 +121,15 @@ function Roles({
     };
   }, []);
 
-  // Identificar rol seleccionado.
   const rolActual = roles.find(
     (rol) => String(rol.id) === String(rolSeleccionado)
   );
 
-  // Protección del Administrador.
   const esProtegido = rolEsProtegido(rolActual);
 
-  // Identificar el rol Administrador.
   const esRolAdministrador = (rol) =>
     normalizarTexto(rol?.nombre) === "administrador";
 
-  // Estado de los roles.
   const rolHabilitado = (rol) => {
     if (!rol) return false;
 
@@ -153,9 +143,19 @@ function Roles({
     );
   };
 
-  // Convertir permisos seleccionados a registros para SQL Server.
+  // Preparar permisos para SQL Server.
+  // Los permisos de eliminación siempre se envían como no autorizados.
   const prepararPermisosSQL = (permisosSeleccionados) => {
     return catalogoPermisos.map((permiso) => {
+      const codigo = String(permiso.codigo || "").toUpperCase();
+
+      if (codigo.endsWith("_ELIMINAR")) {
+        return {
+          id_permiso: permiso.id_permiso,
+          autorizado: false,
+        };
+      }
+
       const moduloUI = modulos.find(
         (modulo) =>
           normalizarTexto(modulo) ===
@@ -200,7 +200,7 @@ function Roles({
 
   // Cambiar permiso individual.
   const cambiarPermiso = (modulo, accion, marcado) => {
-    if (esProtegido) return;
+    if (esProtegido || !acciones.includes(accion)) return;
 
     setPermisos((permisosActuales) => {
       const permisosModulo = permisosActuales[modulo] || [];
@@ -218,7 +218,7 @@ function Roles({
     });
   };
 
-  // Seleccionar todos los permisos de un módulo.
+  // Seleccionar todos los permisos permitidos de un módulo.
   const cambiarTodosLosPermisos = (modulo, marcado) => {
     if (esProtegido) return;
 
@@ -226,7 +226,10 @@ function Roles({
       .filter(
         (permiso) =>
           normalizarTexto(permiso.modulo) ===
-          normalizarTexto(modulo)
+          normalizarTexto(modulo) &&
+          !String(permiso.codigo || "")
+            .toUpperCase()
+            .endsWith("_ELIMINAR")
       )
       .map((permiso) => permiso.nombre)
       .filter((accion) => acciones.includes(accion));
@@ -431,7 +434,6 @@ function Roles({
     }
   };
 
-  // Filtrar roles.
   const rolesFiltrados = roles.filter((rol) =>
     String(rol.nombre || "")
       .toLowerCase()
@@ -471,7 +473,6 @@ function Roles({
       </div>
 
       <div className="roles-contenido">
-        {/* LISTADO DE ROLES */}
         <section className="roles-listado">
           <div className="roles-listado-encabezado">
             <div>
@@ -567,7 +568,6 @@ function Roles({
           </div>
         </section>
 
-        {/* EDITOR DEL ROL */}
         <section className="roles-editor">
           <div className="roles-editor-encabezado">
             <div>
@@ -659,6 +659,7 @@ function Roles({
               <h3>Permisos por módulo</h3>
               <p>
                 Marca las acciones que podrá realizar este rol.
+                La eliminación de registros no se asigna desde los roles.
               </p>
             </div>
           </div>
@@ -678,7 +679,10 @@ function Roles({
                 .filter(
                   (permiso) =>
                     normalizarTexto(permiso.modulo) ===
-                    normalizarTexto(modulo)
+                    normalizarTexto(modulo) &&
+                    !String(permiso.codigo || "")
+                      .toUpperCase()
+                      .endsWith("_ELIMINAR")
                 )
                 .map((permiso) => permiso.nombre)
                 .filter((accion) => acciones.includes(accion));

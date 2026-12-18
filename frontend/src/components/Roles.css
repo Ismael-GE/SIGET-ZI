@@ -449,9 +449,9 @@
 
 .roles-permisos-titulos,
 .roles-permiso-fila {
-  min-width: 610px;
+  min-width: 520px;
   display: grid;
-  grid-template-columns: minmax(155px, 1.7fr) repeat(4, minmax(75px, 1fr));
+  grid-template-columns: minmax(155px, 1.7fr) repeat(3, minmax(75px, 1fr));
   align-items: center;
 }
 

@@ -872,6 +872,7 @@ const puedeConsultar = (modulo) => {
             roles={roles}
             setRoles={setRoles}
             colaboradores={colaboradores}
+            usuarioActual={usuario}
           />
         ) : vista === "roles" ? (
           <Roles
