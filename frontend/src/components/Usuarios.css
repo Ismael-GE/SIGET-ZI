@@ -598,3 +598,445 @@
     flex-direction: column;
   }
 }
+
+/* BOTÓN DE HISTORIAL */
+
+.usuarios-btn-historial {
+  padding: 8px 12px;
+  color: #70e0ee;
+  background: rgba(29, 151, 177, 0.13);
+  border: 1px solid rgba(53, 189, 229, 0.3);
+  border-radius: 7px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 750;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.usuarios-btn-historial:hover:not(:disabled) {
+  color: #ffffff;
+  background: rgba(29, 151, 177, 0.3);
+  border-color: rgba(53, 189, 229, 0.6);
+}
+
+/* MODAL DEL EXPEDIENTE */
+
+.usuarios-modal-historial {
+  width: min(1050px, 100%);
+}
+
+.usuarios-historial-contenido {
+  min-height: 0;
+  padding: 22px 26px;
+  overflow-y: auto;
+  scrollbar-color: #326b91 #102238;
+  scrollbar-width: thin;
+}
+
+.usuarios-historial-mensaje,
+.usuarios-historial-vacio {
+  padding: 14px;
+  color: #91a9c1;
+  background: rgba(19, 53, 77, 0.4);
+  border: 1px solid rgba(76, 133, 179, 0.2);
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.usuarios-historial-seccion {
+  margin-bottom: 24px;
+}
+
+.usuarios-historial-seccion:last-child {
+  margin-bottom: 0;
+}
+
+.usuarios-historial-seccion h4 {
+  margin: 0 0 13px;
+  padding-bottom: 10px;
+  color: #8bdcf0;
+  border-bottom: 1px solid rgba(76, 133, 179, 0.25);
+  font-size: 14px;
+  font-weight: 750;
+}
+
+/* DATOS DEL TÉCNICO */
+
+.usuarios-historial-datos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.usuarios-historial-datos > div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  padding: 13px;
+  background: rgba(19, 53, 77, 0.4);
+  border: 1px solid rgba(76, 133, 179, 0.2);
+  border-radius: 8px;
+}
+
+.usuarios-historial-datos span {
+  color: #91a9c1;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.usuarios-historial-datos strong {
+  overflow-wrap: anywhere;
+  color: #e0edf8;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+/* TABLAS DEL EXPEDIENTE */
+
+.usuarios-historial-tabla-contenedor {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid rgba(76, 133, 179, 0.2);
+  border-radius: 8px;
+}
+
+.usuarios-historial-tabla {
+  width: 100%;
+  min-width: 650px;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.usuarios-historial-tabla th,
+.usuarios-historial-tabla td {
+  padding: 12px;
+  border-bottom: 1px solid rgba(76, 133, 179, 0.17);
+  font-size: 11px;
+  vertical-align: top;
+}
+
+.usuarios-historial-tabla th {
+  color: #8bdcf0;
+  background: #1b3853;
+  font-size: 10px;
+  text-transform: uppercase;
+}
+
+.usuarios-historial-tabla td {
+  color: #cbdced;
+  line-height: 1.5;
+}
+
+/* ACTIVIDADES DEL EXPEDIENTE */
+
+.usuarios-historial-actividades {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.usuarios-historial-actividad {
+  padding: 15px;
+  background: rgba(19, 53, 77, 0.4);
+  border: 1px solid rgba(76, 133, 179, 0.22);
+  border-left: 3px solid #35bde5;
+  border-radius: 8px;
+}
+
+.usuarios-historial-actividad-cabecera {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.usuarios-historial-actividad-cabecera strong {
+  color: #e5f3ff;
+  font-size: 12px;
+}
+
+.usuarios-historial-actividad-cabecera span {
+  color: #91a9c1;
+  font-size: 10px;
+  text-align: right;
+}
+
+.usuarios-historial-etiquetas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 10px;
+}
+
+.usuarios-historial-etiquetas span {
+  padding: 4px 8px;
+  color: #8bdcf0;
+  background: rgba(53, 189, 229, 0.1);
+  border: 1px solid rgba(53, 189, 229, 0.2);
+  border-radius: 20px;
+  font-size: 10px;
+}
+
+.usuarios-historial-actividad p {
+  margin: 11px 0;
+  color: #cbdced;
+  font-size: 12px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.usuarios-historial-actividad small {
+  color: #819bb5;
+  font-size: 10px;
+  overflow-wrap: anywhere;
+}
+
+/* RESPONSIVO DEL EXPEDIENTE */
+
+@media (max-width: 700px) {
+  .usuarios-historial-contenido {
+    padding: 18px;
+  }
+
+  .usuarios-historial-datos {
+    grid-template-columns: 1fr;
+  }
+
+  .usuarios-historial-actividad-cabecera {
+    flex-direction: column;
+  }
+
+  .usuarios-historial-actividad-cabecera span {
+    text-align: left;
+  }
+}
+
+/* BOTÓN DE HISTORIAL */
+
+.usuarios-btn-historial {
+  padding: 8px 12px;
+  color: #65d8ee;
+  background: rgba(28, 143, 169, 0.13);
+  border: 1px solid rgba(65, 204, 225, 0.3);
+  border-radius: 7px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 750;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.usuarios-btn-historial:hover {
+  color: #ffffff;
+  background: rgba(28, 143, 169, 0.3);
+  border-color: rgba(65, 204, 225, 0.55);
+}
+
+/* MODAL DEL EXPEDIENTE */
+
+.usuarios-historial-modal {
+  display: flex;
+  flex-direction: column;
+  width: min(1050px, 100%);
+  max-height: 92vh;
+  overflow: hidden;
+  background: #102238;
+  border: 1px solid rgba(87, 145, 190, 0.35);
+  border-radius: 15px;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.45);
+}
+
+.usuarios-historial-contenido {
+  min-height: 0;
+  padding: 22px 26px;
+  overflow-y: auto;
+  scrollbar-color: #326b91 #102238;
+  scrollbar-width: thin;
+}
+
+.usuarios-historial-mensaje {
+  padding: 25px;
+  color: #8bdcf0;
+  text-align: center;
+  font-size: 13px;
+}
+
+/* SECCIONES DEL EXPEDIENTE */
+
+.usuarios-historial-seccion {
+  margin-bottom: 24px;
+}
+
+.usuarios-historial-seccion:last-child {
+  margin-bottom: 0;
+}
+
+.usuarios-historial-seccion h4 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 14px;
+  padding-bottom: 10px;
+  color: #8bdcf0;
+  border-bottom: 1px solid rgba(76, 133, 179, 0.25);
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.usuarios-historial-contador {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 23px;
+  height: 23px;
+  padding: 0 7px;
+  color: #8bdcf0;
+  background: rgba(53, 189, 229, 0.13);
+  border: 1px solid rgba(53, 189, 229, 0.25);
+  border-radius: 20px;
+  font-size: 10px;
+}
+
+/* DATOS GENERALES */
+
+.usuarios-historial-datos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.usuarios-historial-datos > div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  padding: 13px;
+  background: rgba(19, 53, 77, 0.48);
+  border: 1px solid rgba(76, 133, 179, 0.2);
+  border-radius: 8px;
+}
+
+.usuarios-historial-datos span {
+  color: #91a9c1;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.usuarios-historial-datos strong {
+  overflow-wrap: anywhere;
+  color: #e0edf8;
+  font-size: 12px;
+}
+
+/* REGISTROS HISTÓRICOS */
+
+.usuarios-historial-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.usuarios-historial-registro {
+  padding: 15px;
+  background: rgba(19, 53, 77, 0.42);
+  border: 1px solid rgba(76, 133, 179, 0.2);
+  border-radius: 9px;
+}
+
+.usuarios-historial-registro-cabecera {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.usuarios-historial-registro-cabecera strong {
+  color: #dceeff;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.usuarios-historial-registro-cabecera span {
+  flex-shrink: 0;
+  padding: 4px 8px;
+  color: #75dcb9;
+  background: rgba(22, 163, 112, 0.13);
+  border: 1px solid rgba(52, 211, 153, 0.2);
+  border-radius: 20px;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.usuarios-historial-registro p {
+  margin: 8px 0 0;
+  color: #a9bfd4;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.usuarios-historial-metadatos,
+.usuarios-historial-referencia {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 9px;
+  color: #86a5c0;
+  font-size: 10px;
+}
+
+.usuarios-historial-detalle {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.usuarios-historial-referencia {
+  padding-top: 9px;
+  border-top: 1px solid rgba(76, 133, 179, 0.15);
+}
+
+.usuarios-historial-nota {
+  margin: 0 0 12px;
+  color: #91a9c1;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.usuarios-historial-vacio {
+  padding: 17px;
+  color: #91a9c1;
+  background: rgba(19, 53, 77, 0.3);
+  border: 1px dashed rgba(76, 133, 179, 0.3);
+  border-radius: 8px;
+  font-size: 11px;
+  text-align: center;
+}
+
+/* RESPONSIVO DEL EXPEDIENTE */
+
+@media (max-width: 700px) {
+  .usuarios-historial-modal {
+    max-height: 95vh;
+  }
+
+  .usuarios-historial-contenido {
+    padding: 18px;
+  }
+
+  .usuarios-historial-datos {
+    grid-template-columns: 1fr;
+  }
+
+  .usuarios-historial-registro-cabecera {
+    flex-direction: column;
+  }
+
+  .usuarios-historial-registro-cabecera span {
+    align-self: flex-start;
+  }
+}
+

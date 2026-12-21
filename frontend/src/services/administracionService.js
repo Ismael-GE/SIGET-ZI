@@ -1,3 +1,4 @@
+
 import { apiFetch, apiUrl } from "../config/api";
 
 async function solicitar(path, options, fallback) {
@@ -17,6 +18,8 @@ async function solicitar(path, options, fallback) {
 
   return data;
 }
+
+// INSTALACIONES DE SOFTWARE
 
 export const obtenerInstalaciones = () =>
   solicitar(
@@ -61,9 +64,7 @@ export const eliminarInstalacion = (id) =>
     "No se pudo eliminar la instalación."
   );
 
-
 // CONFIGURACIÓN DE RED
-
 
 export const obtenerConfiguracionesRed = () =>
   solicitar(
@@ -110,9 +111,7 @@ export const eliminarConfiguracionRed = (id) =>
     "No se pudo eliminar la configuración de red."
   );
 
-
 // USUARIOS
-
 
 export const obtenerUsuarios = () =>
   solicitar(
@@ -131,6 +130,17 @@ export const crearUsuario = (data) =>
     "No se pudo crear el usuario."
   );
 
+// CONSULTAR EXPEDIENTE HISTÓRICO DE UN TÉCNICO
+
+export const obtenerHistorialUsuario = (id) =>
+  solicitar(
+    `/usuarios/historial/${id}`,
+    null,
+    "No se pudo consultar el historial del usuario."
+  );
+
+// ACTUALIZAR CUENTA DE USUARIO
+
 export const actualizarUsuario = (id, data) =>
   solicitar(
     `/usuarios/${id}`,
@@ -140,14 +150,19 @@ export const actualizarUsuario = (id, data) =>
     },
     "No se pudo actualizar el usuario."
   );
-  export const eliminarUsuario = (id) =>
-  solicitar(`/usuarios/${id}`, {
-    method: "DELETE",
-  }, "No se pudo dar de baja el usuario.");
 
+// BAJA LÓGICA DE USUARIO
+
+export const eliminarUsuario = (id) =>
+  solicitar(
+    `/usuarios/${id}`,
+    {
+      method: "DELETE",
+    },
+    "No se pudo dar de baja el usuario."
+  );
 
 // AUDITORÍA
-
 
 export const obtenerAuditoria = () =>
   solicitar(
@@ -156,9 +171,7 @@ export const obtenerAuditoria = () =>
     "No se pudo consultar la auditoría."
   );
 
-
 // REPORTES
-
 
 export const obtenerResumenReportes = () =>
   solicitar(
@@ -174,9 +187,7 @@ export const obtenerActivosPorEstado = () =>
     "No se pudo consultar el reporte de activos."
   );
 
-
 // UBICACIONES
-
 
 export const obtenerUbicacionesGestion = () =>
   solicitar(
@@ -215,9 +226,7 @@ export const cambiarEstadoUbicacion = (id, habilitado) =>
     "No se pudo cambiar el estado de la ubicación."
   );
 
-
 // COLABORADORES
-
 
 export const crearColaborador = (data) =>
   solicitar(
@@ -239,9 +248,7 @@ export const actualizarColaborador = (id, data) =>
     "No se pudo actualizar el colaborador."
   );
 
-
 // INVENTARIO DE SOFTWARE Y LICENCIAS
-
 
 export const obtenerLicenciasSoftware = () =>
   solicitar(
@@ -267,11 +274,10 @@ export const obtenerClaveLicencia = (id) =>
     "No se pudo consultar la clave de licencia."
   );
 
-
 // ADMINISTRACIÓN E HISTORIAL DE LICENCIAS
 
+// EDITAR INFORMACIÓN DE UNA LICENCIA
 
-// Editar información de una licencia.
 export const actualizarLicenciaSoftware = (id, data) =>
   solicitar(
     `/software/${id}`,
@@ -282,7 +288,8 @@ export const actualizarLicenciaSoftware = (id, data) =>
     "No se pudo actualizar la licencia."
   );
 
-// Dar de baja una licencia sin eliminar su registro.
+// DAR DE BAJA UNA LICENCIA SIN ELIMINAR SU REGISTRO
+
 export const darDeBajaLicenciaSoftware = (id) =>
   solicitar(
     `/software/${id}/baja`,
@@ -292,7 +299,8 @@ export const darDeBajaLicenciaSoftware = (id) =>
     "No se pudo dar de baja la licencia."
   );
 
-// Consultar el historial de movimientos de una licencia.
+// CONSULTAR HISTORIAL DE MOVIMIENTOS DE UNA LICENCIA
+
 export const obtenerMovimientosLicencia = async (id) => {
   const response = await apiFetch(
     apiUrl(`/software/${id}/movimientos`)

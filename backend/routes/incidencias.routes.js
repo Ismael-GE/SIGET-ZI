@@ -1,11 +1,10 @@
-
 const express = require("express");
 const router = express.Router();
 const { sql } = require("../config/database");
 
-// =====================================================
+
 // TIPOS DE EVENTO CONFIRMADOS
-// =====================================================
+
 
 const EVENTOS_INCIDENCIA = {
   registrada: 14,
@@ -101,9 +100,9 @@ async function registrarEventoIncidencia(
 }
 
 
-// =====================================================
+
 // CONSULTAR TÉCNICOS ACTIVOS DE SOPORTE
-// =====================================================
+
 
 router.get("/tecnicos", async (req, res) => {
   try {
@@ -150,9 +149,9 @@ router.get("/tecnicos", async (req, res) => {
 });
 
 
-// =====================================================
+
 // CONSULTAR INCIDENCIAS
-// =====================================================
+
 
 router.get("/", async (req, res) => {
   try {
@@ -194,9 +193,9 @@ router.get("/", async (req, res) => {
 });
 
 
-// =====================================================
+
 // REGISTRAR INCIDENCIA
-// =====================================================
+
 
 router.post("/", async (req, res) => {
   let transaccion;
@@ -385,9 +384,9 @@ router.post("/", async (req, res) => {
 });
 
 
-// =====================================================
+
 // ACTUALIZAR INCIDENCIA
-// =====================================================
+
 
 router.put("/:id", async (req, res) => {
   let transaccion;

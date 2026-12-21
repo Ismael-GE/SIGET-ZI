@@ -1,9 +1,10 @@
+
 import { useState } from "react";
 import {
   obtenerActivos,
   registrarActivo,
   actualizarActivo,
-  actualizarEstadoActivo
+  actualizarEstadoActivo,
 } from "../services/activosService";
 import "./Activos.css";
 
@@ -22,62 +23,34 @@ const marcasDisponibles = [
   "SONY", "STAR", "STEREN", "SUN", "SUPRAPAD", "SYMBOL",
   "TENDA", "TOSHIBA", "TP-LINK", "TRIPP-LITE", "UNIFI",
   "VAPEL", "VIVO", "VIZIO", "WACOM", "WAVLINK", "YEALINK",
-  "ZEBRA", "ZHONE", "ZKT ECO", "ZKTECO"
+  "ZEBRA", "ZHONE", "ZKT ECO", "ZKTECO",
 ];
-const formatearFechaHora = (fecha) => {
-  if (!fecha) return "No disponible";
 
-  const valor = new Date(fecha);
+const ESTADO_DISPONIBLE_ID = 7;
+const ESTADO_BAJA_ID = 13;
 
-  if (Number.isNaN(valor.getTime())) return "No disponible";
-
-  return valor.toLocaleString("es-MX", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  });
-};
 const formularioInicial = {
   numero_inventario: "",
-  id_tipo_activo: "",
   tipo_equipo: "",
-  id_estado_activo: "",
-  id_proveedor_adquisicion: "",
   numero_serie: "",
   marca: "",
   marca_personalizada: "",
   modelo: "",
 
-  // Computadoras y tablets
   sistema_operativo: "",
   procesador: "",
   memoria_ram: "",
   almacenamiento: "",
-  direccion_ip: "",
-  direccion_mac: "",
-
-  // Monitores
   tamano_pantalla: "",
   resolucion: "",
-
-  // Lectores de código de barras
   tipo_lectura_codigo: "",
   tipo_conexion: "",
-
-  // Impresoras
   consumible: "",
   tipo_impresion: "",
   color: "",
-
-  // Dispositivos móviles
   imei: "",
   numero_telefonico: "",
   conectividad_movil: "",
-
-  // Equipos de red
   tipo_dispositivo_red: "",
   numero_puertos: "",
   velocidad_puertos: "",
@@ -85,36 +58,22 @@ const formularioInicial = {
   estandar_wifi: "",
   firmware: "",
 
-  // Software y licenciamiento
-  tipo_software: "",
-  nombre_software: "",
-  fabricante_software: "",
-  version_software: "",
-  tipo_licencia: "",
-  clave_licencia: "",
-  cantidad_licencias: "",
-  licencias_asignadas: "",
-  fecha_activacion: "",
-  fecha_vencimiento: "",
-  estado_licencia: "",
-
-  // Adquisición
+  id_proveedor_adquisicion: "",
   fecha_adquisicion: "",
   costo_adquisicion: "",
   moneda: "MXN",
   numero_factura: "",
-
-  // Baja
-  fecha_baja: "",
-  motivo_baja: "",
   observaciones: "",
-
-  // Ubicación
-  
-  id_sede: "",
-  id_departamento: "",
-  id_ubicacion: "",
 };
+
+function normalizarTexto(valor = "") {
+  return String(valor)
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
 
 function Activos({
   equipos = [],
@@ -122,15 +81,10 @@ function Activos({
   categorias = [],
   estadosActivos = [],
   asignacionesSoftware = [],
-  direccionesInventario = [],
-  departamentosInventario = [],
-  sedesInventario = [],
-  ubicacionesInventario = [],
   usuario,
   proveedores = [],
 }) {
   const [formulario, setFormulario] = useState(formularioInicial);
-
   const [mostrarModal, setMostrarModal] = useState(false);
   const [mostrarAviso, setMostrarAviso] = useState(false);
   const [mensaje, setMensaje] = useState("");
@@ -139,115 +93,38 @@ function Activos({
   const [activoDetalle, setActivoDetalle] = useState(null);
   const [busqueda, setBusqueda] = useState("");
 
-  const [busquedaTipoActivo, setBusquedaTipoActivo] = useState("");
-  const [mostrarListaTipos, setMostrarListaTipos] = useState(false);
-
-  const [busquedaDepartamento, setBusquedaDepartamento] = useState("");
-  const [mostrarListaDepartamentos, setMostrarListaDepartamentos] =
-    useState(false);
-
-  const [busquedaUbicacion, setBusquedaUbicacion] = useState("");
-  const [mostrarListaUbicaciones, setMostrarListaUbicaciones] =
-    useState(false);
-
-  // Generar número consecutivo de inventario.
-  const generarNumeroInventario = () => {
-    const numerosExistentes = equipos.map((activo) => {
-      const coincidencia =
-        activo.numero_inventario?.match(/^ZI-(\d+)$/i);
-
-      return coincidencia ? Number(coincidencia[1]) : 0;
-    });
-
-    const numeroMayor = Math.max(0, ...numerosExistentes);
-    const siguiente = numeroMayor + 1;
-
-    return `ZI-${String(siguiente).padStart(4, "0")}`;
-  };
-
-  // Mostrar avisos.
   const mostrarMensaje = (texto, tipo = "error") => {
     setMensaje(texto);
     setTipoMensaje(tipo);
     setMostrarAviso(true);
   };
-  // Abrir formulario.
-  const abrirFormulario = () => {
-  const generado = generarNumeroInventario();
 
-  setFormulario({
-    ...formularioInicial,
-    numero_inventario: generado,
-  });
+  const generarNumeroInventario = () => {
+    const numerosExistentes = equipos.map((activo) => {
+      const coincidencia = activo.numero_inventario?.match(/^ZI-(\d+)$/i);
+      return coincidencia ? Number(coincidencia[1]) : 0;
+    });
 
-  setMostrarModal(true);
+    return `ZI-${String(Math.max(0, ...numerosExistentes) + 1).padStart(4, "0")}`;
   };
 
-  // Cerrar formulario.
+  const abrirFormulario = () => {
+    setFormulario({
+      ...formularioInicial,
+      numero_inventario: generarNumeroInventario(),
+    });
+    setActivoEditando(null);
+    setMostrarModal(true);
+  };
+
   const cerrarFormulario = () => {
     setMostrarModal(false);
     setFormulario({ ...formularioInicial });
-    
-
-    setBusquedaTipoActivo("");
-    setMostrarListaTipos(false);
-
-    setBusquedaDepartamento("");
-    setMostrarListaDepartamentos(false);
-
-    setBusquedaUbicacion("");
-    setMostrarListaUbicaciones(false);
-
     setActivoEditando(null);
   };
 
-
-  // Capturar cambios del formulario.
   const manejarCambio = (e) => {
     const { name, value } = e.target;
-
-    if (name === "id_tipo_activo") {
-      setFormulario((anterior) => ({
-        ...anterior,
-        id_tipo_activo: value,
-        tipo_equipo: "",
-        sistema_operativo: "",
-        procesador: "",
-        memoria_ram: "",
-        almacenamiento: "",
-        direccion_ip: "",
-        direccion_mac: "",
-        tamano_pantalla: "",
-        resolucion: "",
-        tipo_lectura_codigo: "",
-        tipo_conexion: "",
-        consumible: "",
-        tipo_impresion: "",
-        color: "",
-        imei: "",
-        numero_telefonico: "",
-        conectividad_movil: "",
-        tipo_dispositivo_red: "",
-        numero_puertos: "",
-        velocidad_puertos: "",
-        tipo_conexion_red: "",
-        estandar_wifi: "",
-        firmware: "",
-        tipo_software: "",
-        nombre_software: "",
-        fabricante_software: "",
-        version_software: "",
-        tipo_licencia: "",
-        clave_licencia: "",
-        cantidad_licencias: "",
-        licencias_asignadas: "",
-        fecha_activacion: "",
-        fecha_vencimiento: "",
-        estado_licencia: "",
-      }));
-
-      return;
-    }
 
     setFormulario((anterior) => ({
       ...anterior,
@@ -255,93 +132,139 @@ function Activos({
     }));
   };
 
-
-  // Obtener el nombre de una categoría.
-  const obtenerNombreCategoria = (activo) => {
-    const categoria = categorias.find(
-      (item) =>
-        String(item.id_tipo_activo) ===
-        String(activo.id_tipo_activo)
+  const obtenerCategoriaPorId = (id) =>
+    categorias.find(
+      (categoria) =>
+        String(categoria.id_tipo_activo) === String(id)
     );
 
-    return categoria?.categoria || activo.tipo_activo || "Sin categoría";
+  const obtenerNombreCategoria = (activo) => {
+    const categoria = obtenerCategoriaPorId(activo.id_tipo_activo);
+
+    return (
+      categoria?.categoria ||
+      activo.tipo_activo ||
+      activo.categoria ||
+      "Sin clasificación"
+    );
   };
 
-  // Identificar la categoría seleccionada.
-  const categoriaSeleccionada = categorias.find(
-    (categoria) =>
-      String(categoria.id_tipo_activo) ===
-      String(formulario.id_tipo_activo)
-  );
+  /*
+   * La clasificación se recupera del inventario existente.
+   * Se exige coincidencia de marca y modelo para evitar
+   * asignar una categoría incorrecta.
+   */
+  const resolverTipoActivo = (marca, modelo, idExcluir = null) => {
+    const marcaBuscada = normalizarTexto(marca);
+    const modeloBuscado = normalizarTexto(modelo);
 
-    const nombreCategoriaSeleccionada =
-    categoriaSeleccionada?.categoria?.toLowerCase() || "";
+    if (!marcaBuscada || !modeloBuscado) {
+      return {
+        correcto: false,
+        mensaje: "Captura la marca y el modelo para identificar la clasificación.",
+      };
+    }
 
-  const nombreCategoriaNormalizado = nombreCategoriaSeleccionada
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .trim();
+    const coincidencias = equipos.filter((activo) => {
+      if (
+        idExcluir !== null &&
+        String(activo.id_activo) === String(idExcluir)
+      ) {
+        return false;
+      }
 
-  // IDENTIFICAR FAMILIA DE EQUIPO
-  const esComputadora =
-    /laptop|pc|imac|mac|servidor|computo|computadora/.test(
-      nombreCategoriaNormalizado
-    );
+      return (
+        normalizarTexto(activo.marca) === marcaBuscada &&
+        normalizarTexto(activo.modelo) === modeloBuscado &&
+        activo.id_tipo_activo != null
+      );
+    });
 
-  const esTablet =
-    /ipad|tableta/.test(nombreCategoriaNormalizado);
+    const idsEncontrados = [
+      ...new Set(
+        coincidencias.map((activo) => String(activo.id_tipo_activo))
+      ),
+    ];
 
-  const esDispositivoMovil =
-    /telefono|celular/.test(nombreCategoriaNormalizado);
+    if (idsEncontrados.length === 0) {
+      return {
+        correcto: false,
+        mensaje:
+          "No se encontró una clasificación para esta combinación de marca y modelo en los activos existentes. No se guardó el registro para evitar una clasificación incorrecta.",
+      };
+    }
 
-  const esEquipoRed =
-    /access point|acces point|router|switch|firewall|modem|modem|wifi|inalambrico|extensor|dvr|receptor|convertidor|fibra|red/.test(
-      nombreCategoriaNormalizado
-    );
+    if (idsEncontrados.length > 1) {
+      return {
+        correcto: false,
+        mensaje:
+          "La marca y el modelo coinciden con más de una clasificación en el inventario. Es necesario corregir esa inconsistencia antes de registrar.",
+      };
+    }
 
-  const esImpresora =
-    /impresora|multifuncional|etiquetadora/.test(
-      nombreCategoriaNormalizado
-    );
+    const idTipoActivo = Number(idsEncontrados[0]);
+    const categoria = obtenerCategoriaPorId(idTipoActivo);
 
-  const esEscaner =
-    /escaner|scanner|base escaner/.test(
-      nombreCategoriaNormalizado
-    );
+    if (!categoria) {
+      return {
+        correcto: false,
+        mensaje:
+          "La clasificación encontrada no existe en el catálogo de tipos de activo de SIGET-ZI.",
+      };
+    }
 
-  const esMonitor =
-    /monitor|lcd/.test(nombreCategoriaNormalizado);
+    if (categoria.habilitado === false || Number(categoria.habilitado) === 0) {
+      return {
+        correcto: false,
+        mensaje:
+          "La clasificación encontrada está deshabilitada en el catálogo.",
+      };
+    }
 
-  const esLectorCodigo =
-    /lector|caset/.test(nombreCategoriaNormalizado);
+    const nombreCategoria = normalizarTexto(categoria.categoria);
 
-  const esAlmacenamiento =
-    /disco externo|memoria|adaptador de memoria|tarjeta/.test(
-      nombreCategoriaNormalizado
-    );
+    if (/software|licencia/.test(nombreCategoria)) {
+      return {
+        correcto: false,
+        mensaje:
+          "El software y las licencias deben registrarse desde el módulo Software y licencias.",
+      };
+    }
 
-  const esEnergia =
-    /no-break|regulador|fuente de poder|fuente de alimentacion/.test(
-      nombreCategoriaNormalizado
-    );
+    return {
+      correcto: true,
+      id_tipo_activo: idTipoActivo,
+      categoria,
+    };
+  };
 
-  const esSoftware =
-    /software|licencia/.test(nombreCategoriaNormalizado);
+  const obtenerDatosTecnicos = () => ({
+    tipo_equipo: formulario.tipo_equipo || null,
+    sistema_operativo: formulario.sistema_operativo || null,
+    procesador: formulario.procesador || null,
+    memoria_ram: formulario.memoria_ram || null,
+    almacenamiento: formulario.almacenamiento || null,
+    tamano_pantalla: formulario.tamano_pantalla || null,
+    resolucion: formulario.resolucion || null,
+    tipo_lectura_codigo: formulario.tipo_lectura_codigo || null,
+    tipo_conexion: formulario.tipo_conexion || null,
+    consumible: formulario.consumible || null,
+    tipo_impresion: formulario.tipo_impresion || null,
+    color: formulario.color || null,
+    imei: formulario.imei || null,
+    numero_telefonico: formulario.numero_telefonico || null,
+    conectividad_movil: formulario.conectividad_movil || null,
+    tipo_dispositivo_red: formulario.tipo_dispositivo_red || null,
+    numero_puertos:
+      formulario.numero_puertos === ""
+        ? null
+        : Number(formulario.numero_puertos),
+    velocidad_puertos: formulario.velocidad_puertos || null,
+    tipo_conexion_red: formulario.tipo_conexion_red || null,
+    estandar_wifi: formulario.estandar_wifi || null,
+    firmware: formulario.firmware || null,
+  });
 
-  const esPeriferico =
-    /mouse|teclado|bocinas|diadema|camara web|webcam|digital video|proyector|grabadora|accesorio|adaptador|dock|docking|pinza|espatula|boquilla|repuesto|limpiador|gabinete|rgb|pen y touch/.test(
-      nombreCategoriaNormalizado
-    );
-
-  // EQUIPOS QUE PUEDEN TENER DIRECCIÓN IP Y MAC
-  const permiteDireccionRed =
-    esComputadora ||
-    esTablet ||
-    esEquipoRed ||
-    esImpresora ||
-    esEscaner;
-
-  // Guardar activo.
   const guardarActivo = async (e) => {
     e.preventDefault();
 
@@ -350,31 +273,58 @@ function Activos({
         ? formulario.marca_personalizada.trim()
         : formulario.marca.trim();
 
-    // Validar campos obligatorios.
-    if (
-      !formulario.id_tipo_activo ||
-      !formulario.id_estado_activo ||
-      !marcaFinal ||
-      !formulario.modelo.trim()
-    ) {
+    if (!marcaFinal || !formulario.modelo.trim()) {
       mostrarMensaje(
-        "Completa los campos obligatorios: tipo de activo, estado, marca y modelo."
+        "Completa los campos obligatorios: marca y modelo."
       );
       return;
     }
 
-    // Validar tipo de equipo.
-   if ((esComputadora || esTablet) && !formulario.tipo_equipo.trim()) {
-      mostrarMensaje("Selecciona el tipo de equipo.");
-    return;
-   }
+    if (
+      formulario.marca === "OTRA" &&
+      !formulario.marca_personalizada.trim()
+    ) {
+      mostrarMensaje("Escribe la marca del activo.");
+      return;
+    }
 
-    // Validar número de inventario duplicado.
+    const clasificacion = resolverTipoActivo(
+      marcaFinal,
+      formulario.modelo,
+      activoEditando
+    );
+
+    if (!clasificacion.correcto) {
+      mostrarMensaje(clasificacion.mensaje);
+      return;
+    }
+
+    const nombreCategoria = normalizarTexto(
+      clasificacion.categoria.categoria
+    );
+
+    const esComputadora =
+      /laptop|pc|imac|mac|servidor|computo|computadora/.test(
+        nombreCategoria
+      );
+
+    const esTablet = /ipad|tableta/.test(nombreCategoria);
+
+    if (
+      (esComputadora || esTablet) &&
+      !formulario.tipo_equipo.trim()
+    ) {
+      mostrarMensaje(
+        "Selecciona el subtipo de equipo para esta computadora o tableta."
+      );
+      return;
+    }
+
     const inventarioDuplicado = equipos.some(
       (activo) =>
         activo.numero_inventario?.toLowerCase() ===
           formulario.numero_inventario.trim().toLowerCase() &&
-        activo.id_activo !== activoEditando
+        String(activo.id_activo) !== String(activoEditando)
     );
 
     if (inventarioDuplicado) {
@@ -382,14 +332,13 @@ function Activos({
       return;
     }
 
-    // Validar número de serie duplicado.
     if (formulario.numero_serie.trim()) {
       const serieDuplicada = equipos.some(
         (activo) =>
           activo.numero_serie &&
           activo.numero_serie.trim().toLowerCase() ===
             formulario.numero_serie.trim().toLowerCase() &&
-          activo.id_activo !== activoEditando
+          String(activo.id_activo) !== String(activoEditando)
       );
 
       if (serieDuplicada) {
@@ -398,282 +347,129 @@ function Activos({
       }
     }
 
-    // Validar cantidades de licencias.
-    const cantidadLicencias = Number(formulario.cantidad_licencias);
-    const licenciasAsignadas = Number(formulario.licencias_asignadas);
-
     if (
-      formulario.cantidad_licencias !== "" &&
-      (!Number.isInteger(cantidadLicencias) ||
-        cantidadLicencias < 0)
+      formulario.costo_adquisicion !== "" &&
+      (!Number.isFinite(Number(formulario.costo_adquisicion)) ||
+        Number(formulario.costo_adquisicion) < 0)
     ) {
-      mostrarMensaje(
-        "La cantidad de licencias debe ser un número entero válido."
-      );
+      mostrarMensaje("El costo de adquisición debe ser un número válido.");
       return;
     }
 
-    if (
-      formulario.licencias_asignadas !== "" &&
-      (!Number.isInteger(licenciasAsignadas) ||
-        licenciasAsignadas < 0)
-    ) {
-      mostrarMensaje(
-        "Las licencias asignadas deben ser un número entero válido."
-      );
-      return;
-    }
-
-    if (
-      formulario.cantidad_licencias !== "" &&
-      formulario.licencias_asignadas !== "" &&
-      licenciasAsignadas > cantidadLicencias
-    ) {
-      mostrarMensaje(
-        "Las licencias asignadas no pueden superar la cantidad disponible."
-      );
-      return;
-    }
-
-    // Buscar categoría seleccionada.
-    const categoriaActual = categorias.find(
-      (categoria) =>
-        String(categoria.id_tipo_activo) ===
-        String(formulario.id_tipo_activo)
-    );
-
-    if (!categoriaActual || !categoriaActual.habilitado) {
-      mostrarMensaje("Selecciona una categoría habilitada.");
-      return;
-    }
-
-    // Buscar estado seleccionado.
-    const estadoActual = estadosActivos.find(
+    const estadoDisponible = estadosActivos.find(
       (estado) =>
-        String(estado.id_estado_activo) ===
-        String(formulario.id_estado_activo)
+        Number(estado.id_estado_activo) === ESTADO_DISPONIBLE_ID
     );
 
-    if (!estadoActual || !estadoActual.habilitado) {
-      mostrarMensaje("Selecciona un estado habilitado.");
+    if (activoEditando === null && !estadoDisponible) {
+      mostrarMensaje(
+        "No se encontró el estado Disponible (ID 7) en el catálogo de estados."
+      );
       return;
     }
 
-    // Preparar información del activo.
-    const datosActivo = {
-      ...formulario,
-      id_tipo_activo: Number(formulario.id_tipo_activo),
-      id_estado_activo: Number(formulario.id_estado_activo),
-      id_proveedor_adquisicion:
-        formulario.id_proveedor_adquisicion === ""
-          ? ""
-          : Number(formulario.id_proveedor_adquisicion),
-      numero_inventario: formulario.numero_inventario.trim(),
-      numero_serie: formulario.numero_serie.trim(),
-      marca: marcaFinal,
-      marca_personalizada: "",
-      modelo: formulario.modelo.trim(),
-      costo_adquisicion:
-        formulario.costo_adquisicion === ""
-          ? ""
-          : Number(formulario.costo_adquisicion),
-      tipo_activo: categoriaActual.categoria,
-      estado_activo: estadoActual.nombre,
-    };
-
-
-    // Actualizar un activo existente en SQL Server.
-    if (activoEditando !== null) {
-      try {
-        
-const respuesta = await actualizarActivo(activoEditando, {
-  id_tipo_activo: datosActivo.id_tipo_activo,
-  id_estado_activo: datosActivo.id_estado_activo,
-  id_proveedor_adquisicion:
-    datosActivo.id_proveedor_adquisicion === ""
-      ? null
-      : datosActivo.id_proveedor_adquisicion,
-
-  numero_inventario: datosActivo.numero_inventario,
-  numero_serie: datosActivo.numero_serie || null,
-  marca: datosActivo.marca,
-  modelo: datosActivo.modelo,
-
-  fecha_adquisicion: datosActivo.fecha_adquisicion || null,
-  costo_adquisicion:
-    datosActivo.costo_adquisicion === ""
-      ? null
-      : datosActivo.costo_adquisicion,
-  moneda: datosActivo.moneda || "MXN",
-  numero_factura: datosActivo.numero_factura || null,
-  fecha_baja: datosActivo.fecha_baja || null,
-  motivo_baja: datosActivo.motivo_baja || null,
-  observaciones: datosActivo.observaciones || null,
-
-  // Datos técnicos
-  // DATOS TÉCNICOS
-  tipo_equipo: datosActivo.tipo_equipo || null,
-  sistema_operativo: datosActivo.sistema_operativo || null,
-  procesador: datosActivo.procesador || null,
-  memoria_ram: datosActivo.memoria_ram || null,
-  almacenamiento: datosActivo.almacenamiento || null,
-  tamano_pantalla: datosActivo.tamano_pantalla || null,
-  resolucion: datosActivo.resolucion || null,
-  tipo_lectura_codigo: datosActivo.tipo_lectura_codigo || null,
-  tipo_conexion: datosActivo.tipo_conexion || null,
-  consumible: datosActivo.consumible || null,
-  tipo_impresion: datosActivo.tipo_impresion || null,
-  color: datosActivo.color || null,
-  imei: datosActivo.imei || null,
-  numero_telefonico: datosActivo.numero_telefonico || null,
-  conectividad_movil: datosActivo.conectividad_movil || null,
-  tipo_dispositivo_red: datosActivo.tipo_dispositivo_red || null,
-  numero_puertos:
-    datosActivo.numero_puertos === "" ||
-    datosActivo.numero_puertos == null
-      ? null
-      : Number(datosActivo.numero_puertos),
-  velocidad_puertos: datosActivo.velocidad_puertos || null,
-  tipo_conexion_red: datosActivo.tipo_conexion_red || null,
-  estandar_wifi: datosActivo.estandar_wifi || null,
-  firmware: datosActivo.firmware || null,
-  direccion_ip: datosActivo.direccion_ip || null,
-  direccion_mac: datosActivo.direccion_mac || null,
-});
-
-
-        setEquipos((anteriores) =>
-          anteriores.map((activo) =>
-            String(activo.id_activo) === String(activoEditando)
-              ? {
-                  ...activo,
-                  ...datosActivo,
-                  proveedor:
-                    proveedores.find(
-                      (p) =>
-                        String(p.id_proveedor) ===
-                        String(datosActivo.id_proveedor_adquisicion)
-                    )?.razon_social || null,
-                }
-              : activo
-          )
-        );
-
-        setMostrarModal(false);
-        setFormulario({ ...formularioInicial });
-        setActivoEditando(null);
-
-        mostrarMensaje(
-          respuesta.mensaje || "Activo actualizado correctamente.",
-          "exito"
-        );
-
-      } catch (error) {
-        mostrarMensaje(
-          error.message || "No fue posible actualizar el activo."
-        );
-      }
-
-      return;
-    }
-
-
-    // Verificar usuario que registra.
-    if (!usuario?.id_usuario) {
+    if (activoEditando === null && !usuario?.id_usuario) {
       mostrarMensaje(
         "No se identificó al usuario que registra el activo."
       );
       return;
     }
 
+    const proveedorSeleccionado =
+      formulario.id_proveedor_adquisicion === ""
+        ? null
+        : Number(formulario.id_proveedor_adquisicion);
 
-    // Registrar activo utilizando el proveedor seleccionado.
+    const datosBase = {
+      id_tipo_activo: clasificacion.id_tipo_activo,
+      id_proveedor_adquisicion: proveedorSeleccionado,
+      numero_inventario: formulario.numero_inventario.trim(),
+      numero_serie: formulario.numero_serie.trim() || null,
+      marca: marcaFinal,
+      modelo: formulario.modelo.trim(),
+      fecha_adquisicion: formulario.fecha_adquisicion || null,
+      costo_adquisicion:
+        formulario.costo_adquisicion === ""
+          ? null
+          : Number(formulario.costo_adquisicion),
+      moneda: formulario.moneda || "MXN",
+      numero_factura: formulario.numero_factura.trim() || null,
+      observaciones: formulario.observaciones.trim() || null,
+      tipo_activo: clasificacion.categoria.categoria,
+      ...obtenerDatosTecnicos(),
+    };
+
     try {
+      if (activoEditando !== null) {
+        const respuesta = await actualizarActivo(
+          activoEditando,
+          datosBase
+        );
 
-const respuesta = await registrarActivo({
-  id_tipo_activo: datosActivo.id_tipo_activo,
-  id_estado_activo: datosActivo.id_estado_activo,
+        setEquipos((anteriores) =>
+          anteriores.map((activo) =>
+            String(activo.id_activo) === String(activoEditando)
+              ? {
+                  ...activo,
+                  ...datosBase,
+                  id_estado_activo: activo.id_estado_activo,
+                  estado_activo: activo.estado_activo,
+                  proveedor:
+                    proveedores.find(
+                      (p) =>
+                        String(p.id_proveedor) ===
+                        String(proveedorSeleccionado)
+                    )?.razon_social || null,
+                }
+              : activo
+          )
+        );
 
-  id_proveedor_adquisicion:
-    datosActivo.id_proveedor_adquisicion === ""
-      ? null
-      : datosActivo.id_proveedor_adquisicion,
+        cerrarFormulario();
+        mostrarMensaje(
+          respuesta.mensaje || "Activo actualizado correctamente.",
+          "exito"
+        );
+        return;
+      }
 
-  id_usuario_registro: usuario.id_usuario,
-  numero_inventario: datosActivo.numero_inventario,
-  numero_serie: datosActivo.numero_serie || null,
-  marca: datosActivo.marca,
-  modelo: datosActivo.modelo,
+      const respuesta = await registrarActivo({
+        ...datosBase,
+        id_estado_activo: ESTADO_DISPONIBLE_ID,
+        id_usuario_registro: usuario.id_usuario,
+      });
 
-  fecha_adquisicion: datosActivo.fecha_adquisicion || null,
-  costo_adquisicion:
-    datosActivo.costo_adquisicion === ""
-      ? null
-      : datosActivo.costo_adquisicion,
-  moneda: datosActivo.moneda || "MXN",
-  numero_factura: datosActivo.numero_factura || null,
-  fecha_baja: datosActivo.fecha_baja || null,
-  motivo_baja: datosActivo.motivo_baja || null,
-  observaciones: datosActivo.observaciones || null,
+      setEquipos((anteriores) => [
+        {
+          ...datosBase,
+          id_activo: respuesta.id_activo,
+          id_estado_activo: ESTADO_DISPONIBLE_ID,
+          estado_activo: estadoDisponible.nombre || "Disponible",
+          proveedor:
+            proveedores.find(
+              (p) =>
+                String(p.id_proveedor) ===
+                String(proveedorSeleccionado)
+            )?.razon_social || null,
+        },
+        ...anteriores,
+      ]);
 
-  // Datos técnicos
-  tipo_equipo: datosActivo.tipo_equipo || null,
-  sistema_operativo: datosActivo.sistema_operativo || null,
-  procesador: datosActivo.procesador || null,
-  memoria_ram: datosActivo.memoria_ram || null,
-  almacenamiento: datosActivo.almacenamiento || null,
-  tamano_pantalla: datosActivo.tamano_pantalla || null,
-  resolucion: datosActivo.resolucion || null,
-  tipo_lectura_codigo: datosActivo.tipo_lectura_codigo || null,
-  tipo_conexion: datosActivo.tipo_conexion || null,
-  consumible: datosActivo.consumible || null,
-  tipo_impresion: datosActivo.tipo_impresion || null,
-  color: datosActivo.color || null,
-  imei: datosActivo.imei || null,
-  numero_telefonico: datosActivo.numero_telefonico || null,
-  conectividad_movil: datosActivo.conectividad_movil || null,
-  tipo_dispositivo_red: datosActivo.tipo_dispositivo_red || null,
-  numero_puertos:
-    datosActivo.numero_puertos === "" ||
-    datosActivo.numero_puertos == null
-      ? null
-      : Number(datosActivo.numero_puertos),
-  velocidad_puertos: datosActivo.velocidad_puertos || null,
-  tipo_conexion_red: datosActivo.tipo_conexion_red || null,
-  estandar_wifi: datosActivo.estandar_wifi || null,
-  firmware: datosActivo.firmware || null,
-});
-
-
-     setEquipos((anteriores) => [
-  {
-    ...datosActivo,
-    id_activo: respuesta.id_activo,
-    proveedor:
-      proveedores.find(
-        (p) =>
-          String(p.id_proveedor) ===
-          String(datosActivo.id_proveedor_adquisicion)
-      )?.razon_social || null,
-  },
-  ...anteriores,
-]);
-
-      setMostrarModal(false);
-      setFormulario({ ...formularioInicial });
-
+      cerrarFormulario();
       mostrarMensaje(
         respuesta.mensaje || "Activo registrado correctamente.",
         "exito"
       );
     } catch (error) {
       mostrarMensaje(
-        error.message || "No fue posible registrar el activo."
+        error.message ||
+          (activoEditando !== null
+            ? "No fue posible actualizar el activo."
+            : "No fue posible registrar el activo.")
       );
     }
   };
 
-  // Editar activo.
   const editarActivo = (activo) => {
     const marcaRegistrada = activo.marca || "";
     const marcaExiste = marcasDisponibles.includes(marcaRegistrada);
@@ -683,109 +479,134 @@ const respuesta = await registrarActivo({
       ...activo,
       marca: marcaExiste ? marcaRegistrada : "OTRA",
       marca_personalizada: marcaExiste ? "" : marcaRegistrada,
-      id_tipo_activo: String(activo.id_tipo_activo ?? ""),
-      id_estado_activo: String(activo.id_estado_activo ?? ""),
       id_proveedor_adquisicion: String(
         activo.id_proveedor_adquisicion ?? ""
       ),
-      id_sede: String(activo.id_sede ?? ""),
-      id_departamento: String(activo.id_departamento ?? ""),
-      id_ubicacion: String(activo.id_ubicacion ?? ""),
       costo_adquisicion:
-        activo.costo_adquisicion === ""
+        activo.costo_adquisicion == null
           ? ""
           : String(activo.costo_adquisicion),
+      numero_inventario: activo.numero_inventario || "",
     });
-
-    setBusquedaTipoActivo(obtenerNombreCategoria(activo));
-    setMostrarListaTipos(false);
-    setBusquedaDepartamento("");
-    setMostrarListaDepartamentos(false);
-    setBusquedaUbicacion("");
-    setMostrarListaUbicaciones(false);
 
     setActivoEditando(activo.id_activo);
     setMostrarModal(true);
   };
 
-// Dar de baja un activo sin eliminarlo de SQL Server.
-const eliminarActivo = async (id_activo) => {
-  const activo = equipos.find(
-    (item) => String(item.id_activo) === String(id_activo)
-  );
-
-  if (!activo) {
-    mostrarMensaje("No se encontró el activo.");
-    return;
-  }
-
-  if (Number(activo.id_estado_activo) === 13) {
-    mostrarMensaje("Este activo ya se encuentra dado de baja.");
-    return;
-  }
-
-  const motivo = window.prompt(
-    "Escribe el motivo por el que se dará de baja este activo:"
-  );
-
-  if (motivo === null) return;
-
-  if (!motivo.trim()) {
-    mostrarMensaje("Debes indicar el motivo de la baja.");
-    return;
-  }
-
-  const confirmar = window.confirm(
-    `¿Confirmas la baja del activo ${activo.numero_inventario}?`
-  );
-
-  if (!confirmar) return;
-
-  const hoy = new Date();
-  const fechaBaja = [
-    hoy.getFullYear(),
-    String(hoy.getMonth() + 1).padStart(2, "0"),
-    String(hoy.getDate()).padStart(2, "0"),
-  ].join("-");
-
-  try {
-    const respuesta = await actualizarEstadoActivo(id_activo, "Baja", {
-      fecha_baja: fechaBaja,
-      motivo_baja: motivo.trim(),
-    });
-
-    setEquipos(await obtenerActivos());
-
-    setActivoDetalle(null);
-
-    mostrarMensaje(
-      respuesta.mensaje || "Activo dado de baja correctamente.",
-      "exito"
+  const eliminarActivo = async (id_activo) => {
+    const activo = equipos.find(
+      (item) => String(item.id_activo) === String(id_activo)
     );
 
-  } catch (error) {
-    mostrarMensaje(
-      error.message || "No fue posible dar de baja el activo."
-    );
-  }
-};
+    if (!activo) {
+      mostrarMensaje("No se encontró el activo.");
+      return;
+    }
 
-  // Buscar activos.
+    if (Number(activo.id_estado_activo) === ESTADO_BAJA_ID) {
+      mostrarMensaje("Este activo ya se encuentra dado de baja.");
+      return;
+    }
+
+    const motivo = window.prompt(
+      "Escribe el motivo por el que se dará de baja este activo:"
+    );
+
+    if (motivo === null) return;
+
+    if (!motivo.trim()) {
+      mostrarMensaje("Debes indicar el motivo de la baja.");
+      return;
+    }
+
+    const confirmar = window.confirm(
+      `¿Confirmas la baja lógica del activo ${activo.numero_inventario}?`
+    );
+
+    if (!confirmar) return;
+
+    const hoy = new Date();
+    const fechaBaja = [
+      hoy.getFullYear(),
+      String(hoy.getMonth() + 1).padStart(2, "0"),
+      String(hoy.getDate()).padStart(2, "0"),
+    ].join("-");
+
+    try {
+      const respuesta = await actualizarEstadoActivo(
+        id_activo,
+        "Baja",
+        {
+          fecha_baja: fechaBaja,
+          motivo_baja: motivo.trim(),
+        }
+      );
+
+      setEquipos(await obtenerActivos());
+      setActivoDetalle(null);
+
+      mostrarMensaje(
+        respuesta.mensaje || "Activo dado de baja correctamente.",
+        "exito"
+      );
+    } catch (error) {
+      mostrarMensaje(
+        error.message || "No fue posible dar de baja el activo."
+      );
+    }
+  };
+
   const activosFiltrados = equipos.filter((activo) => {
-    const texto = busqueda.toLowerCase();
+    const texto = normalizarTexto(busqueda);
 
     return (
-      (activo.numero_inventario || "").toLowerCase().includes(texto) ||
-      (activo.numero_serie || "").toLowerCase().includes(texto) ||
-      (activo.marca || "").toLowerCase().includes(texto) ||
-      (activo.modelo || "").toLowerCase().includes(texto) ||
-      (activo.tipo_equipo || "").toLowerCase().includes(texto)
+      normalizarTexto(activo.numero_inventario).includes(texto) ||
+      normalizarTexto(activo.numero_serie).includes(texto) ||
+      normalizarTexto(activo.marca).includes(texto) ||
+      normalizarTexto(activo.modelo).includes(texto) ||
+      normalizarTexto(activo.tipo_equipo).includes(texto) ||
+      normalizarTexto(obtenerNombreCategoria(activo)).includes(texto)
     );
   });
 
+  const proveedorDetalle = (activo) =>
+    proveedores.find(
+      (proveedor) =>
+        String(proveedor.id_proveedor) ===
+        String(activo.id_proveedor_adquisicion)
+    )?.razon_social || "Sin proveedor";
+
+  const softwareDelActivo = (activo) =>
+    asignacionesSoftware.filter(
+      (asignacion) =>
+        asignacion.destino === "Equipo" &&
+        String(asignacion.equipoId) === String(activo.id_activo) &&
+        asignacion.estado === "Asignada"
+    );
+
+  const mostrarCampoDetalle = (activo, etiqueta, campo) => {
+    if (activo[campo] === "" || activo[campo] == null) return null;
+
+    return (
+      <p key={campo}>
+        <strong>{etiqueta}:</strong> {activo[campo]}
+      </p>
+    );
+  };
+
+  const categoriaFormulario = activoEditando !== null
+    ? equipos.find(
+        (activo) =>
+          String(activo.id_activo) === String(activoEditando)
+      )
+    : null;
+
+  const nombreCategoriaFormulario = categoriaFormulario
+    ? obtenerNombreCategoria(categoriaFormulario)
+    : "Se determinará automáticamente al guardar";
+
   return (
     <div className="activos-container">
-      {/* ENCABEZADO */}
       <div className="activos-header">
         <div>
           <h1>Inventario de activos</h1>
@@ -801,23 +622,21 @@ const eliminarActivo = async (id_activo) => {
         </button>
       </div>
 
-      {/* BUSCADOR */}
       <div className="activos-filtros">
         <input
           type="text"
-          placeholder="Buscar por inventario, serie, marca, modelo o tipo..."
+          placeholder="Buscar por inventario, serie, marca, modelo o clasificación..."
           value={busqueda}
           onChange={(e) => setBusqueda(e.target.value)}
         />
       </div>
 
-      {/* TABLA */}
       <div className="activos-tabla-contenedor">
         <table className="activos-tabla">
           <thead>
             <tr>
               <th>Número de inventario</th>
-              <th>Tipo</th>
+              <th>Clasificación</th>
               <th>Marca</th>
               <th>Modelo</th>
               <th>Número de serie</th>
@@ -831,15 +650,11 @@ const eliminarActivo = async (id_activo) => {
               activosFiltrados.map((activo) => (
                 <tr key={activo.id_activo}>
                   <td>{activo.numero_inventario}</td>
-                  <td>
-                    {obtenerNombreCategoria(activo)}
-                    {activo.tipo_equipo && ` · ${activo.tipo_equipo}`}
-                  </td>
-                  <td>{activo.marca}</td>
-                  <td>{activo.modelo}</td>
+                  <td>{obtenerNombreCategoria(activo)}</td>
+                  <td>{activo.marca || "—"}</td>
+                  <td>{activo.modelo || "—"}</td>
                   <td>{activo.numero_serie || "—"}</td>
-                  <td>{activo.estado_activo}</td>
-
+                  <td>{activo.estado_activo || "—"}</td>
                   <td className="acciones-activo">
                     <button
                       type="button"
@@ -847,23 +662,24 @@ const eliminarActivo = async (id_activo) => {
                     >
                       Ver
                     </button>
-                    {Number(activo.id_estado_activo) !== 13 && (
-                    <>
-                    <button
-                    type="button"
-                    onClick={() => editarActivo(activo)}
-                    >
-                      Editar
-                    </button>
 
-                    <button
-                    type="button"
-                    onClick={() => eliminarActivo(activo.id_activo)}
-                    >
-                    Dar de baja
-                    </button>
-                 </>
-                  )}
+                    {Number(activo.id_estado_activo) !== ESTADO_BAJA_ID && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => editarActivo(activo)}
+                        >
+                          Editar
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => eliminarActivo(activo.id_activo)}
+                        >
+                          Dar de baja
+                        </button>
+                      </>
+                    )}
                   </td>
                 </tr>
               ))
@@ -880,7 +696,6 @@ const eliminarActivo = async (id_activo) => {
         </table>
       </div>
 
-      {/* FORMULARIO */}
       {mostrarModal && (
         <div className="modal-fondo">
           <div className="modal-activo">
@@ -901,197 +716,96 @@ const eliminarActivo = async (id_activo) => {
             </div>
 
             <form onSubmit={guardarActivo}>
-              {/* INFORMACIÓN GENERAL */}
               <div className="formulario-seccion">
                 <h3>Información general</h3>
 
                 <div className="formulario-grid">
-                  {/* TIPO DE ACTIVO */}
-                  <div className="campo-formulario selector-tipo-activo">
-                    <label>Tipo de activo *</label>
-
+                  <div className="campo-formulario">
+                    <label>Clasificación del inventario</label>
                     <input
                       type="text"
-                      placeholder="Escribe para buscar un tipo..."
-                      value={busquedaTipoActivo}
-                      autoComplete="off"
-                      required
-                      onFocus={() => setMostrarListaTipos(true)}
-                      onChange={(e) => {
-                        const texto = e.target.value;
-
-                        setBusquedaTipoActivo(texto);
-                        setMostrarListaTipos(true);
-
-                        manejarCambio({
-                          target: {
-                            name: "id_tipo_activo",
-                            value: "",
-                          },
-                        });
-                      }}
+                      value={nombreCategoriaFormulario}
+                      readOnly
+                      disabled
                     />
-
-                    {mostrarListaTipos && (
-                      <div className="lista-tipos-activo">
-                        {categorias
-                          .filter(
-                            (categoria) =>
-                              categoria.habilitado &&
-                              categoria.categoria
-                                .toLowerCase()
-                                .includes(
-                                  busquedaTipoActivo.toLowerCase()
-                                )
-                          )
-                          .map((categoria) => (
-                            <button
-                              type="button"
-                              key={categoria.id_tipo_activo}
-                              onClick={() => {
-                                setBusquedaTipoActivo(
-                                  categoria.categoria
-                                );
-
-                                setMostrarListaTipos(false);
-
-                                manejarCambio({
-                                  target: {
-                                    name: "id_tipo_activo",
-                                    value: String(
-                                      categoria.id_tipo_activo
-                                    ),
-                                  },
-                                });
-                              }}
-                            >
-                              {categoria.categoria}
-                            </button>
-                          ))}
-
-                        {categorias.filter(
-                          (categoria) =>
-                            categoria.habilitado &&
-                            categoria.categoria
-                              .toLowerCase()
-                              .includes(
-                                busquedaTipoActivo.toLowerCase()
-                              )
-                        ).length === 0 && (
-                          <p>No se encontraron tipos de activo.</p>
-                        )}
-                      </div>
-                    )}
+                    <small>
+                      La clasificación se identifica automáticamente con
+                      la marca y el modelo registrados en el inventario.
+                    </small>
                   </div>
 
-                  {/* TIPO DE EQUIPO */}
-                  {(esComputadora || esTablet) && (
-                    <div className="campo-formulario">
-                      <label>Tipo de equipo *</label>
-
-                      <select
-                        name="tipo_equipo"
-                        value={formulario.tipo_equipo}
-                        onChange={manejarCambio}
-                        required
-                      >
-                        <option value="">Selecciona un tipo</option>
-
-                        {esComputadora && (
-                          <>
-                            <option value="Escritorio">
-                              Computadora de escritorio
-                            </option>
-                            <option value="Laptop">Laptop</option>
-                            <option value="MacBook">MacBook</option>
-                            <option value="iMac">iMac</option>
-                            <option value="Mac mini">Mac mini</option>
-                          </>
-                        )}
-
-                        {esTablet && (
-                          <>
-                            <option value="iPad">iPad</option>
-                            <option value="Tablet Android">
-                              Tablet Android
-                            </option>
-                            <option value="Otra tablet">
-                              Otra tablet
-                            </option>
-                          </>
-                        )}
-                      </select>
-                    </div>
-                  )}
-
-                  {/* ESTADO */}
                   <div className="campo-formulario">
-                    <label>Estado del activo *</label>
+                    <label>Estado del activo</label>
+                    <input
+                      type="text"
+                      value={
+                        activoEditando !== null
+                          ? equipos.find(
+                              (activo) =>
+                                String(activo.id_activo) ===
+                                String(activoEditando)
+                            )?.estado_activo || "Estado actual"
+                          : "Disponible"
+                      }
+                      readOnly
+                      disabled
+                    />
+                    <small>
+                      El estado se administra desde los procesos
+                      correspondientes del sistema.
+                    </small>
+                  </div>
 
+                  <div className="campo-formulario">
+                    <label>Proveedor de adquisición</label>
                     <select
-                      name="id_estado_activo"
-                      value={formulario.id_estado_activo}
+                      name="id_proveedor_adquisicion"
+                      value={formulario.id_proveedor_adquisicion}
                       onChange={manejarCambio}
-                      required
                     >
-                      <option value="">Selecciona un estado</option>
+                      <option value="">Sin proveedor / Selecciona</option>
 
-                      {estadosActivos
-                        .filter((estado) => estado.habilitado)
-                        .map((estado) => (
+                      {proveedores
+                        .filter(
+                          (proveedor) =>
+                            String(proveedor.estado_proveedor).toLowerCase() ===
+                            "activo"
+                        )
+                        .map((proveedor) => (
                           <option
-                            key={estado.id_estado_activo}
-                            value={estado.id_estado_activo}
+                            key={proveedor.id_proveedor}
+                            value={proveedor.id_proveedor}
                           >
-                            {estado.nombre}
+                            {proveedor.razon_social}
                           </option>
                         ))}
                     </select>
                   </div>
-                        {/* PROVEEDOR DE ADQUISICIÓN */}
-<div className="campo-formulario">
-  <label>Proveedor de adquisición</label>
 
-  <select
-    name="id_proveedor_adquisicion"
-    value={formulario.id_proveedor_adquisicion}
-    onChange={manejarCambio}
-  >
-    <option value="">Sin proveedor / Selecciona</option>
+                  <div className="campo-formulario">
+                    <label>Número de inventario</label>
+                    <input
+                      type="text"
+                      value={formulario.numero_inventario}
+                      readOnly
+                      disabled
+                    />
+                  </div>
 
-    {proveedores
-      .filter(
-        (proveedor) =>
-          String(proveedor.estado_proveedor).toLowerCase() === "activo"
-      )
-      .map((proveedor) => (
-        <option
-          key={proveedor.id_proveedor}
-          value={proveedor.id_proveedor}
-        >
-          {proveedor.razon_social}
-        </option>
-      ))}
-  </select>
-</div>
-
-                  {/* NÚMERO DE SERIE */}
                   <div className="campo-formulario">
                     <label>Número de serie</label>
-
                     <input
                       type="text"
                       name="numero_serie"
                       value={formulario.numero_serie}
                       onChange={manejarCambio}
                       placeholder="Número de serie"
+                      maxLength={200}
                     />
                   </div>
 
-                  {/* MARCA */}
                   <div className="campo-formulario">
                     <label>Marca *</label>
-
                     <select
                       name="marca"
                       value={formulario.marca}
@@ -1099,800 +813,332 @@ const eliminarActivo = async (id_activo) => {
                       required
                     >
                       <option value="">Selecciona una marca</option>
-
                       {marcasDisponibles.map((marca) => (
                         <option key={marca} value={marca}>
                           {marca}
                         </option>
                       ))}
-
                       <option value="OTRA">Otra marca</option>
                     </select>
                   </div>
 
-                  {/* MARCA PERSONALIZADA */}
                   {formulario.marca === "OTRA" && (
                     <div className="campo-formulario">
                       <label>Escribe la marca *</label>
-
                       <input
                         type="text"
                         name="marca_personalizada"
                         value={formulario.marca_personalizada}
                         onChange={manejarCambio}
-                        placeholder="Escribe el nombre de la marca"
+                        placeholder="Nombre de la marca"
                         maxLength={100}
                         required
                       />
                     </div>
                   )}
 
-                  {/* MODELO */}
                   <div className="campo-formulario">
                     <label>Modelo *</label>
-
                     <input
                       type="text"
                       name="modelo"
                       value={formulario.modelo}
                       onChange={manejarCambio}
                       placeholder="Modelo del activo"
-                      maxLength={100}
+                      maxLength={200}
                       required
                     />
                   </div>
+
+                  {(activoEditando !== null) && (
+                    <div className="campo-formulario">
+                      <label>Clasificación actual</label>
+                      <input
+                        type="text"
+                        value={obtenerNombreCategoria(
+                          categoriaFormulario || {}
+                        )}
+                        readOnly
+                        disabled
+                      />
+                    </div>
+                  )}
                 </div>
               </div>
 
-              {/* UBICACIÓN DEL ACTIVO */}
               <div className="formulario-seccion">
-                <h3>Ubicación del activo</h3>
+                <h3>Características técnicas</h3>
 
                 <div className="formulario-grid">
-                  {/* SEDE */}
                   <div className="campo-formulario">
-                    <label>Sede</label>
+                    <label>Tipo o característica del equipo</label>
+                    <input
+                      name="tipo_equipo"
+                      value={formulario.tipo_equipo}
+                      onChange={manejarCambio}
+                      placeholder="Describe el tipo o característica"
+                    />
+                  </div>
 
+                  <div className="campo-formulario">
+                    <label>Sistema operativo</label>
+                    <input
+                      name="sistema_operativo"
+                      value={formulario.sistema_operativo}
+                      onChange={manejarCambio}
+                      placeholder="Ej. Windows 11, macOS, Android"
+                    />
+                  </div>
+
+                  <div className="campo-formulario">
+                    <label>Procesador</label>
+                    <input
+                      name="procesador"
+                      value={formulario.procesador}
+                      onChange={manejarCambio}
+                      placeholder="Ej. Intel Core i5, AMD Ryzen"
+                    />
+                  </div>
+
+                  <div className="campo-formulario">
+                    <label>Memoria RAM</label>
+                    <input
+                      name="memoria_ram"
+                      value={formulario.memoria_ram}
+                      onChange={manejarCambio}
+                      placeholder="Ej. 8 GB, 16 GB"
+                    />
+                  </div>
+
+                  <div className="campo-formulario">
+                    <label>Almacenamiento / capacidad</label>
+                    <input
+                      name="almacenamiento"
+                      value={formulario.almacenamiento}
+                      onChange={manejarCambio}
+                      placeholder="Ej. SSD 512 GB, HDD 1 TB"
+                    />
+                  </div>
+
+                  <div className="campo-formulario">
+                    <label>Tamaño de pantalla</label>
+                    <input
+                      name="tamano_pantalla"
+                      value={formulario.tamano_pantalla}
+                      onChange={manejarCambio}
+                      placeholder="Ej. 24 pulgadas"
+                    />
+                  </div>
+
+                  <div className="campo-formulario">
+                    <label>Resolución</label>
+                    <input
+                      name="resolucion"
+                      value={formulario.resolucion}
+                      onChange={manejarCambio}
+                      placeholder="Ej. 1920 x 1080, Full HD, 4K"
+                    />
+                  </div>
+
+                  <div className="campo-formulario">
+                    <label>Tipo de lectura de código</label>
                     <select
-                      name="id_sede"
-                      value={formulario.id_sede}
-                      onChange={(e) => {
-                        const nuevaSede = e.target.value;
-
-                        setFormulario((prev) => ({
-                          ...prev,
-                          id_sede: nuevaSede,
-                          id_ubicacion: "",
-                        }));
-
-                        setBusquedaUbicacion("");
-                        setMostrarListaUbicaciones(false);
-                      }}
+                      name="tipo_lectura_codigo"
+                      value={formulario.tipo_lectura_codigo}
+                      onChange={manejarCambio}
                     >
-                      <option value="">Selecciona una sede</option>
-
-                      {sedesInventario.map((sede) => (
-                        <option
-                          key={sede.id_sede}
-                          value={sede.id_sede}
-                        >
-                          {sede.nombre}
-                        </option>
-                      ))}
+                      <option value="">Selecciona una opción</option>
+                      <option value="1D">Código de barras 1D</option>
+                      <option value="2D">Código 2D / QR</option>
+                      <option value="1D y 2D">Código 1D y 2D</option>
+                      <option value="No aplica">No aplica</option>
                     </select>
                   </div>
 
-                  {/* DEPARTAMENTO */}
-                  <div className="campo-formulario selector-tipo-activo">
-                    <label>Departamento</label>
-
-                    <input
-                      type="text"
-                      placeholder="Escribe para buscar un departamento..."
-                      value={
-                        busquedaDepartamento ||
-                        departamentosInventario.find(
-                          (departamento) =>
-                            String(departamento.id_departamento) ===
-                            String(formulario.id_departamento)
-                        )?.nombre ||
-                        ""
-                      }
-                      autoComplete="off"
-                      onFocus={() =>
-                        setMostrarListaDepartamentos(true)
-                      }
-                      onChange={(e) => {
-                        setBusquedaDepartamento(e.target.value);
-                        setMostrarListaDepartamentos(true);
-
-                        setFormulario((prev) => ({
-                          ...prev,
-                          id_departamento: "",
-                        }));
-                      }}
-                    />
-
-                    {mostrarListaDepartamentos && (
-                      <div className="lista-tipos-activo">
-                        {departamentosInventario
-                          .filter((departamento) =>
-                            departamento.nombre
-                              .toLowerCase()
-                              .includes(
-                                busquedaDepartamento.toLowerCase()
-                              )
-                          )
-                          .map((departamento) => (
-                            <button
-                              type="button"
-                              key={departamento.id_departamento}
-                              onClick={() => {
-                                setFormulario((prev) => ({
-                                  ...prev,
-                                  id_departamento: String(
-                                    departamento.id_departamento
-                                  ),
-                                }));
-
-                                setBusquedaDepartamento(
-                                  departamento.nombre
-                                );
-
-                                setMostrarListaDepartamentos(false);
-                              }}
-                            >
-                              {departamento.nombre}
-                            </button>
-                          ))}
-
-                        {departamentosInventario.filter(
-                          (departamento) =>
-                            departamento.nombre
-                              .toLowerCase()
-                              .includes(
-                                busquedaDepartamento.toLowerCase()
-                              )
-                        ).length === 0 && (
-                          <p>No se encontraron departamentos.</p>
-                        )}
-                      </div>
-                    )}
+                  <div className="campo-formulario">
+                    <label>Tipo de conexión</label>
+                    <select
+                      name="tipo_conexion"
+                      value={formulario.tipo_conexion}
+                      onChange={manejarCambio}
+                    >
+                      <option value="">Selecciona una opción</option>
+                      <option value="USB">USB</option>
+                      <option value="USB-C">USB-C</option>
+                      <option value="HDMI">HDMI</option>
+                      <option value="DisplayPort">DisplayPort</option>
+                      <option value="Bluetooth">Bluetooth</option>
+                      <option value="Inalámbrica">Inalámbrica</option>
+                      <option value="Ethernet">Ethernet</option>
+                      <option value="SATA">SATA</option>
+                      <option value="PCI Express">PCI Express</option>
+                      <option value="No aplica">No aplica</option>
+                    </select>
                   </div>
 
-                  {/* UBICACIÓN ESPECÍFICA */}
-                  <div className="campo-formulario selector-tipo-activo">
-                    <label>Ubicación específica</label>
-
+                  <div className="campo-formulario">
+                    <label>Consumible</label>
                     <input
-                      type="text"
-                      placeholder={
-                        formulario.id_sede
-                          ? "Escribe para buscar una ubicación..."
-                          : "Primero selecciona una sede"
-                      }
-                      value={
-                        busquedaUbicacion ||
-                        ubicacionesInventario.find(
-                          (ubicacion) =>
-                            String(ubicacion.id_ubicacion) ===
-                            String(formulario.id_ubicacion)
-                        )?.nombre ||
-                        ""
-                      }
-                      autoComplete="off"
-                      disabled={!formulario.id_sede}
-                      onFocus={() =>
-                        setMostrarListaUbicaciones(true)
-                      }
-                      onChange={(e) => {
-                        setBusquedaUbicacion(e.target.value);
-                        setMostrarListaUbicaciones(true);
-
-                        setFormulario((prev) => ({
-                          ...prev,
-                          id_ubicacion: "",
-                        }));
-                      }}
+                      name="consumible"
+                      value={formulario.consumible}
+                      onChange={manejarCambio}
+                      placeholder="Ej. Tóner, tinta, cinta"
                     />
+                  </div>
 
-                    {mostrarListaUbicaciones &&
-                      formulario.id_sede && (
-                        <div className="lista-tipos-activo">
-                          {ubicacionesInventario
-                            .filter(
-                              (ubicacion) =>
-                                String(ubicacion.id_sede) ===
-                                  String(formulario.id_sede) &&
-                                ubicacion.nombre
-                                  .toLowerCase()
-                                  .includes(
-                                    busquedaUbicacion.toLowerCase()
-                                  )
-                            )
-                            .map((ubicacion) => (
-                              <button
-                                type="button"
-                                key={ubicacion.id_ubicacion}
-                                onClick={() => {
-                                  setFormulario((prev) => ({
-                                    ...prev,
-                                    id_ubicacion: String(
-                                      ubicacion.id_ubicacion
-                                    ),
-                                  }));
+                  <div className="campo-formulario">
+                    <label>Tipo de impresión</label>
+                    <select
+                      name="tipo_impresion"
+                      value={formulario.tipo_impresion}
+                      onChange={manejarCambio}
+                    >
+                      <option value="">Selecciona una opción</option>
+                      <option value="Láser">Láser</option>
+                      <option value="Inyección de tinta">
+                        Inyección de tinta
+                      </option>
+                      <option value="Térmica">Térmica</option>
+                      <option value="Matriz de puntos">
+                        Matriz de puntos
+                      </option>
+                      <option value="Térmica directa">
+                        Térmica directa
+                      </option>
+                      <option value="Transferencia térmica">
+                        Transferencia térmica
+                      </option>
+                      <option value="No aplica">No aplica</option>
+                    </select>
+                  </div>
 
-                                  setBusquedaUbicacion(
-                                    ubicacion.nombre
-                                  );
+                  <div className="campo-formulario">
+                    <label>Impresión a color</label>
+                    <select
+                      name="color"
+                      value={formulario.color}
+                      onChange={manejarCambio}
+                    >
+                      <option value="">Selecciona una opción</option>
+                      <option value="Color">Color</option>
+                      <option value="Blanco y negro">Blanco y negro</option>
+                      <option value="Monocromática">Monocromática</option>
+                    </select>
+                  </div>
 
-                                  setMostrarListaUbicaciones(false);
-                                }}
-                              >
-                                {ubicacion.nombre}
-                              </button>
-                            ))}
+                  <div className="campo-formulario">
+                    <label>IMEI</label>
+                    <input
+                      name="imei"
+                      value={formulario.imei}
+                      onChange={manejarCambio}
+                      placeholder="Número IMEI"
+                    />
+                  </div>
 
-                          {ubicacionesInventario.filter(
-                            (ubicacion) =>
-                              String(ubicacion.id_sede) ===
-                                String(formulario.id_sede) &&
-                              ubicacion.nombre
-                                .toLowerCase()
-                                .includes(
-                                  busquedaUbicacion.toLowerCase()
-                                )
-                          ).length === 0 && (
-                            <p>No se encontraron ubicaciones.</p>
-                          )}
-                        </div>
-                      )}
+                  <div className="campo-formulario">
+                    <label>Número telefónico</label>
+                    <input
+                      name="numero_telefonico"
+                      value={formulario.numero_telefonico}
+                      onChange={manejarCambio}
+                      placeholder="Número de línea"
+                    />
+                  </div>
+
+                  <div className="campo-formulario">
+                    <label>Conectividad móvil</label>
+                    <select
+                      name="conectividad_movil"
+                      value={formulario.conectividad_movil}
+                      onChange={manejarCambio}
+                    >
+                      <option value="">Selecciona una opción</option>
+                      <option value="Wi-Fi">Wi-Fi</option>
+                      <option value="4G">4G</option>
+                      <option value="5G">5G</option>
+                      <option value="Wi-Fi y 4G">Wi-Fi y 4G</option>
+                      <option value="Wi-Fi y 5G">Wi-Fi y 5G</option>
+                    </select>
+                  </div>
+
+                  <div className="campo-formulario">
+                    <label>Tipo de dispositivo de red</label>
+                    <input
+                      name="tipo_dispositivo_red"
+                      value={formulario.tipo_dispositivo_red}
+                      onChange={manejarCambio}
+                      placeholder="Ej. Router, Switch, Access Point"
+                    />
+                  </div>
+
+                  <div className="campo-formulario">
+                    <label>Número de puertos</label>
+                    <input
+                      type="number"
+                      min="0"
+                      name="numero_puertos"
+                      value={formulario.numero_puertos}
+                      onChange={manejarCambio}
+                      placeholder="Ej. 24"
+                    />
+                  </div>
+
+                  <div className="campo-formulario">
+                    <label>Velocidad de puertos</label>
+                    <input
+                      name="velocidad_puertos"
+                      value={formulario.velocidad_puertos}
+                      onChange={manejarCambio}
+                      placeholder="Ej. 1 Gbps, 10 Gbps"
+                    />
+                  </div>
+
+                  <div className="campo-formulario">
+                    <label>Tipo de conexión de red</label>
+                    <select
+                      name="tipo_conexion_red"
+                      value={formulario.tipo_conexion_red}
+                      onChange={manejarCambio}
+                    >
+                      <option value="">Selecciona una opción</option>
+                      <option value="Ethernet">Ethernet</option>
+                      <option value="Fibra óptica">Fibra óptica</option>
+                      <option value="Inalámbrica">Inalámbrica</option>
+                      <option value="Ethernet y fibra óptica">
+                        Ethernet y fibra óptica
+                      </option>
+                    </select>
+                  </div>
+
+                  <div className="campo-formulario">
+                    <label>Estándar Wi-Fi</label>
+                    <select
+                      name="estandar_wifi"
+                      value={formulario.estandar_wifi}
+                      onChange={manejarCambio}
+                    >
+                      <option value="">No aplica / Selecciona</option>
+                      <option value="Wi-Fi 4">Wi-Fi 4</option>
+                      <option value="Wi-Fi 5">Wi-Fi 5</option>
+                      <option value="Wi-Fi 6">Wi-Fi 6</option>
+                      <option value="Wi-Fi 6E">Wi-Fi 6E</option>
+                      <option value="Wi-Fi 7">Wi-Fi 7</option>
+                    </select>
+                  </div>
+
+                  <div className="campo-formulario">
+                    <label>Firmware</label>
+                    <input
+                      name="firmware"
+                      value={formulario.firmware}
+                      onChange={manejarCambio}
+                      placeholder="Versión de firmware"
+                    />
                   </div>
                 </div>
               </div>
-                            {/* CARACTERÍSTICAS TÉCNICAS POR CATEGORÍA */}
-              {!esSoftware && formulario.id_tipo_activo && (
-                <div className="formulario-seccion">
-                  <h3>
-                    Características técnicas de{" "}
-                    {categoriaSeleccionada?.categoria || "el equipo"}
-                  </h3>
 
-                  <div className="formulario-grid">
-
-                    {/* TIPO DE EQUIPO */}
-                    {(esComputadora || esTablet) && (
-                      <div className="campo-formulario">
-                        <label>Tipo de equipo</label>
-                        <select
-                          name="tipo_equipo"
-                          value={formulario.tipo_equipo}
-                          onChange={manejarCambio}
-                        >
-                          <option value="">Selecciona una opción</option>
-                          {esComputadora && (
-                            <>
-                              <option value="Escritorio">Computadora de escritorio</option>
-                              <option value="Laptop">Laptop</option>
-                              <option value="MacBook">MacBook</option>
-                              <option value="iMac">iMac</option>
-                              <option value="Mac mini">Mac mini</option>
-                              <option value="Servidor">Servidor</option>
-                            </>
-                          )}
-                          {esTablet && (
-                            <>
-                              <option value="iPad">iPad</option>
-                              <option value="Tablet Android">Tablet Android</option>
-                              <option value="Tableta con lápiz">Tableta con lápiz</option>
-                              <option value="Otra tablet">Otra tablet</option>
-                            </>
-                          )}
-                        </select>
-                      </div>
-                    )}
-
-                    {/* SISTEMA OPERATIVO */}
-                    {(esComputadora || esTablet || esDispositivoMovil) && (
-                      <div className="campo-formulario">
-                        <label>Sistema operativo</label>
-                        <input
-                          name="sistema_operativo"
-                          value={formulario.sistema_operativo}
-                          onChange={manejarCambio}
-                          placeholder="Ej. Windows 11, macOS, Android"
-                        />
-                      </div>
-                    )}
-
-                    {/* PROCESADOR */}
-                    {(esComputadora || esTablet) && (
-                      <div className="campo-formulario">
-                        <label>Procesador</label>
-                        <input
-                          name="procesador"
-                          value={formulario.procesador}
-                          onChange={manejarCambio}
-                          placeholder="Ej. Intel Core i5, AMD Ryzen, Apple M3"
-                        />
-                      </div>
-                    )}
-
-                    {/* MEMORIA RAM */}
-                    {(esComputadora || esTablet || esDispositivoMovil) && (
-                      <div className="campo-formulario">
-                        <label>Memoria RAM</label>
-                        <input
-                          name="memoria_ram"
-                          value={formulario.memoria_ram}
-                          onChange={manejarCambio}
-                          placeholder="Ej. 8 GB, 16 GB"
-                        />
-                      </div>
-                    )}
-
-                    {/* ALMACENAMIENTO */}
-                    {(esComputadora || esTablet || esDispositivoMovil || esAlmacenamiento) && (
-                      <div className="campo-formulario">
-                        <label>Almacenamiento / capacidad</label>
-                        <input
-                          name="almacenamiento"
-                          value={formulario.almacenamiento}
-                          onChange={manejarCambio}
-                          placeholder="Ej. SSD 512 GB, HDD 1 TB, 128 GB"
-                        />
-                      </div>
-                    )}
-
-                    {/* PANTALLAS */}
-                    {(esMonitor || esComputadora || esTablet || esDispositivoMovil || nombreCategoriaNormalizado.includes("proyector")) && (
-                      <>
-                        <div className="campo-formulario">
-                          <label>Tamaño de pantalla</label>
-                          <input
-                            name="tamano_pantalla"
-                            value={formulario.tamano_pantalla}
-                            onChange={manejarCambio}
-                            placeholder="Ej. 24 pulgadas"
-                          />
-                        </div>
-
-                        <div className="campo-formulario">
-                          <label>Resolución</label>
-                          <input
-                            name="resolucion"
-                            value={formulario.resolucion}
-                            onChange={manejarCambio}
-                            placeholder="Ej. 1920 x 1080, Full HD, 4K"
-                          />
-                        </div>
-                      </>
-                    )}
-
-                    {/* IMPRESORAS Y MULTIFUNCIONALES */}
-                    {(esImpresora || esEscaner) && (
-                      <>
-                        <div className="campo-formulario">
-                          <label>Consumible</label>
-                          <input
-                            name="consumible"
-                            value={formulario.consumible}
-                            onChange={manejarCambio}
-                            placeholder="Ej. Tóner, tinta, cinta"
-                          />
-                        </div>
-
-                        <div className="campo-formulario">
-                          <label>Tipo de impresión</label>
-                          <select
-                            name="tipo_impresion"
-                            value={formulario.tipo_impresion}
-                            onChange={manejarCambio}
-                          >
-                            <option value="">Selecciona una opción</option>
-                            <option value="Láser">Láser</option>
-                            <option value="Inyección de tinta">Inyección de tinta</option>
-                            <option value="Térmica">Térmica</option>
-                            <option value="Matriz de puntos">Matriz de puntos</option>
-                            <option value="Térmica directa">Térmica directa</option>
-                            <option value="Transferencia térmica">Transferencia térmica</option>
-                            <option value="No aplica">No aplica</option>
-                          </select>
-                        </div>
-
-                        <div className="campo-formulario">
-                          <label>Impresión a color</label>
-                          <select
-                            name="color"
-                            value={formulario.color}
-                            onChange={manejarCambio}
-                          >
-                            <option value="">Selecciona una opción</option>
-                            <option value="Color">Color</option>
-                            <option value="Blanco y negro">Blanco y negro</option>
-                            <option value="Monocromática">Monocromática</option>
-                          </select>
-                        </div>
-                      </>
-                    )}
-
-                    {/* LECTORES DE CÓDIGO */}
-                    {(esLectorCodigo || nombreCategoriaNormalizado.includes("receptor")) && (
-                      <>
-                        <div className="campo-formulario">
-                          <label>Tipo de lectura</label>
-                          <select
-                            name="tipo_lectura_codigo"
-                            value={formulario.tipo_lectura_codigo}
-                            onChange={manejarCambio}
-                          >
-                            <option value="">Selecciona una opción</option>
-                            <option value="1D">Código de barras 1D</option>
-                            <option value="2D">Código 2D / QR</option>
-                            <option value="1D y 2D">Código 1D y 2D</option>
-                            <option value="No aplica">No aplica</option>
-                          </select>
-                        </div>
-
-                        <div className="campo-formulario">
-                          <label>Tipo de conexión</label>
-                          <select
-                            name="tipo_conexion"
-                            value={formulario.tipo_conexion}
-                            onChange={manejarCambio}
-                          >
-                            <option value="">Selecciona una opción</option>
-                            <option value="USB">USB</option>
-                            <option value="Bluetooth">Bluetooth</option>
-                            <option value="Inalámbrica 2.4 GHz">Inalámbrica 2.4 GHz</option>
-                            <option value="Cable USB y Bluetooth">Cable USB y Bluetooth</option>
-                            <option value="Ethernet">Ethernet</option>
-                          </select>
-                        </div>
-                      </>
-                    )}
-
-                    {/* DISPOSITIVOS MÓVILES */}
-                    {esDispositivoMovil && (
-                      <>
-                        <div className="campo-formulario">
-                          <label>IMEI</label>
-                          <input
-                            name="imei"
-                            value={formulario.imei}
-                            onChange={manejarCambio}
-                            placeholder="Número IMEI"
-                          />
-                        </div>
-
-                        <div className="campo-formulario">
-                          <label>Número telefónico</label>
-                          <input
-                            name="numero_telefonico"
-                            value={formulario.numero_telefonico}
-                            onChange={manejarCambio}
-                            placeholder="Número de línea"
-                          />
-                        </div>
-
-                        <div className="campo-formulario">
-                          <label>Conectividad móvil</label>
-                          <select
-                            name="conectividad_movil"
-                            value={formulario.conectividad_movil}
-                            onChange={manejarCambio}
-                          >
-                            <option value="">Selecciona una opción</option>
-                            <option value="Wi-Fi">Wi-Fi</option>
-                            <option value="4G">4G</option>
-                            <option value="5G">5G</option>
-                            <option value="Wi-Fi y 4G">Wi-Fi y 4G</option>
-                            <option value="Wi-Fi y 5G">Wi-Fi y 5G</option>
-                          </select>
-                        </div>
-                      </>
-                    )}
-
-                    {/* EQUIPOS DE RED */}
-                    {esEquipoRed && (
-                      <>
-                        <div className="campo-formulario">
-                          <label>Tipo de dispositivo de red</label>
-                          <input
-                            name="tipo_dispositivo_red"
-                            value={formulario.tipo_dispositivo_red}
-                            onChange={manejarCambio}
-                            placeholder="Ej. Router, Switch, Access Point, Firewall"
-                          />
-                        </div>
-
-                        <div className="campo-formulario">
-                          <label>Número de puertos</label>
-                          <input
-                            type="number"
-                            min="0"
-                            name="numero_puertos"
-                            value={formulario.numero_puertos}
-                            onChange={manejarCambio}
-                            placeholder="Ej. 24"
-                          />
-                        </div>
-
-                        <div className="campo-formulario">
-                          <label>Velocidad de puertos</label>
-                          <input
-                            name="velocidad_puertos"
-                            value={formulario.velocidad_puertos}
-                            onChange={manejarCambio}
-                            placeholder="Ej. 1 Gbps, 10 Gbps"
-                          />
-                        </div>
-
-                        <div className="campo-formulario">
-                          <label>Tipo de conexión de red</label>
-                          <select
-                            name="tipo_conexion_red"
-                            value={formulario.tipo_conexion_red}
-                            onChange={manejarCambio}
-                          >
-                            <option value="">Selecciona una opción</option>
-                            <option value="Ethernet">Ethernet</option>
-                            <option value="Fibra óptica">Fibra óptica</option>
-                            <option value="Inalámbrica">Inalámbrica</option>
-                            <option value="Ethernet y fibra óptica">Ethernet y fibra óptica</option>
-                          </select>
-                        </div>
-
-                        <div className="campo-formulario">
-                          <label>Estándar Wi-Fi</label>
-                          <select
-                            name="estandar_wifi"
-                            value={formulario.estandar_wifi}
-                            onChange={manejarCambio}
-                          >
-                            <option value="">No aplica / Selecciona</option>
-                            <option value="Wi-Fi 4">Wi-Fi 4</option>
-                            <option value="Wi-Fi 5">Wi-Fi 5</option>
-                            <option value="Wi-Fi 6">Wi-Fi 6</option>
-                            <option value="Wi-Fi 6E">Wi-Fi 6E</option>
-                            <option value="Wi-Fi 7">Wi-Fi 7</option>
-                          </select>
-                        </div>
-
-                        <div className="campo-formulario">
-                          <label>Firmware</label>
-                          <input
-                            name="firmware"
-                            value={formulario.firmware}
-                            onChange={manejarCambio}
-                            placeholder="Versión de firmware"
-                          />
-                        </div>
-                      </>
-                    )}
-
-                    {/* DIRECCIONES DE RED */}
-                    {permiteDireccionRed && (
-                      <>
-                        <div className="campo-formulario">
-                          <label>Dirección IP</label>
-                          <input
-                            name="direccion_ip"
-                            value={formulario.direccion_ip}
-                            onChange={manejarCambio}
-                            placeholder="Ej. 192.168.1.100"
-                            maxLength={45}
-                          />
-                        </div>
-
-                        <div className="campo-formulario">
-                          <label>Dirección MAC</label>
-                          <input
-                            name="direccion_mac"
-                            value={formulario.direccion_mac}
-                            onChange={manejarCambio}
-                            placeholder="Ej. 00:1A:2B:3C:4D:5E"
-                            maxLength={17}
-                          />
-                        </div>
-                      </>
-                    )}
-
-                    {/* PERIFÉRICOS Y ACCESORIOS */}
-                    {(esPeriferico || esEnergia || esAlmacenamiento || (!esComputadora && !esTablet && !esDispositivoMovil && !esEquipoRed && !esImpresora && !esEscaner && !esMonitor && !esLectorCodigo)) && (
-                      <>
-                        <div className="campo-formulario">
-                          <label>Tipo de conexión</label>
-                          <select
-                            name="tipo_conexion"
-                            value={formulario.tipo_conexion}
-                            onChange={manejarCambio}
-                          >
-                            <option value="">Selecciona una opción</option>
-                            <option value="USB">USB</option>
-                            <option value="USB-C">USB-C</option>
-                            <option value="HDMI">HDMI</option>
-                            <option value="DisplayPort">DisplayPort</option>
-                            <option value="Bluetooth">Bluetooth</option>
-                            <option value="Inalámbrica">Inalámbrica</option>
-                            <option value="Ethernet">Ethernet</option>
-                            <option value="SATA">SATA</option>
-                            <option value="PCI Express">PCI Express</option>
-                            <option value="No aplica">No aplica</option>
-                          </select>
-                        </div>
-
-                        <div className="campo-formulario">
-                          <label>Características / tipo de componente</label>
-                          <input
-                            name="tipo_equipo"
-                            value={formulario.tipo_equipo}
-                            onChange={manejarCambio}
-                            placeholder="Describe el tipo o característica del equipo"
-                          />
-                        </div>
-                      </>
-                    )}
-
-                  </div>
-                </div>
-              )}
-              {/* SOFTWARE Y LICENCIAMIENTO */}
-              {esSoftware && (
-                <div className="formulario-seccion">
-                  <h3>Información de software y licenciamiento</h3>
-
-                  <div className="formulario-grid">
-                    <div className="campo-formulario">
-                      <label>Tipo de software</label>
-                      <select
-                        name="tipo_software"
-                        value={formulario.tipo_software}
-                        onChange={manejarCambio}
-                      >
-                        <option value="">Selecciona una opción</option>
-                        <option value="Sistema operativo">
-                          Sistema operativo
-                        </option>
-                        <option value="Ofimática">Ofimática</option>
-                        <option value="Antivirus">Antivirus</option>
-                        <option value="Aplicación empresarial">
-                          Aplicación empresarial
-                        </option>
-                        <option value="Diseño y edición">
-                          Diseño y edición
-                        </option>
-                        <option value="Otro">Otro</option>
-                      </select>
-                    </div>
-
-                    <div className="campo-formulario">
-                      <label>Nombre del software</label>
-                      <input
-                        type="text"
-                        name="nombre_software"
-                        value={formulario.nombre_software}
-                        onChange={manejarCambio}
-                        placeholder="Ej. Microsoft Office 2021"
-                      />
-                    </div>
-
-                    <div className="campo-formulario">
-                      <label>Fabricante</label>
-                      <input
-                        type="text"
-                        name="fabricante_software"
-                        value={formulario.fabricante_software}
-                        onChange={manejarCambio}
-                        placeholder="Ej. Microsoft"
-                      />
-                    </div>
-
-                    <div className="campo-formulario">
-                      <label>Versión</label>
-                      <input
-                        type="text"
-                        name="version_software"
-                        value={formulario.version_software}
-                        onChange={manejarCambio}
-                        placeholder="Ej. Office 2021"
-                      />
-                    </div>
-
-                    <div className="campo-formulario">
-                      <label>Tipo de licencia</label>
-                      <select
-                        name="tipo_licencia"
-                        value={formulario.tipo_licencia}
-                        onChange={manejarCambio}
-                      >
-                        <option value="">Selecciona una opción</option>
-                        <option value="Perpetua">Perpetua</option>
-                        <option value="Suscripción">Suscripción</option>
-                        <option value="OEM">OEM</option>
-                        <option value="Por volumen">Por volumen</option>
-                        <option value="Gratuita">Gratuita</option>
-                        <option value="Prueba">Prueba</option>
-                      </select>
-                    </div>
-
-                    <div className="campo-formulario">
-                      <label>Clave de licencia</label>
-                      <input
-                        type="text"
-                        name="clave_licencia"
-                        value={formulario.clave_licencia}
-                        onChange={manejarCambio}
-                        placeholder="Clave o identificador de licencia"
-                      />
-                    </div>
-
-                    <div className="campo-formulario">
-                      <label>Cantidad de licencias</label>
-                      <input
-                        type="number"
-                        name="cantidad_licencias"
-                        value={formulario.cantidad_licencias}
-                        onChange={manejarCambio}
-                        min="0"
-                        step="1"
-                        placeholder="Ej. 25"
-                      />
-                    </div>
-
-                    <div className="campo-formulario">
-                      <label>Licencias asignadas</label>
-                      <input
-                        type="number"
-                        name="licencias_asignadas"
-                        value={formulario.licencias_asignadas}
-                        onChange={manejarCambio}
-                        min="0"
-                        step="1"
-                        placeholder="Ej. 18"
-                      />
-                    </div>
-
-                    <div className="campo-formulario">
-                      <label>Fecha de activación</label>
-                      <input
-                        type="date"
-                        name="fecha_activacion"
-                        value={formulario.fecha_activacion}
-                        onChange={manejarCambio}
-                      />
-                    </div>
-
-                    <div className="campo-formulario">
-                      <label>Fecha de vencimiento</label>
-                      <input
-                        type="date"
-                        name="fecha_vencimiento"
-                        value={formulario.fecha_vencimiento}
-                        onChange={manejarCambio}
-                      />
-                    </div>
-
-                    <div className="campo-formulario">
-                      <label>Estado de la licencia</label>
-                      <select
-                        name="estado_licencia"
-                        value={formulario.estado_licencia}
-                        onChange={manejarCambio}
-                      >
-                        <option value="">Selecciona una opción</option>
-                        <option value="Activa">Activa</option>
-                        <option value="Por vencer">Por vencer</option>
-                        <option value="Vencida">Vencida</option>
-                        <option value="Suspendida">Suspendida</option>
-                        <option value="Sin activar">Sin activar</option>
-                      </select>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* INFORMACIÓN DE ADQUISICIÓN */}
               <div className="formulario-seccion">
                 <h3>Información de adquisición</h3>
 
@@ -1902,7 +1148,7 @@ const eliminarActivo = async (id_activo) => {
                     <input
                       type="date"
                       name="fecha_adquisicion"
-                      value={formulario.fecha_adquisicion}
+                      value={formulario.fecha_adquisicion || ""}
                       onChange={manejarCambio}
                     />
                   </div>
@@ -1924,7 +1170,7 @@ const eliminarActivo = async (id_activo) => {
                     <label>Moneda</label>
                     <select
                       name="moneda"
-                      value={formulario.moneda}
+                      value={formulario.moneda || "MXN"}
                       onChange={manejarCambio}
                     >
                       <option value="MXN">MXN</option>
@@ -1937,35 +1183,9 @@ const eliminarActivo = async (id_activo) => {
                     <input
                       type="text"
                       name="numero_factura"
-                      value={formulario.numero_factura}
+                      value={formulario.numero_factura || ""}
                       onChange={manejarCambio}
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* INFORMACIÓN DE BAJA */}
-              <div className="formulario-seccion">
-                <h3>Información de baja</h3>
-
-                <div className="formulario-grid">
-                  <div className="campo-formulario">
-                    <label>Fecha de baja</label>
-                    <input
-                      type="date"
-                      name="fecha_baja"
-                      value={formulario.fecha_baja}
-                      onChange={manejarCambio}
-                    />
-                  </div>
-
-                  <div className="campo-formulario">
-                    <label>Motivo de baja</label>
-                    <input
-                      type="text"
-                      name="motivo_baja"
-                      value={formulario.motivo_baja}
-                      onChange={manejarCambio}
+                      maxLength={200}
                     />
                   </div>
 
@@ -1973,7 +1193,7 @@ const eliminarActivo = async (id_activo) => {
                     <label>Observaciones</label>
                     <textarea
                       name="observaciones"
-                      value={formulario.observaciones}
+                      value={formulario.observaciones || ""}
                       onChange={manejarCambio}
                       rows="3"
                       placeholder="Información adicional del activo..."
@@ -1982,7 +1202,6 @@ const eliminarActivo = async (id_activo) => {
                 </div>
               </div>
 
-              {/* BOTONES */}
               <div className="modal-acciones">
                 <button
                   type="button"
@@ -2003,7 +1222,6 @@ const eliminarActivo = async (id_activo) => {
         </div>
       )}
 
-      {/* DETALLE DEL ACTIVO */}
       {activoDetalle && (
         <div
           className="modal-fondo"
@@ -2025,7 +1243,6 @@ const eliminarActivo = async (id_activo) => {
               </button>
             </div>
 
-            {/* INFORMACIÓN GENERAL */}
             <div className="formulario-seccion">
               <h3>Información general</h3>
 
@@ -2035,86 +1252,43 @@ const eliminarActivo = async (id_activo) => {
               </p>
 
               <p>
-                <strong>Tipo:</strong>{" "}
+                <strong>Clasificación:</strong>{" "}
                 {obtenerNombreCategoria(activoDetalle)}
               </p>
 
-              {activoDetalle.tipo_equipo && (
-                <p>
-                  <strong>Tipo de equipo:</strong>{" "}
-                  {activoDetalle.tipo_equipo}
-                </p>
-              )}
-
               <p>
                 <strong>Estado:</strong>{" "}
-                {activoDetalle.estado_activo}
+                {activoDetalle.estado_activo || "—"}
               </p>
 
               <p>
-                <strong>Marca:</strong> {activoDetalle.marca}
+                <strong>Marca:</strong> {activoDetalle.marca || "—"}
               </p>
 
               <p>
-                <strong>Modelo:</strong> {activoDetalle.modelo}
+                <strong>Modelo:</strong> {activoDetalle.modelo || "—"}
               </p>
 
               <p>
                 <strong>Serie:</strong>{" "}
                 {activoDetalle.numero_serie || "—"}
               </p>
+
               <p>
                 <strong>Proveedor de adquisición:</strong>{" "}
-                {proveedores.find(
-                (proveedor) =>
-                String(proveedor.id_proveedor) ===String(activoDetalle.id_proveedor_adquisicion)
-                )?.razon_social || "Sin proveedor"}
+                {proveedorDetalle(activoDetalle)}
               </p>
             </div>
 
-            {/* UBICACIÓN */}
-            <div className="formulario-seccion">
-              <h3>Ubicación del activo</h3>
-
-              <p>
-                <strong>Sede:</strong>{" "}
-                {sedesInventario.find(
-                  (sede) =>
-                    String(sede.id_sede) ===
-                    String(activoDetalle.id_sede)
-                )?.nombre || "—"}
-              </p>
-
-              <p>
-                <strong>Departamento:</strong>{" "}
-                {departamentosInventario.find(
-                  (departamento) =>
-                    String(departamento.id_departamento) ===
-                    String(activoDetalle.id_departamento)
-                )?.nombre || "—"}
-              </p>
-
-              <p>
-                <strong>Ubicación:</strong>{" "}
-                {ubicacionesInventario.find(
-                  (ubicacion) =>
-                    String(ubicacion.id_ubicacion) ===
-                    String(activoDetalle.id_ubicacion)
-                )?.nombre || "—"}
-              </p>
-            </div>
-
-            {/* CARACTERÍSTICAS TÉCNICAS */}
             <div className="formulario-seccion">
               <h3>Características técnicas</h3>
 
               {[
+                ["Tipo o característica del equipo", "tipo_equipo"],
                 ["Sistema operativo", "sistema_operativo"],
                 ["Procesador", "procesador"],
                 ["Memoria RAM", "memoria_ram"],
                 ["Almacenamiento", "almacenamiento"],
-                ["Dirección IP", "direccion_ip"],
-                ["Dirección MAC", "direccion_mac"],
                 ["Tamaño de pantalla", "tamano_pantalla"],
                 ["Resolución", "resolucion"],
                 ["Tipo de lectura", "tipo_lectura_codigo"],
@@ -2132,57 +1306,17 @@ const eliminarActivo = async (id_activo) => {
                 ["Estándar Wi-Fi", "estandar_wifi"],
                 ["Firmware", "firmware"],
               ].map(([etiqueta, campo]) =>
-                activoDetalle[campo] !== "" &&
-                activoDetalle[campo] != null ? (
-                  <p key={campo}>
-                    <strong>{etiqueta}:</strong>{" "}
-                    {activoDetalle[campo]}
-                  </p>
-                ) : null
+                mostrarCampoDetalle(activoDetalle, etiqueta, campo)
               )}
             </div>
 
-            {/* SOFTWARE Y LICENCIAMIENTO */}
-            <div className="formulario-seccion">
-              <h3>Software y licenciamiento</h3>
-
-              {[
-                ["Tipo de software", "tipo_software"],
-                ["Nombre del software", "nombre_software"],
-                ["Fabricante", "fabricante_software"],
-                ["Versión", "version_software"],
-                ["Tipo de licencia", "tipo_licencia"],
-                ["Clave de licencia", "clave_licencia"],
-                ["Cantidad de licencias", "cantidad_licencias"],
-                ["Licencias asignadas", "licencias_asignadas"],
-                ["Fecha de activación", "fecha_activacion"],
-                ["Fecha de vencimiento", "fecha_vencimiento"],
-                ["Estado de la licencia", "estado_licencia"],
-              ].map(([etiqueta, campo]) =>
-                activoDetalle[campo] !== "" &&
-                activoDetalle[campo] != null ? (
-                  <p key={campo}>
-                    <strong>{etiqueta}:</strong>{" "}
-                    {activoDetalle[campo]}
-                  </p>
-                ) : null
-              )}
-            </div>
-
-            {/* SOFTWARE INSTALADO Y ASIGNADO */}
             <div className="formulario-seccion">
               <h3>Software instalado y asignado</h3>
 
               {(() => {
-                const softwareDelEquipo = asignacionesSoftware.filter(
-                  (asignacion) =>
-                    asignacion.destino === "Equipo" &&
-                    String(asignacion.equipoId) ===
-                      String(activoDetalle.id_activo) &&
-                    asignacion.estado === "Asignada"
-                );
+                const software = softwareDelActivo(activoDetalle);
 
-                if (softwareDelEquipo.length === 0) {
+                if (software.length === 0) {
                   return (
                     <p>
                       Este equipo no tiene software ni licencias asignadas.
@@ -2190,16 +1324,16 @@ const eliminarActivo = async (id_activo) => {
                   );
                 }
 
-                return softwareDelEquipo.map((asignacion) => (
+                return software.map((asignacion) => (
                   <div key={asignacion.id}>
                     <p>
                       <strong>Software:</strong>{" "}
-                      {asignacion.software}
+                      {asignacion.software || "—"}
                     </p>
 
                     <p>
                       <strong>Versión:</strong>{" "}
-                      {asignacion.version}
+                      {asignacion.version || "—"}
                     </p>
 
                     <p>
@@ -2209,7 +1343,7 @@ const eliminarActivo = async (id_activo) => {
 
                     <p>
                       <strong>Estado:</strong>{" "}
-                      {asignacion.estado}
+                      {asignacion.estado || "—"}
                     </p>
 
                     <p>
@@ -2223,7 +1357,6 @@ const eliminarActivo = async (id_activo) => {
               })()}
             </div>
 
-            {/* ADQUISICIÓN */}
             <div className="formulario-seccion">
               <h3>Información de adquisición</h3>
 
@@ -2234,10 +1367,10 @@ const eliminarActivo = async (id_activo) => {
 
               <p>
                 <strong>Costo:</strong>{" "}
-                {activoDetalle.costo_adquisicion !== ""
+                {activoDetalle.costo_adquisicion != null
                   ? activoDetalle.costo_adquisicion
                   : "—"}{" "}
-                {activoDetalle.moneda}
+                {activoDetalle.moneda || "MXN"}
               </p>
 
               <p>
@@ -2245,7 +1378,7 @@ const eliminarActivo = async (id_activo) => {
                 {activoDetalle.numero_factura || "—"}
               </p>
             </div>
-            {/* BAJA Y OBSERVACIONES */}
+
             <div className="formulario-seccion">
               <h3>Información de baja</h3>
 
@@ -2278,7 +1411,6 @@ const eliminarActivo = async (id_activo) => {
         </div>
       )}
 
-      {/* AVISOS */}
       {mostrarAviso && (
         <div className="aviso-fondo">
           <div

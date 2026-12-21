@@ -3,9 +3,8 @@ const express = require("express");
 const router = express.Router();
 const { connectDB, sql } = require("../config/database");
 
-// ======================================================
+
 // VALIDAR Y NORMALIZAR DATOS DEL COLABORADOR
-// ======================================================
 
 function prepararDatosColaborador(body, permitirDepartamentoNulo = false) {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
@@ -116,9 +115,8 @@ function prepararDatosColaborador(body, permitirDepartamentoNulo = false) {
   };
 }
 
-// ======================================================
+
 // VALIDAR EXISTENCIA DEL DEPARTAMENTO
-// ======================================================
 
 async function validarDepartamento(pool, idDepartamento) {
   const resultado = await pool.request()
@@ -132,9 +130,9 @@ async function validarDepartamento(pool, idDepartamento) {
   return resultado.recordset.length > 0;
 }
 
-// ======================================================
+
 // CONSULTAR COLABORADORES
-// ======================================================
+
 
 router.get("/", async (_req, res) => {
   try {
@@ -171,9 +169,8 @@ router.get("/", async (_req, res) => {
   }
 });
 
-// ======================================================
+
 // REGISTRAR COLABORADOR
-// ======================================================
 
 router.post("/", async (req, res) => {
   try {
@@ -251,9 +248,9 @@ router.post("/", async (req, res) => {
   }
 });
 
-// ======================================================
+
 // ACTUALIZAR COLABORADOR
-// ======================================================
+
 
 router.put("/:id", async (req, res) => {
   try {
