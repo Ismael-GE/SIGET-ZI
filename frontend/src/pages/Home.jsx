@@ -747,6 +747,7 @@ const puedeConsultar = (modulo) => {
             estadosActivos={estadosActivos}
             asignacionesSoftware={asignacionesSoftware}
             usuario={usuario}
+            colaboradores={colaboradores}
             direccionesInventario={direccionesInventario}
             departamentosInventario={departamentosInventario}
             sedesInventario={sedesInventario}

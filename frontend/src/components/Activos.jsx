@@ -31,6 +31,7 @@ const ESTADO_BAJA_ID = 13;
 
 const formularioInicial = {
   numero_inventario: "",
+  id_tipo_activo: "",
   tipo_equipo: "",
   numero_serie: "",
   marca: "",
@@ -75,6 +76,12 @@ function normalizarTexto(valor = "") {
     .trim();
 }
 
+function esClasificacionDeSoftware(categoria) {
+  const nombre = normalizarTexto(categoria?.categoria);
+
+  return /software|licencia/.test(nombre);
+}
+
 function Activos({
   equipos = [],
   setEquipos,
@@ -92,6 +99,17 @@ function Activos({
   const [activoEditando, setActivoEditando] = useState(null);
   const [activoDetalle, setActivoDetalle] = useState(null);
   const [busqueda, setBusqueda] = useState("");
+
+  /*
+   * Se muestran únicamente las clasificaciones habilitadas.
+   * Software y licencias se administran en su propio módulo.
+   */
+  const categoriasDisponibles = categorias.filter(
+    (categoria) =>
+      (categoria.habilitado === true ||
+        Number(categoria.habilitado) === 1) &&
+      !esClasificacionDeSoftware(categoria)
+  );
 
   const mostrarMensaje = (texto, tipo = "error") => {
     setMensaje(texto);
@@ -113,6 +131,7 @@ function Activos({
       ...formularioInicial,
       numero_inventario: generarNumeroInventario(),
     });
+
     setActivoEditando(null);
     setMostrarModal(true);
   };
@@ -147,95 +166,6 @@ function Activos({
       activo.categoria ||
       "Sin clasificación"
     );
-  };
-
-  /*
-   * La clasificación se recupera del inventario existente.
-   * Se exige coincidencia de marca y modelo para evitar
-   * asignar una categoría incorrecta.
-   */
-  const resolverTipoActivo = (marca, modelo, idExcluir = null) => {
-    const marcaBuscada = normalizarTexto(marca);
-    const modeloBuscado = normalizarTexto(modelo);
-
-    if (!marcaBuscada || !modeloBuscado) {
-      return {
-        correcto: false,
-        mensaje: "Captura la marca y el modelo para identificar la clasificación.",
-      };
-    }
-
-    const coincidencias = equipos.filter((activo) => {
-      if (
-        idExcluir !== null &&
-        String(activo.id_activo) === String(idExcluir)
-      ) {
-        return false;
-      }
-
-      return (
-        normalizarTexto(activo.marca) === marcaBuscada &&
-        normalizarTexto(activo.modelo) === modeloBuscado &&
-        activo.id_tipo_activo != null
-      );
-    });
-
-    const idsEncontrados = [
-      ...new Set(
-        coincidencias.map((activo) => String(activo.id_tipo_activo))
-      ),
-    ];
-
-    if (idsEncontrados.length === 0) {
-      return {
-        correcto: false,
-        mensaje:
-          "No se encontró una clasificación para esta combinación de marca y modelo en los activos existentes. No se guardó el registro para evitar una clasificación incorrecta.",
-      };
-    }
-
-    if (idsEncontrados.length > 1) {
-      return {
-        correcto: false,
-        mensaje:
-          "La marca y el modelo coinciden con más de una clasificación en el inventario. Es necesario corregir esa inconsistencia antes de registrar.",
-      };
-    }
-
-    const idTipoActivo = Number(idsEncontrados[0]);
-    const categoria = obtenerCategoriaPorId(idTipoActivo);
-
-    if (!categoria) {
-      return {
-        correcto: false,
-        mensaje:
-          "La clasificación encontrada no existe en el catálogo de tipos de activo de SIGET-ZI.",
-      };
-    }
-
-    if (categoria.habilitado === false || Number(categoria.habilitado) === 0) {
-      return {
-        correcto: false,
-        mensaje:
-          "La clasificación encontrada está deshabilitada en el catálogo.",
-      };
-    }
-
-    const nombreCategoria = normalizarTexto(categoria.categoria);
-
-    if (/software|licencia/.test(nombreCategoria)) {
-      return {
-        correcto: false,
-        mensaje:
-          "El software y las licencias deben registrarse desde el módulo Software y licencias.",
-      };
-    }
-
-    return {
-      correcto: true,
-      id_tipo_activo: idTipoActivo,
-      categoria,
-    };
   };
 
   const obtenerDatosTecnicos = () => ({
@@ -273,6 +203,39 @@ function Activos({
         ? formulario.marca_personalizada.trim()
         : formulario.marca.trim();
 
+    if (!formulario.id_tipo_activo) {
+      mostrarMensaje("Selecciona la clasificación del inventario.");
+      return;
+    }
+
+    const clasificacion = obtenerCategoriaPorId(
+      formulario.id_tipo_activo
+    );
+
+    if (!clasificacion) {
+      mostrarMensaje(
+        "La clasificación seleccionada no existe en el catálogo de tipos de activo."
+      );
+      return;
+    }
+
+    if (
+      clasificacion.habilitado === false ||
+      Number(clasificacion.habilitado) === 0
+    ) {
+      mostrarMensaje(
+        "La clasificación seleccionada está deshabilitada. Selecciona una clasificación habilitada."
+      );
+      return;
+    }
+
+    if (esClasificacionDeSoftware(clasificacion)) {
+      mostrarMensaje(
+        "El software y las licencias deben registrarse desde el módulo Software y licencias."
+      );
+      return;
+    }
+
     if (!marcaFinal || !formulario.modelo.trim()) {
       mostrarMensaje(
         "Completa los campos obligatorios: marca y modelo."
@@ -288,19 +251,8 @@ function Activos({
       return;
     }
 
-    const clasificacion = resolverTipoActivo(
-      marcaFinal,
-      formulario.modelo,
-      activoEditando
-    );
-
-    if (!clasificacion.correcto) {
-      mostrarMensaje(clasificacion.mensaje);
-      return;
-    }
-
     const nombreCategoria = normalizarTexto(
-      clasificacion.categoria.categoria
+      clasificacion.categoria
     );
 
     const esComputadora =
@@ -315,7 +267,7 @@ function Activos({
       !formulario.tipo_equipo.trim()
     ) {
       mostrarMensaje(
-        "Selecciona el subtipo de equipo para esta computadora o tableta."
+        "Selecciona o describe el subtipo de equipo para esta computadora o tableta."
       );
       return;
     }
@@ -381,7 +333,7 @@ function Activos({
         : Number(formulario.id_proveedor_adquisicion);
 
     const datosBase = {
-      id_tipo_activo: clasificacion.id_tipo_activo,
+      id_tipo_activo: Number(formulario.id_tipo_activo),
       id_proveedor_adquisicion: proveedorSeleccionado,
       numero_inventario: formulario.numero_inventario.trim(),
       numero_serie: formulario.numero_serie.trim() || null,
@@ -395,7 +347,7 @@ function Activos({
       moneda: formulario.moneda || "MXN",
       numero_factura: formulario.numero_factura.trim() || null,
       observaciones: formulario.observaciones.trim() || null,
-      tipo_activo: clasificacion.categoria.categoria,
+      tipo_activo: clasificacion.categoria,
       ...obtenerDatosTecnicos(),
     };
 
@@ -426,10 +378,12 @@ function Activos({
         );
 
         cerrarFormulario();
+
         mostrarMensaje(
           respuesta.mensaje || "Activo actualizado correctamente.",
           "exito"
         );
+
         return;
       }
 
@@ -456,6 +410,7 @@ function Activos({
       ]);
 
       cerrarFormulario();
+
       mostrarMensaje(
         respuesta.mensaje || "Activo registrado correctamente.",
         "exito"
@@ -477,6 +432,7 @@ function Activos({
     setFormulario({
       ...formularioInicial,
       ...activo,
+      id_tipo_activo: String(activo.id_tipo_activo ?? ""),
       marca: marcaExiste ? marcaRegistrada : "OTRA",
       marca_personalizada: marcaExiste ? "" : marcaRegistrada,
       id_proveedor_adquisicion: String(
@@ -594,16 +550,31 @@ function Activos({
     );
   };
 
-  const categoriaFormulario = activoEditando !== null
-    ? equipos.find(
-        (activo) =>
-          String(activo.id_activo) === String(activoEditando)
-      )
-    : null;
+  const categoriaFormulario =
+    activoEditando !== null
+      ? equipos.find(
+          (activo) =>
+            String(activo.id_activo) === String(activoEditando)
+        )
+      : null;
 
-  const nombreCategoriaFormulario = categoriaFormulario
-    ? obtenerNombreCategoria(categoriaFormulario)
-    : "Se determinará automáticamente al guardar";
+  /*
+   * Si el activo que se edita tiene una clasificación histórica
+   * deshabilitada, se conserva visible para no ocultar su valor actual.
+   */
+  const categoriaHistorica =
+    formulario.id_tipo_activo &&
+    !categoriasDisponibles.some(
+      (categoria) =>
+        String(categoria.id_tipo_activo) ===
+        String(formulario.id_tipo_activo)
+    )
+      ? obtenerCategoriaPorId(formulario.id_tipo_activo)
+      : null;
+
+  const categoriasParaFormulario = categoriaHistorica
+    ? [...categoriasDisponibles, categoriaHistorica]
+    : categoriasDisponibles;
 
   return (
     <div className="activos-container">
@@ -655,6 +626,7 @@ function Activos({
                   <td>{activo.modelo || "—"}</td>
                   <td>{activo.numero_serie || "—"}</td>
                   <td>{activo.estado_activo || "—"}</td>
+
                   <td className="acciones-activo">
                     <button
                       type="button"
@@ -721,21 +693,45 @@ function Activos({
 
                 <div className="formulario-grid">
                   <div className="campo-formulario">
-                    <label>Clasificación del inventario</label>
-                    <input
-                      type="text"
-                      value={nombreCategoriaFormulario}
-                      readOnly
-                      disabled
-                    />
+                    <label htmlFor="id_tipo_activo">
+                      Clasificación del inventario *
+                    </label>
+
+                    <select
+                      id="id_tipo_activo"
+                      name="id_tipo_activo"
+                      value={formulario.id_tipo_activo}
+                      onChange={manejarCambio}
+                      required
+                    >
+                      <option value="">
+                        Selecciona una clasificación
+                      </option>
+
+                      {categoriasParaFormulario.map((categoria) => (
+                        <option
+                          key={categoria.id_tipo_activo}
+                          value={categoria.id_tipo_activo}
+                        >
+                          {categoria.categoria}
+                          {categoriaHistorica &&
+                          String(categoria.id_tipo_activo) ===
+                            String(categoriaHistorica.id_tipo_activo)
+                            ? " (clasificación histórica)"
+                            : ""}
+                        </option>
+                      ))}
+                    </select>
+
                     <small>
-                      La clasificación se identifica automáticamente con
-                      la marca y el modelo registrados en el inventario.
+                      Selecciona la clasificación correspondiente al activo.
+                      El catálogo muestra las clasificaciones habilitadas.
                     </small>
                   </div>
 
                   <div className="campo-formulario">
                     <label>Estado del activo</label>
+
                     <input
                       type="text"
                       value={
@@ -750,6 +746,7 @@ function Activos({
                       readOnly
                       disabled
                     />
+
                     <small>
                       El estado se administra desde los procesos
                       correspondientes del sistema.
@@ -758,6 +755,7 @@ function Activos({
 
                   <div className="campo-formulario">
                     <label>Proveedor de adquisición</label>
+
                     <select
                       name="id_proveedor_adquisicion"
                       value={formulario.id_proveedor_adquisicion}
@@ -784,6 +782,7 @@ function Activos({
 
                   <div className="campo-formulario">
                     <label>Número de inventario</label>
+
                     <input
                       type="text"
                       value={formulario.numero_inventario}
@@ -794,6 +793,7 @@ function Activos({
 
                   <div className="campo-formulario">
                     <label>Número de serie</label>
+
                     <input
                       type="text"
                       name="numero_serie"
@@ -806,6 +806,7 @@ function Activos({
 
                   <div className="campo-formulario">
                     <label>Marca *</label>
+
                     <select
                       name="marca"
                       value={formulario.marca}
@@ -813,11 +814,13 @@ function Activos({
                       required
                     >
                       <option value="">Selecciona una marca</option>
+
                       {marcasDisponibles.map((marca) => (
                         <option key={marca} value={marca}>
                           {marca}
                         </option>
                       ))}
+
                       <option value="OTRA">Otra marca</option>
                     </select>
                   </div>
@@ -825,6 +828,7 @@ function Activos({
                   {formulario.marca === "OTRA" && (
                     <div className="campo-formulario">
                       <label>Escribe la marca *</label>
+
                       <input
                         type="text"
                         name="marca_personalizada"
@@ -839,6 +843,7 @@ function Activos({
 
                   <div className="campo-formulario">
                     <label>Modelo *</label>
+
                     <input
                       type="text"
                       name="modelo"
@@ -850,9 +855,10 @@ function Activos({
                     />
                   </div>
 
-                  {(activoEditando !== null) && (
+                  {activoEditando !== null && (
                     <div className="campo-formulario">
-                      <label>Clasificación actual</label>
+                      <label>Clasificación registrada anteriormente</label>
+
                       <input
                         type="text"
                         value={obtenerNombreCategoria(
@@ -872,6 +878,7 @@ function Activos({
                 <div className="formulario-grid">
                   <div className="campo-formulario">
                     <label>Tipo o característica del equipo</label>
+
                     <input
                       name="tipo_equipo"
                       value={formulario.tipo_equipo}
@@ -882,6 +889,7 @@ function Activos({
 
                   <div className="campo-formulario">
                     <label>Sistema operativo</label>
+
                     <input
                       name="sistema_operativo"
                       value={formulario.sistema_operativo}
@@ -892,6 +900,7 @@ function Activos({
 
                   <div className="campo-formulario">
                     <label>Procesador</label>
+
                     <input
                       name="procesador"
                       value={formulario.procesador}
@@ -902,6 +911,7 @@ function Activos({
 
                   <div className="campo-formulario">
                     <label>Memoria RAM</label>
+
                     <input
                       name="memoria_ram"
                       value={formulario.memoria_ram}
@@ -912,6 +922,7 @@ function Activos({
 
                   <div className="campo-formulario">
                     <label>Almacenamiento / capacidad</label>
+
                     <input
                       name="almacenamiento"
                       value={formulario.almacenamiento}
@@ -922,6 +933,7 @@ function Activos({
 
                   <div className="campo-formulario">
                     <label>Tamaño de pantalla</label>
+
                     <input
                       name="tamano_pantalla"
                       value={formulario.tamano_pantalla}
@@ -932,6 +944,7 @@ function Activos({
 
                   <div className="campo-formulario">
                     <label>Resolución</label>
+
                     <input
                       name="resolucion"
                       value={formulario.resolucion}
@@ -942,6 +955,7 @@ function Activos({
 
                   <div className="campo-formulario">
                     <label>Tipo de lectura de código</label>
+
                     <select
                       name="tipo_lectura_codigo"
                       value={formulario.tipo_lectura_codigo}
@@ -957,6 +971,7 @@ function Activos({
 
                   <div className="campo-formulario">
                     <label>Tipo de conexión</label>
+
                     <select
                       name="tipo_conexion"
                       value={formulario.tipo_conexion}
@@ -978,6 +993,7 @@ function Activos({
 
                   <div className="campo-formulario">
                     <label>Consumible</label>
+
                     <input
                       name="consumible"
                       value={formulario.consumible}
@@ -988,6 +1004,7 @@ function Activos({
 
                   <div className="campo-formulario">
                     <label>Tipo de impresión</label>
+
                     <select
                       name="tipo_impresion"
                       value={formulario.tipo_impresion}
@@ -1014,6 +1031,7 @@ function Activos({
 
                   <div className="campo-formulario">
                     <label>Impresión a color</label>
+
                     <select
                       name="color"
                       value={formulario.color}
@@ -1028,6 +1046,7 @@ function Activos({
 
                   <div className="campo-formulario">
                     <label>IMEI</label>
+
                     <input
                       name="imei"
                       value={formulario.imei}
@@ -1038,6 +1057,7 @@ function Activos({
 
                   <div className="campo-formulario">
                     <label>Número telefónico</label>
+
                     <input
                       name="numero_telefonico"
                       value={formulario.numero_telefonico}
@@ -1048,6 +1068,7 @@ function Activos({
 
                   <div className="campo-formulario">
                     <label>Conectividad móvil</label>
+
                     <select
                       name="conectividad_movil"
                       value={formulario.conectividad_movil}
@@ -1064,6 +1085,7 @@ function Activos({
 
                   <div className="campo-formulario">
                     <label>Tipo de dispositivo de red</label>
+
                     <input
                       name="tipo_dispositivo_red"
                       value={formulario.tipo_dispositivo_red}
@@ -1074,6 +1096,7 @@ function Activos({
 
                   <div className="campo-formulario">
                     <label>Número de puertos</label>
+
                     <input
                       type="number"
                       min="0"
@@ -1086,6 +1109,7 @@ function Activos({
 
                   <div className="campo-formulario">
                     <label>Velocidad de puertos</label>
+
                     <input
                       name="velocidad_puertos"
                       value={formulario.velocidad_puertos}
@@ -1096,6 +1120,7 @@ function Activos({
 
                   <div className="campo-formulario">
                     <label>Tipo de conexión de red</label>
+
                     <select
                       name="tipo_conexion_red"
                       value={formulario.tipo_conexion_red}
@@ -1113,6 +1138,7 @@ function Activos({
 
                   <div className="campo-formulario">
                     <label>Estándar Wi-Fi</label>
+
                     <select
                       name="estandar_wifi"
                       value={formulario.estandar_wifi}
@@ -1129,6 +1155,7 @@ function Activos({
 
                   <div className="campo-formulario">
                     <label>Firmware</label>
+
                     <input
                       name="firmware"
                       value={formulario.firmware}
@@ -1145,6 +1172,7 @@ function Activos({
                 <div className="formulario-grid">
                   <div className="campo-formulario">
                     <label>Fecha de adquisición</label>
+
                     <input
                       type="date"
                       name="fecha_adquisicion"
@@ -1155,6 +1183,7 @@ function Activos({
 
                   <div className="campo-formulario">
                     <label>Costo de adquisición</label>
+
                     <input
                       type="number"
                       name="costo_adquisicion"
@@ -1168,6 +1197,7 @@ function Activos({
 
                   <div className="campo-formulario">
                     <label>Moneda</label>
+
                     <select
                       name="moneda"
                       value={formulario.moneda || "MXN"}
@@ -1180,6 +1210,7 @@ function Activos({
 
                   <div className="campo-formulario">
                     <label>Número de factura</label>
+
                     <input
                       type="text"
                       name="numero_factura"
@@ -1191,6 +1222,7 @@ function Activos({
 
                   <div className="campo-formulario campo-completo">
                     <label>Observaciones</label>
+
                     <textarea
                       name="observaciones"
                       value={formulario.observaciones || ""}

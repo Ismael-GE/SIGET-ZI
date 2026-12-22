@@ -1,6 +1,11 @@
 
 const sql = require("mssql");
-require("dotenv").config();
+const path = require("path");
+
+// CARGAR VARIABLES DESDE backend/.env
+require("dotenv").config({
+  path: path.resolve(__dirname, "..", ".env"),
+});
 
 function leerBooleano(nombre, valorPredeterminado) {
   const valor = process.env[nombre];
@@ -14,7 +19,9 @@ function leerBooleano(nombre, valorPredeterminado) {
   if (["true", "1", "si", "sí"].includes(normalizado)) return true;
   if (["false", "0", "no"].includes(normalizado)) return false;
 
-  throw new Error(`El valor de ${nombre} no es válido. Utiliza true o false.`);
+  throw new Error(
+    `El valor de ${nombre} no es válido. Utiliza true o false.`
+  );
 }
 
 function leerNumero(nombre, valorPredeterminado, minimo, maximo) {
@@ -76,14 +83,14 @@ const config = {
       true
     ),
     enableArithAbort: true,
-    ...(instancia ? { instanceName: instancia } : {})
+    ...(instancia ? { instanceName: instancia } : {}),
   },
 
   pool: {
     max: 10,
     min: 0,
-    idleTimeoutMillis: 30000
-  }
+    idleTimeoutMillis: 30000,
+  },
 };
 
 let poolPromise;
@@ -109,5 +116,5 @@ function connectDB() {
 
 module.exports = {
   connectDB,
-  sql
+  sql,
 };

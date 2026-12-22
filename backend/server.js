@@ -1,7 +1,12 @@
 
 const express = require("express");
 const cors = require("cors");
-require("dotenv").config();
+const path = require("path");
+
+// CARGAR VARIABLES DESDE backend/.env
+require("dotenv").config({
+  path: path.resolve(__dirname, ".env"),
+});
 
 const { connectDB, sql } = require("./config/database");
 const {
@@ -15,7 +20,10 @@ app.disable("x-powered-by");
 
 // ORÍGENES AUTORIZADOS
 const origenesPermitidos = process.env.FRONTEND_ORIGIN
-  ? process.env.FRONTEND_ORIGIN.split(",").map((origen) => origen.trim()).filter(Boolean)
+  ? process.env.FRONTEND_ORIGIN
+      .split(",")
+      .map((origen) => origen.trim())
+      .filter(Boolean)
   : [
       "http://localhost:5173",
       "http://localhost:5174",
@@ -33,7 +41,6 @@ app.use(
 app.use(express.json({ limit: "1mb" }));
 
 // RUTAS PÚBLICAS
-
 app.get("/", (_req, res) => {
   res.json({
     sistema: "SIGET-ZI",
