@@ -777,9 +777,9 @@ const puedeConsultar = (modulo) => {
       setMovimientosKardex={setMovimientosKardex}
       departamentosInventario={departamentosInventario}
       ubicacionesInventario={ubicacionesInventario}
-      colaboradores={colaboradores}
       proveedores={proveedores}
       usuario={usuario}
+      colaboradores={colaboradores}
      /> 
       ) : vista === "instalacionesSoftware" ? (
       <InstalacionesSoftware
