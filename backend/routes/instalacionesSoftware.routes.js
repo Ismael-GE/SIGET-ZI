@@ -353,6 +353,41 @@ router.get("/:id/clave", async (req, res) => {
 
     const pool = await connectDB();
 
+    const usuarioActivo = await pool.request()
+      .input("id_usuario", sql.BigInt, idUsuario)
+      .query(`
+        SELECT CAST(
+          CASE
+            WHEN EXISTS (
+              SELECT 1
+              FROM dbo.SIS_USUARIO u
+              INNER JOIN dbo.SIS_COLABORADOR c
+                ON c.id_colaborador = u.id_colaborador
+              WHERE u.id_usuario = @id_usuario
+                AND u.estado_usuario = N'Activo'
+                AND c.estado_colaborador = N'Activo'
+            )
+            THEN 1
+            ELSE 0
+          END AS BIT
+        ) AS activo;
+      `);
+
+    if (!usuarioActivo.recordset[0]?.activo) {
+      await registrarAuditoriaClave(
+        pool,
+        idUsuario,
+        id,
+        req.ip,
+        "Denegado",
+        "Intento de consulta de clave con usuario o colaborador inactivo."
+      );
+
+      return res.status(403).json({
+        mensaje: "El usuario o colaborador no está activo.",
+      });
+    }
+
     const acceso = await pool.request()
       .input("id_usuario", sql.BigInt, idUsuario)
       .query(`
@@ -581,6 +616,12 @@ router.post("/", async (req, res) => {
     if (errorValidacion) {
       return res.status(400).json({
         mensaje: errorValidacion,
+      });
+    }
+
+    if (b.estado_instalacion !== "Activa" || b.fecha_retiro) {
+      return res.status(400).json({
+        mensaje: "Una instalación nueva debe registrarse como Activa y sin fecha de retiro. Para retirarla, utiliza la opción de actualización.",
       });
     }
 
@@ -888,6 +929,17 @@ router.put("/:id", async (req, res) => {
       });
     }
 
+    if (
+      b.id_licencia !== undefined &&
+      b.id_licencia !== null &&
+      b.id_licencia !== "" &&
+      (!Number.isSafeInteger(Number(b.id_licencia)) || Number(b.id_licencia) <= 0)
+    ) {
+      return res.status(400).json({
+        mensaje: "La licencia indicada no es válida.",
+      });
+    }
+
     if (!Number.isSafeInteger(idUsuario) || idUsuario <= 0) {
       return res.status(401).json({
         mensaje: "No se pudo identificar al usuario autenticado.",
@@ -983,6 +1035,16 @@ router.put("/:id", async (req, res) => {
       }
 
       licencia = licenciaResult.recordset[0];
+
+      if (!cambioAEstadoRetirado && !cambioAEstadoActivo) {
+        const estadoEsperado = anterior.estado_instalacion === "Activa"
+          ? "Asignada"
+          : (licencia.vencida_hoy ? "Vencida" : "Disponible");
+
+        if (licencia.estado_licencia !== estadoEsperado) {
+          throw new Error("ESTADO_LICENCIA_INCONSISTENTE");
+        }
+      }
     }
 
     // RETIRAR: liberar la licencia según su vencimiento.

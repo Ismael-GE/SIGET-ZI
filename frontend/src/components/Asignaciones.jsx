@@ -42,6 +42,29 @@ const obtenerIdUbicacion = (ubicacion) =>
 const obtenerNombreUbicacion = (ubicacion) =>
   ubicacion?.nombre ?? ubicacion?.ubicacion ?? "";
 
+const obtenerFechaISO = (fecha) => {
+  if (!fecha) return "";
+  const valor = String(fecha).slice(0, 10);
+  return /^\\d{4}-\\d{2}-\\d{2}$/.test(valor) ? valor : "";
+};
+
+const estaHabilitado = (registro) => {
+  const valor =
+    registro?.habilitado ??
+    registro?.activo ??
+    registro?.estado ??
+    registro?.estado_ubicacion ??
+    registro?.estado_colaborador;
+
+  if (valor === undefined || valor === null || valor === "") return true;
+  if (valor === false || valor === 0) return false;
+
+  const normalizado = String(valor).trim().toLowerCase();
+  return !["0", "false", "inactivo", "inactiva", "deshabilitado", "deshabilitada"].includes(
+    normalizado
+  );
+};
+
 const obtenerFechaTexto = (fecha) => {
   if (!fecha) return "—";
 
@@ -89,7 +112,6 @@ function Asignaciones({
     id_ubicacion: "",
     fecha_asignacion: fechaActual(),
     condicion_entrega: "Bueno",
-    usuarioRecepcion: "",
     observaciones: "",
   });
 
@@ -113,7 +135,6 @@ function Asignaciones({
       id_ubicacion: "",
       fecha_asignacion: fechaActual(),
       condicion_entrega: "Bueno",
-      usuarioRecepcion: "",
       observaciones: "",
     });
   };
@@ -159,14 +180,38 @@ function Asignaciones({
     }
   };
 
+  const recargarYNotificar = async (mensajeExito) => {
+    try {
+      await recargarDatos();
+      mostrarMensaje(mensajeExito);
+    } catch (error) {
+      console.error("La operación se guardó, pero falló la actualización de pantalla:", error);
+      mostrarMensaje(
+        `${mensajeExito} Sin embargo, no se pudieron actualizar todos los datos de la pantalla. Recarga el módulo.`,
+        "exito"
+      );
+    }
+  };
+
   const colaboradoresActivos = useMemo(
     () =>
-      colaboradores.filter(
-        (colaborador) =>
-          String(colaborador.estado_colaborador ?? "Activo").toLowerCase() ===
-          "activo"
-      ),
+      colaboradores.filter((colaborador) => {
+        const estado = String(
+          colaborador.estado_colaborador ??
+            colaborador.estado ??
+            ""
+        )
+          .trim()
+          .toLowerCase();
+
+        return estado === "activo" && estaHabilitado(colaborador);
+      }),
     [colaboradores]
+  );
+
+  const ubicacionesHabilitadas = useMemo(
+    () => ubicacionesInventario.filter(estaHabilitado),
+    [ubicacionesInventario]
   );
 
   const activosDisponibles = useMemo(
@@ -174,13 +219,11 @@ function Asignaciones({
       equipos.filter((activo) => {
         const estado = String(
           activo.estado_activo ?? activo.estado ?? ""
-        ).toLowerCase();
+        )
+          .trim()
+          .toLowerCase();
 
-        return (
-          estado === "disponible" ||
-          estado === "en bodega" ||
-          estado === "en resguardo"
-        );
+        return estado === "disponible" && activo.permite_asignacion !== false;
       }),
     [equipos]
   );
@@ -268,15 +311,21 @@ function Asignaciones({
   const movimientosAsignaciones = useMemo(
     () =>
       movimientosKardex.filter((movimiento) => {
-        const descripcion = String(
-          movimiento.descripcion ?? movimiento.tipoEvento ?? ""
-        ).toLowerCase();
+        const descripcion = [
+          movimiento.descripcion,
+          movimiento.tipoEvento,
+        ]
+          .filter(Boolean)
+          .join(" ")
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .toLowerCase();
 
         return (
-          descripcion.includes("asignación") ||
-          descripcion.includes("reasignación") ||
-          descripcion.includes("recepción") ||
-          descripcion.includes("devolución")
+          descripcion.includes("asignacion") ||
+          descripcion.includes("reasignacion") ||
+          descripcion.includes("recepcion") ||
+          descripcion.includes("devolucion")
         );
       }),
     [movimientosKardex]
@@ -312,11 +361,42 @@ function Asignaciones({
       return;
     }
 
+    if (!colaboradorSeleccionado) {
+      mostrarMensaje("Selecciona un colaborador activo.", "error");
+      return;
+    }
+
     if (!obtenerIdDepartamento(colaboradorSeleccionado)) {
       mostrarMensaje(
         "El colaborador seleccionado no tiene un departamento registrado.",
         "error"
       );
+      return;
+    }
+
+    const activoSeleccionado = activosDisponibles.find(
+      (activo) =>
+        String(obtenerIdActivo(activo)) === String(formulario.id_activo)
+    );
+
+    if (!activoSeleccionado) {
+      mostrarMensaje(
+        "El activo seleccionado ya no está disponible para asignación. Actualiza el módulo.",
+        "error"
+      );
+      return;
+    }
+
+    if (!ubicacionesHabilitadas.some(
+      (ubicacion) =>
+        String(obtenerIdUbicacion(ubicacion)) === String(formulario.id_ubicacion)
+    )) {
+      mostrarMensaje("Selecciona una ubicación habilitada.", "error");
+      return;
+    }
+
+    if (formulario.fecha_asignacion > fechaActual()) {
+      mostrarMensaje("La fecha de asignación no puede ser futura.", "error");
       return;
     }
 
@@ -333,16 +413,13 @@ function Asignaciones({
         id_ubicacion: Number(formulario.id_ubicacion),
         fecha_asignacion: formulario.fecha_asignacion,
         condicion_entrega: formulario.condicion_entrega,
-        usuarioRecepcion: formulario.usuarioRecepcion.trim(),
         observaciones: formulario.observaciones.trim(),
       });
 
       setModalAsignacion(false);
       limpiarFormulario();
 
-      await recargarDatos();
-
-      mostrarMensaje("La asignación se registró correctamente.");
+      await recargarYNotificar("La asignación se registró correctamente.");
     } catch (error) {
       console.error("Error al registrar asignación:", error);
       mostrarMensaje(error.message || "No fue posible registrar la asignación.", "error");
@@ -380,6 +457,24 @@ function Asignaciones({
       return;
     }
 
+    const fechaAsignacion = obtenerFechaISO(
+      asignacionSeleccionada.fechaAsignacion ??
+        asignacionSeleccionada.fecha_asignacion
+    );
+
+    if (fechaAsignacion && fechaFinalizacion < fechaAsignacion) {
+      mostrarMensaje(
+        "La fecha de operación no puede ser anterior a la fecha de asignación.",
+        "error"
+      );
+      return;
+    }
+
+    if (fechaFinalizacion > fechaActual()) {
+      mostrarMensaje("La fecha de operación no puede ser futura.", "error");
+      return;
+    }
+
     if (
       tipoFinalizacion === "Reasignación directa" &&
       !id_colaborador_nuevo
@@ -394,6 +489,36 @@ function Asignaciones({
     ) {
       mostrarMensaje("Selecciona la condición de recepción.", "error");
       return;
+    }
+
+    if (tipoFinalizacion === "Reasignación directa") {
+      const colaboradorNuevo = colaboradoresActivos.find(
+        (colaborador) =>
+          String(obtenerIdColaborador(colaborador)) ===
+          String(id_colaborador_nuevo)
+      );
+
+      const idColaboradorActual =
+        asignacionSeleccionada.idColaborador ??
+        asignacionSeleccionada.id_colaborador;
+
+      if (!colaboradorNuevo) {
+        mostrarMensaje("El nuevo colaborador no está activo o ya no está disponible.", "error");
+        return;
+      }
+
+      if (
+        String(obtenerIdColaborador(colaboradorNuevo)) ===
+        String(idColaboradorActual)
+      ) {
+        mostrarMensaje("Selecciona un colaborador distinto al responsable actual.", "error");
+        return;
+      }
+
+      if (!obtenerIdDepartamento(colaboradorNuevo)) {
+        mostrarMensaje("El nuevo colaborador no tiene un departamento registrado.", "error");
+        return;
+      }
     }
 
     setCargando(true);
@@ -423,9 +548,7 @@ function Asignaciones({
       setAsignacionSeleccionada(null);
       limpiarFormularioFinalizacion();
 
-      await recargarDatos();
-
-      mostrarMensaje(
+      await recargarYNotificar(
         tipoFinalizacion === "Reasignación directa"
           ? "El activo se reasignó correctamente."
           : "La recepción física del activo se registró correctamente."
@@ -800,8 +923,7 @@ function Asignaciones({
                   </select>
                   {activosDisponibles.length === 0 && (
                     <small className="campo-ayuda">
-                      No hay activos con estado Disponible, En bodega o En
-                      resguardo.
+                      No hay activos con estado Disponible para asignar.
                     </small>
                   )}
                 </label>
@@ -847,7 +969,7 @@ function Asignaciones({
                     required
                   >
                     <option value="">Selecciona una ubicación</option>
-                    {ubicacionesInventario.map((ubicacion) => (
+                    {ubicacionesHabilitadas.map((ubicacion) => (
                       <option
                         key={obtenerIdUbicacion(ubicacion)}
                         value={obtenerIdUbicacion(ubicacion)}
@@ -862,6 +984,7 @@ function Asignaciones({
                   Fecha de asignación *
                   <input
                     type="date"
+                    max={fechaActual()}
                     value={formulario.fecha_asignacion}
                     onChange={(evento) =>
                       actualizarCampo(
@@ -888,22 +1011,6 @@ function Asignaciones({
                     <option value="Regular">Regular</option>
                     <option value="Dañado">Dañado</option>
                   </select>
-                </label>
-
-                <label className="asignaciones-campo-completo">
-                  Persona que recibe (referencia)
-                  <input
-                    type="text"
-                    value={formulario.usuarioRecepcion}
-                    onChange={(evento) =>
-                      actualizarCampo(
-                        "usuarioRecepcion",
-                        evento.target.value
-                      )
-                    }
-                    placeholder="Nombre de quien recibe el equipo"
-                    maxLength={150}
-                  />
                 </label>
 
                 <label className="asignaciones-campo-completo">
@@ -991,11 +1098,11 @@ function Asignaciones({
                         evento.target.value
                       )
                     }
-                    min={String(
+                    min={obtenerFechaISO(
                       asignacionSeleccionada.fechaAsignacion ??
-                        asignacionSeleccionada.fecha_asignacion ??
-                        ""
-                    ).slice(0, 10)}
+                        asignacionSeleccionada.fecha_asignacion
+                    )}
+                    max={fechaActual()}
                     required
                   />
                 </label>

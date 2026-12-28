@@ -56,7 +56,11 @@ function descifrar(valor) {
   const etiqueta = Buffer.from(partes[1], "base64");
   const contenido = Buffer.from(partes[2], "base64");
 
-  if (iv.length !== 12 || etiqueta.length !== 16 || contenido.length === 0) {
+  if (
+    iv.length !== 12 ||
+    etiqueta.length !== 16 ||
+    contenido.length === 0
+  ) {
     throw new Error("Los datos de la clave cifrada no son válidos.");
   }
 
@@ -77,7 +81,10 @@ function descifrar(valor) {
 // VALIDACIONES
 
 function fechaValida(valor) {
-  if (!valor || !/^\d{4}-\d{2}-\d{2}$/.test(valor)) {
+  if (
+    typeof valor !== "string" ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(valor)
+  ) {
     return false;
   }
 
@@ -103,7 +110,23 @@ function validarTexto(valor, maximo, obligatorio = false) {
 }
 
 function validarId(valor) {
-  return /^\d+$/.test(String(valor || "")) && Number(valor) > 0;
+  return (
+    /^\d+$/.test(String(valor || "")) &&
+    Number.isSafeInteger(Number(valor)) &&
+    Number(valor) > 0
+  );
+}
+
+function fechaSql(valor) {
+  return valor
+    ? new Date(`${valor}T00:00:00.000Z`)
+    : null;
+}
+
+function obtenerUsuarioId(req) {
+  const id = req.usuario?.id_usuario;
+
+  return validarId(id) ? id : null;
 }
 
 // REGISTRAR MOVIMIENTO DE LICENCIA
@@ -116,7 +139,11 @@ async function registrarMovimiento(transaccion, datos) {
     .input("tipo_movimiento", sql.NVarChar(50), datos.tipo_movimiento)
     .input("estado_anterior", sql.NVarChar(20), datos.estado_anterior)
     .input("estado_nuevo", sql.NVarChar(20), datos.estado_nuevo)
-    .input("observaciones", sql.NVarChar(1000), datos.observaciones || null)
+    .input(
+      "observaciones",
+      sql.NVarChar(1000),
+      datos.observaciones || null
+    )
     .query(`
       INSERT INTO dbo.SIS_MOVIMIENTO_LICENCIA
       (
@@ -151,41 +178,43 @@ async function registrarAuditoriaClave(
   idLicencia,
   resultado
 ) {
-  try {
-    await pool.request()
-      .input("id_usuario", sql.BigInt, req.usuario.id_usuario)
-      .input("id", sql.BigInt, idLicencia)
-      .input("ip", sql.VarChar(45), req.ip || null)
-      .input("resultado", sql.NVarChar(30), resultado)
-      .query(`
-        INSERT INTO dbo.SIS_REGISTRO_ACTIVIDAD
-        (
-          id_usuario,
-          fecha_hora,
-          modulo,
-          accion,
-          tabla_afectada,
-          id_registro_afectado,
-          descripcion,
-          resultado,
-          direccion_ip
-        )
-        VALUES
-        (
-          @id_usuario,
-          SYSDATETIME(),
-          N'Software y licencias',
-          N'Visualizar clave',
-          N'SIS_LICENCIA_SOFTWARE',
-          @id,
-          N'Solicitud de visualización de clave de licencia.',
-          @resultado,
-          @ip
-        );
-      `);
-  } catch (error) {
-    console.error("Error al registrar auditoría de clave:", error.message);
+  const idUsuario = obtenerUsuarioId(req);
+
+  if (!idUsuario) {
+    throw new Error("No se pudo identificar al usuario para la auditoría.");
   }
+
+  await pool.request()
+    .input("id_usuario", sql.BigInt, idUsuario)
+    .input("id", sql.BigInt, idLicencia)
+    .input("ip", sql.VarChar(45), req.ip || null)
+    .input("resultado", sql.NVarChar(30), resultado)
+    .query(`
+      INSERT INTO dbo.SIS_REGISTRO_ACTIVIDAD
+      (
+        id_usuario,
+        fecha_hora,
+        modulo,
+        accion,
+        tabla_afectada,
+        id_registro_afectado,
+        descripcion,
+        resultado,
+        direccion_ip
+      )
+      VALUES
+      (
+        @id_usuario,
+        SYSDATETIME(),
+        N'Software y licencias',
+        N'Visualizar clave',
+        N'SIS_LICENCIA_SOFTWARE',
+        @id,
+        N'Solicitud de visualización de clave de licencia.',
+        @resultado,
+        @ip
+      );
+    `);
 }
 
 // CONSULTAR LICENCIAS
@@ -234,6 +263,13 @@ router.get("/", async (_req, res) => {
 
 router.post("/", async (req, res) => {
   const datos = req.body || {};
+  const idUsuario = obtenerUsuarioId(req);
+
+  if (!idUsuario) {
+    return res.status(401).json({
+      mensaje: "No se pudo identificar al usuario autenticado.",
+    });
+  }
 
   const nombre = typeof datos.nombre_software === "string"
     ? datos.nombre_software.trim()
@@ -312,7 +348,10 @@ router.post("/", async (req, res) => {
   try {
     const pool = await connectDB();
 
-    const proveedor = await pool.request()
+    transaccion = new sql.Transaction(pool);
+    await transaccion.begin(sql.ISOLATION_LEVEL.SERIALIZABLE);
+
+    const proveedor = await transaccion.request()
       .input("id_proveedor", sql.BigInt, datos.id_proveedor)
       .query(`
         SELECT id_proveedor
@@ -321,15 +360,14 @@ router.post("/", async (req, res) => {
       `);
 
     if (!proveedor.recordset.length) {
+      await transaccion.rollback();
+
       return res.status(400).json({
         mensaje: "El proveedor seleccionado no existe.",
       });
     }
 
     const claveCifrada = cifrar(clave);
-
-    transaccion = new sql.Transaction(pool);
-    await transaccion.begin();
 
     const resultado = await transaccion.request()
       .input("nombre", sql.NVarChar(300), nombre)
@@ -339,15 +377,17 @@ router.post("/", async (req, res) => {
       .input("clave", sql.NVarChar(sql.MAX), claveCifrada)
       .input("proveedor", sql.BigInt, datos.id_proveedor)
       .input("factura", sql.NVarChar(100), factura)
-      .input("compra", sql.Date, new Date(`${datos.fecha_compra}T00:00:00.000Z`))
+      .input("compra", sql.Date, fechaSql(datos.fecha_compra))
       .input(
         "vencimiento",
         sql.Date,
-        datos.fecha_vencimiento
-          ? new Date(`${datos.fecha_vencimiento}T00:00:00.000Z`)
-          : null
+        fechaSql(datos.fecha_vencimiento)
       )
-      .input("observaciones", sql.NVarChar(1000), observaciones || null)
+      .input(
+        "observaciones",
+        sql.NVarChar(1000),
+        observaciones || null
+      )
       .query(`
         INSERT INTO dbo.SIS_LICENCIA_SOFTWARE
         (
@@ -386,7 +426,7 @@ router.post("/", async (req, res) => {
 
     await registrarMovimiento(transaccion, {
       id_licencia: idLicencia,
-      id_usuario: req.usuario.id_usuario,
+      id_usuario: idUsuario,
       tipo_movimiento: "Alta",
       estado_anterior: null,
       estado_nuevo: "Disponible",
@@ -446,7 +486,10 @@ router.get("/:id/movimientos", async (req, res) => {
 
     return res.json(resultado.recordset);
   } catch (error) {
-    console.error("Error al consultar movimientos de licencia:", error.message);
+    console.error(
+      "Error al consultar movimientos de licencia:",
+      error.message
+    );
 
     return res.status(500).json({
       mensaje: "No fue posible consultar el historial de la licencia.",
@@ -464,49 +507,87 @@ router.get("/:id/clave", async (req, res) => {
     });
   }
 
-  let pool;
+  const idUsuario = obtenerUsuarioId(req);
+
+  if (!idUsuario) {
+    return res.status(401).json({
+      mensaje: "No se pudo identificar al usuario autenticado.",
+    });
+  }
 
   try {
-    pool = await connectDB();
+    const pool = await connectDB();
 
     const autorizacion = await pool.request()
-      .input("id_usuario", sql.BigInt, req.usuario.id_usuario)
+      .input("id_usuario", sql.BigInt, idUsuario)
       .query(`
         SELECT
-          CASE WHEN EXISTS (
-            SELECT 1
-            FROM dbo.SIS_USUARIO_ROL ur
-            INNER JOIN dbo.SIS_ROL r
-              ON r.id_rol = ur.id_rol
-            WHERE ur.id_usuario = @id_usuario
-              AND ur.estado_asignacion = N'Activo'
-              AND (
-                ur.fecha_finalizacion IS NULL
-                OR ur.fecha_finalizacion > SYSDATETIME()
-              )
-              AND r.habilitado = 1
-              AND r.nombre = N'Administrador'
-          ) THEN 1 ELSE 0 END AS es_administrador,
+          CASE
+            WHEN EXISTS (
+              SELECT 1
+              FROM dbo.SIS_USUARIO u
+              INNER JOIN dbo.SIS_COLABORADOR c
+                ON c.id_colaborador = u.id_colaborador
+              INNER JOIN dbo.SIS_USUARIO_ROL ur
+                ON ur.id_usuario = u.id_usuario
+              INNER JOIN dbo.SIS_ROL r
+                ON r.id_rol = ur.id_rol
+              WHERE u.id_usuario = @id_usuario
+                AND u.estado_usuario = N'Activo'
+                AND c.estado_colaborador = N'Activo'
+                AND ur.estado_asignacion = N'Activo'
+                AND (
+                  ur.fecha_finalizacion IS NULL
+                  OR ur.fecha_finalizacion > SYSDATETIME()
+                )
+                AND r.habilitado = 1
+                AND r.nombre = N'Administrador'
+            )
+            THEN 1 ELSE 0
+          END AS es_administrador,
 
-          CASE WHEN EXISTS (
-            SELECT 1
-            FROM dbo.SIS_USUARIO_PERMISO up
-            INNER JOIN dbo.SIS_PERMISO p
-              ON p.id_permiso = up.id_permiso
-            WHERE up.id_usuario = @id_usuario
-              AND up.autorizado = 1
-              AND p.habilitado = 1
-              AND p.codigo = N'INSTALACIONES_SOFTWARE_VER_CLAVES'
-          ) THEN 1 ELSE 0 END AS permiso_claves;
+          CASE
+            WHEN EXISTS (
+              SELECT 1
+              FROM dbo.SIS_USUARIO u
+              INNER JOIN dbo.SIS_COLABORADOR c
+                ON c.id_colaborador = u.id_colaborador
+              INNER JOIN dbo.SIS_USUARIO_PERMISO up
+                ON up.id_usuario = u.id_usuario
+              INNER JOIN dbo.SIS_PERMISO p
+                ON p.id_permiso = up.id_permiso
+              WHERE u.id_usuario = @id_usuario
+                AND u.estado_usuario = N'Activo'
+                AND c.estado_colaborador = N'Activo'
+                AND up.autorizado = 1
+                AND p.habilitado = 1
+                AND p.codigo = N'INSTALACIONES_SOFTWARE_VER_CLAVES'
+            )
+            THEN 1 ELSE 0
+          END AS permiso_claves,
+
+          CASE
+            WHEN EXISTS (
+              SELECT 1
+              FROM dbo.SIS_USUARIO u
+              INNER JOIN dbo.SIS_COLABORADOR c
+                ON c.id_colaborador = u.id_colaborador
+              WHERE u.id_usuario = @id_usuario
+                AND u.estado_usuario = N'Activo'
+                AND c.estado_colaborador = N'Activo'
+            )
+            THEN 1 ELSE 0
+          END AS usuario_activo;
       `);
 
     const fila = autorizacion.recordset[0] || {};
-    console.log("[DEBUG CLAVES]", {
-  id_usuario: req.usuario.id_usuario,
-  es_administrador: fila.es_administrador,
-  permiso_claves: fila.permiso_claves,
-  base_datos: pool.config.database,
-});
+
+    if (!fila.usuario_activo) {
+      return res.status(403).json({
+        mensaje: "El usuario o su colaborador no se encuentran activos.",
+      });
+    }
+
     if (!fila.es_administrador && !fila.permiso_claves) {
       await registrarAuditoriaClave(
         pool,
@@ -529,13 +610,47 @@ router.get("/:id/clave", async (req, res) => {
       `);
 
     if (!resultado.recordset.length) {
+      await registrarAuditoriaClave(
+        pool,
+        req,
+        req.params.id,
+        "No encontrada"
+      );
+
       return res.status(404).json({
         mensaje: "La licencia no existe.",
       });
     }
 
-    const clave = descifrar(resultado.recordset[0].clave_protegida);
+    if (!resultado.recordset[0].clave_protegida) {
+      await registrarAuditoriaClave(
+        pool,
+        req,
+        req.params.id,
+        "Sin clave"
+      );
 
+      return res.status(404).json({
+        mensaje: "La licencia no tiene una clave registrada.",
+      });
+    }
+
+    let clave;
+
+    try {
+      clave = descifrar(resultado.recordset[0].clave_protegida);
+    } catch (error) {
+      await registrarAuditoriaClave(
+        pool,
+        req,
+        req.params.id,
+        "Error descifrado"
+      );
+
+      throw error;
+    }
+
+    // Si la auditoría falla, la clave no se entrega.
     await registrarAuditoriaClave(
       pool,
       req,
@@ -545,7 +660,10 @@ router.get("/:id/clave", async (req, res) => {
 
     return res.json({ clave });
   } catch (error) {
-    console.error("Error al consultar clave de licencia:", error.message);
+    console.error(
+      "Error al consultar clave de licencia:",
+      error.message
+    );
 
     return res.status(500).json({
       mensaje: "No fue posible visualizar la clave de licencia.",
@@ -560,6 +678,14 @@ router.put("/:id", async (req, res) => {
   if (!validarId(req.params.id)) {
     return res.status(400).json({
       mensaje: "El identificador de licencia no es válido.",
+    });
+  }
+
+  const idUsuario = obtenerUsuarioId(req);
+
+  if (!idUsuario) {
+    return res.status(401).json({
+      mensaje: "No se pudo identificar al usuario autenticado.",
     });
   }
 
@@ -647,28 +773,20 @@ router.put("/:id", async (req, res) => {
   try {
     const pool = await connectDB();
 
-    const proveedor = await pool.request()
-      .input("proveedor", sql.BigInt, datos.id_proveedor)
-      .query(`
-        SELECT id_proveedor
-        FROM dbo.SIS_PROVEEDOR
-        WHERE id_proveedor = @proveedor;
-      `);
-
-    if (!proveedor.recordset.length) {
-      return res.status(400).json({
-        mensaje: "El proveedor seleccionado no existe.",
-      });
-    }
-
     transaccion = new sql.Transaction(pool);
-    await transaccion.begin();
+    await transaccion.begin(sql.ISOLATION_LEVEL.SERIALIZABLE);
 
     const actual = await transaccion.request()
       .input("id", sql.BigInt, req.params.id)
       .query(`
-        SELECT id_licencia, estado_licencia
-        FROM dbo.SIS_LICENCIA_SOFTWARE
+        SELECT
+          id_licencia,
+          id_proveedor,
+          numero_factura,
+          fecha_compra,
+          fecha_vencimiento,
+          estado_licencia
+        FROM dbo.SIS_LICENCIA_SOFTWARE WITH (UPDLOCK, HOLDLOCK)
         WHERE id_licencia = @id;
       `);
 
@@ -680,12 +798,59 @@ router.put("/:id", async (req, res) => {
       });
     }
 
-    if (actual.recordset[0].estado_licencia === "Baja") {
+    const licenciaActual = actual.recordset[0];
+    const estadoAnterior = licenciaActual.estado_licencia;
+
+    if (estadoAnterior === "Baja") {
       await transaccion.rollback();
 
       return res.status(400).json({
         mensaje: "No se puede editar una licencia dada de baja.",
       });
+    }
+
+    const proveedor = await transaccion.request()
+      .input("proveedor", sql.BigInt, datos.id_proveedor)
+      .query(`
+        SELECT id_proveedor
+        FROM dbo.SIS_PROVEEDOR
+        WHERE id_proveedor = @proveedor;
+      `);
+
+    if (!proveedor.recordset.length) {
+      await transaccion.rollback();
+
+      return res.status(400).json({
+        mensaje: "El proveedor seleccionado no existe.",
+      });
+    }
+
+    // Una licencia asignada no puede cambiar sus datos de adquisición,
+    // vencimiento ni clave mientras esté vinculada a una instalación.
+
+    if (estadoAnterior === "Asignada") {
+      const fechaCompraActual = licenciaActual.fecha_compra
+        ? new Date(licenciaActual.fecha_compra).toISOString().slice(0, 10)
+        : null;
+
+      const fechaVencimientoActual = licenciaActual.fecha_vencimiento
+        ? new Date(licenciaActual.fecha_vencimiento).toISOString().slice(0, 10)
+        : null;
+
+      const datosAdquisicionModificados =
+        String(licenciaActual.id_proveedor) !== String(datos.id_proveedor) ||
+        (licenciaActual.numero_factura || "") !== factura ||
+        fechaCompraActual !== datos.fecha_compra ||
+        fechaVencimientoActual !== (datos.fecha_vencimiento || null);
+
+      if (datosAdquisicionModificados || nuevaClave) {
+        await transaccion.rollback();
+
+        return res.status(409).json({
+          mensaje:
+            "La licencia está asignada a una instalación. No se pueden modificar su proveedor, factura, fechas de adquisición o clave hasta liberarla.",
+        });
+      }
     }
 
     const parametros = transaccion.request()
@@ -696,20 +861,27 @@ router.put("/:id", async (req, res) => {
       .input("tipo", sql.NVarChar(100), tipo || null)
       .input("proveedor", sql.BigInt, datos.id_proveedor)
       .input("factura", sql.NVarChar(100), factura)
-      .input("compra", sql.Date, new Date(`${datos.fecha_compra}T00:00:00.000Z`))
+      .input("compra", sql.Date, fechaSql(datos.fecha_compra))
       .input(
         "vencimiento",
         sql.Date,
-        datos.fecha_vencimiento
-          ? new Date(`${datos.fecha_vencimiento}T00:00:00.000Z`)
-          : null
+        fechaSql(datos.fecha_vencimiento)
       )
-      .input("observaciones", sql.NVarChar(1000), observaciones || null);
+      .input(
+        "observaciones",
+        sql.NVarChar(1000),
+        observaciones || null
+      );
 
     let consultaClave = "";
 
     if (nuevaClave) {
-      parametros.input("clave", sql.NVarChar(sql.MAX), cifrar(nuevaClave));
+      parametros.input(
+        "clave",
+        sql.NVarChar(sql.MAX),
+        cifrar(nuevaClave)
+      );
+
       consultaClave = ", clave_protegida = @clave";
     }
 
@@ -731,10 +903,10 @@ router.put("/:id", async (req, res) => {
 
     await registrarMovimiento(transaccion, {
       id_licencia: req.params.id,
-      id_usuario: req.usuario.id_usuario,
+      id_usuario: idUsuario,
       tipo_movimiento: "Actualización",
-      estado_anterior: actual.recordset[0].estado_licencia,
-      estado_nuevo: actual.recordset[0].estado_licencia,
+      estado_anterior: estadoAnterior,
+      estado_nuevo: estadoAnterior,
       observaciones: "Se actualizaron los datos de la licencia.",
     });
 
@@ -768,19 +940,29 @@ router.patch("/:id/baja", async (req, res) => {
     });
   }
 
+  const idUsuario = obtenerUsuarioId(req);
+
+  if (!idUsuario) {
+    return res.status(401).json({
+      mensaje: "No se pudo identificar al usuario autenticado.",
+    });
+  }
+
   let transaccion;
 
   try {
     const pool = await connectDB();
 
     transaccion = new sql.Transaction(pool);
-    await transaccion.begin();
+    await transaccion.begin(sql.ISOLATION_LEVEL.SERIALIZABLE);
 
     const actual = await transaccion.request()
       .input("id", sql.BigInt, req.params.id)
       .query(`
-        SELECT id_licencia, estado_licencia
-        FROM dbo.SIS_LICENCIA_SOFTWARE
+        SELECT
+          id_licencia,
+          estado_licencia
+        FROM dbo.SIS_LICENCIA_SOFTWARE WITH (UPDLOCK, HOLDLOCK)
         WHERE id_licencia = @id;
       `);
 
@@ -805,8 +987,9 @@ router.patch("/:id/baja", async (req, res) => {
     if (estadoAnterior === "Asignada") {
       await transaccion.rollback();
 
-      return res.status(400).json({
-        mensaje: "No se puede dar de baja una licencia que está asignada a una instalación.",
+      return res.status(409).json({
+        mensaje:
+          "No se puede dar de baja una licencia que está asignada a una instalación.",
       });
     }
 
@@ -820,7 +1003,7 @@ router.patch("/:id/baja", async (req, res) => {
 
     await registrarMovimiento(transaccion, {
       id_licencia: req.params.id,
-      id_usuario: req.usuario.id_usuario,
+      id_usuario: idUsuario,
       tipo_movimiento: "Baja",
       estado_anterior: estadoAnterior,
       estado_nuevo: "Baja",

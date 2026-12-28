@@ -850,3 +850,12 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+
+/* VALIDACIÓN DE CATÁLOGOS */
+.mensaje-catalogo-error {
+  margin: 2px 0 0;
+  color: #b42336;
+  font-size: 11px;
+  line-height: 1.4;
+}

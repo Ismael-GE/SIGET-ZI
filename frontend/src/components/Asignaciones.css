@@ -228,6 +228,8 @@
 .asignaciones-tabla-contenedor {
   width: 100%;
   overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
   border: 1px solid #263c59;
   border-radius: 12px;
   background: #101e32;
@@ -395,7 +397,11 @@
   width: 100%;
   max-width: 760px;
   max-height: calc(100vh - 40px);
+  max-height: calc(100dvh - 40px);
+  overflow-x: hidden;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   box-sizing: border-box;
   padding: 0;
   border: 1px solid rgba(87, 164, 226, 0.35);
@@ -645,9 +651,28 @@
 /* ACCESIBILIDAD */
 
 .asignaciones-page button:focus-visible,
-.asignaciones-modal button:focus-visible {
+.asignaciones-modal button:focus-visible,
+.asignaciones-modal input:focus-visible,
+.asignaciones-modal select:focus-visible,
+.asignaciones-modal textarea:focus-visible {
   outline: 3px solid rgba(39, 190, 226, 0.65);
   outline-offset: 2px;
+}
+
+.asignaciones-page button:disabled,
+.asignaciones-modal button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+  filter: none;
+}
+
+.asignaciones-form-grid input:disabled,
+.asignaciones-form-grid select:disabled,
+.asignaciones-form-grid textarea:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+  background: #edf2f8;
 }
 
 /* TABLET */
@@ -721,6 +746,7 @@
 
   .asignaciones-modal {
     max-height: calc(100vh - 20px);
+    max-height: calc(100dvh - 20px);
     border-radius: 11px;
   }
 
@@ -754,6 +780,14 @@
 
   .asignaciones-acciones {
     min-width: 145px;
+  }
+
+  .asignaciones-tabla-contenedor {
+    border-radius: 9px;
+  }
+
+  .asignaciones-modal-fondo {
+    overscroll-behavior: contain;
   }
 }
 
