@@ -20,28 +20,10 @@ const procesarRespuesta = async (respuesta, mensajeError) => {
     return datos;
 };
 
-// Consultar direcciones
-export const obtenerDirecciones = async () => {
-    const respuesta = await apiFetch(`${API_URL}/direcciones`);
-    return await procesarRespuesta(respuesta, "Error al consultar las direcciones");
-};
-
 // Consultar departamentos
 export const obtenerDepartamentos = async () => {
     const respuesta = await apiFetch(`${API_URL}/departamentos`);
     return await procesarRespuesta(respuesta, "Error al consultar los departamentos");
-};
-
-// Consultar sedes
-export const obtenerSedes = async () => {
-    const respuesta = await apiFetch(`${API_URL}/sedes`);
-    return await procesarRespuesta(respuesta, "Error al consultar las sedes");
-};
-
-// Consultar ubicaciones
-export const obtenerUbicaciones = async () => {
-    const respuesta = await apiFetch(`${API_URL}/ubicaciones`);
-    return await procesarRespuesta(respuesta, "Error al consultar las ubicaciones");
 };
 
 // Consultar tipos de componentes habilitados

@@ -1,27 +1,33 @@
-
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   obtenerActivos,
-  obtenerCatalogosActivos,
   registrarActivo,
   actualizarActivo,
   actualizarEstadoActivo,
 } from "../services/activosService";
 import "./Activos.css";
 
+const marcasDisponibles = [
+  "3COM", "AASTRA", "ACER", "ADATA", "ALHUA", "ALIENWARE",
+  "AMAZON", "APPLE", "ARUBA", "ASTRON", "ASUS", "AUDIOCODES",
+  "BENQ", "BROTHER", "CDP", "CISCO", "CITIZEN", "CREALITY",
+  "D-LINK", "DARKTRACE", "DELL", "DYMO", "EATON", "ECI",
+  "ECOM", "ECOSYS", "EPCOM", "EPSON", "FANVIL", "FIBERHOME",
+  "FORTINET", "GENIUS", "HIKVISION", "HP", "HUAWEI",
+  "INDUSTRONIC", "KYOCERA", "LENOVO", "LG", "LINKSYS",
+  "LOGITECH", "MERIVA", "MICROSOFT", "MITEL", "NEC",
+  "NEXSTAR", "OKI", "ONKYO", "PHILIPS", "PLANTRONICS",
+  "POLYCOM", "RADIOSHACK", "RAISECOM", "SAMSUNG", "SCHMID",
+  "SEAGATE", "SHURE", "SICAR", "SMARTBITT", "SOLA BASIC",
+  "SONY", "STAR", "STEREN", "SUN", "SUPRAPAD", "SYMBOL",
+  "TENDA", "TOSHIBA", "TP-LINK", "TRIPP-LITE", "UNIFI",
+  "VAPEL", "VIVO", "VIZIO", "WACOM", "WAVLINK", "YEALINK",
+  "ZEBRA", "ZHONE", "ZKT ECO", "ZKTECO",
+];
+
 const ESTADO_DISPONIBLE_ID = 7;
 const ESTADO_ASIGNADO_ID = 8;
 const ESTADO_BAJA_ID = 13;
-
-const obtenerFechaActual = () => {
-  const hoy = new Date();
-
-  return [
-    hoy.getFullYear(),
-    String(hoy.getMonth() + 1).padStart(2, "0"),
-    String(hoy.getDate()).padStart(2, "0"),
-  ].join("-");
-};
 
 const formularioInicial = {
   numero_inventario: "",
@@ -29,6 +35,7 @@ const formularioInicial = {
   tipo_equipo: "",
   numero_serie: "",
   marca: "",
+  marca_personalizada: "",
   modelo: "",
 
   sistema_operativo: "",
@@ -51,6 +58,8 @@ const formularioInicial = {
   tipo_conexion_red: "",
   estandar_wifi: "",
   firmware: "",
+  direccion_ip: "",
+  direccion_mac: "",
 
   id_proveedor_adquisicion: "",
   fecha_adquisicion: "",
@@ -58,12 +67,17 @@ const formularioInicial = {
   moneda: "MXN",
   numero_factura: "",
   observaciones: "",
-
   id_estado_activo: String(ESTADO_DISPONIBLE_ID),
-  id_sede: "",
   id_colaborador: "",
   id_departamento: "",
-  fecha_asignacion: obtenerFechaActual(),
+  fecha_asignacion: (() => {
+    const hoy = new Date();
+    return [
+      hoy.getFullYear(),
+      String(hoy.getMonth() + 1).padStart(2, "0"),
+      String(hoy.getDate()).padStart(2, "0"),
+    ].join("-");
+  })(),
   observaciones_asignacion: "",
 };
 
@@ -78,6 +92,7 @@ function normalizarTexto(valor = "") {
 
 function esClasificacionDeSoftware(categoria) {
   const nombre = normalizarTexto(categoria?.categoria);
+
   return /software|licencia/.test(nombre);
 }
 
@@ -100,28 +115,11 @@ function Activos({
   const [activoEditando, setActivoEditando] = useState(null);
   const [activoDetalle, setActivoDetalle] = useState(null);
   const [busqueda, setBusqueda] = useState("");
-  const [sedes, setSedes] = useState([]);
-  const [errorCatalogoSedes, setErrorCatalogoSedes] = useState("");
 
-  useEffect(() => {
-    let activo = true;
-
-    obtenerCatalogosActivos()
-      .then((catalogos) => {
-        if (!activo) return;
-        const lista = Array.isArray(catalogos.sedes) ? catalogos.sedes : [];
-        setSedes(lista.filter((sede) => sede.habilitado === true || Number(sede.habilitado) === 1));
-        setErrorCatalogoSedes("");
-      })
-      .catch((error) => {
-        if (!activo) return;
-        setSedes([]);
-        setErrorCatalogoSedes(error.message || "No fue posible consultar las sedes.");
-      });
-
-    return () => { activo = false; };
-  }, []);
-
+  /*
+   * Se muestran únicamente las clasificaciones habilitadas.
+   * Software y licencias se administran en su propio módulo.
+   */
   const categoriasDisponibles = categorias.filter(
     (categoria) =>
       (categoria.habilitado === true ||
@@ -135,9 +133,8 @@ function Activos({
     )
   );
 
-  const colaboradoresActivos = colaboradores.filter(
-    (colaborador) =>
-      normalizarTexto(colaborador.estado_colaborador) === "activo"
+  const colaboradoresActivos = colaboradores.filter((colaborador) =>
+    normalizarTexto(colaborador.estado_colaborador) === "activo"
   );
 
   const estadoInicialAsignado =
@@ -155,16 +152,13 @@ function Activos({
       return coincidencia ? Number(coincidencia[1]) : 0;
     });
 
-    return `ZI-${String(
-      Math.max(0, ...numerosExistentes) + 1
-    ).padStart(4, "0")}`;
+    return `ZI-${String(Math.max(0, ...numerosExistentes) + 1).padStart(4, "0")}`;
   };
 
   const abrirFormulario = () => {
     setFormulario({
       ...formularioInicial,
       numero_inventario: generarNumeroInventario(),
-      fecha_asignacion: obtenerFechaActual(),
     });
 
     setActivoEditando(null);
@@ -183,21 +177,30 @@ function Activos({
     setFormulario((anterior) => {
       const siguiente = { ...anterior, [name]: value };
 
+      if (name === "id_tipo_activo" && value !== anterior.id_tipo_activo) {
+        [
+          "tipo_equipo", "sistema_operativo", "procesador", "memoria_ram",
+          "almacenamiento", "tamano_pantalla", "resolucion",
+          "tipo_lectura_codigo", "tipo_conexion", "consumible",
+          "tipo_impresion", "color", "imei", "numero_telefonico",
+          "conectividad_movil", "tipo_dispositivo_red", "numero_puertos",
+          "velocidad_puertos", "tipo_conexion_red", "estandar_wifi",
+          "firmware", "direccion_ip", "direccion_mac"
+        ].forEach((campo) => {
+          siguiente[campo] = "";
+        });
+      }
+
       if (name === "id_colaborador") {
         const colaborador = colaboradoresActivos.find(
           (item) => String(item.id_colaborador) === String(value)
         );
-
         siguiente.id_departamento = colaborador?.id_departamento
           ? String(colaborador.id_departamento)
           : "";
       }
 
-      if (
-        name === "id_estado_activo" &&
-        Number(value) !== ESTADO_ASIGNADO_ID
-      ) {
-        siguiente.id_sede = "";
+      if (name === "id_estado_activo" && Number(value) !== ESTADO_ASIGNADO_ID) {
         siguiente.id_colaborador = "";
         siguiente.id_departamento = "";
         siguiente.observaciones_asignacion = "";
@@ -224,73 +227,62 @@ function Activos({
     );
   };
 
-  const obtenerDatosTecnicos = () => {
-    const texto = (valor) => {
-      const resultado = String(valor ?? "").trim();
-      return resultado || null;
-    };
-
-    return {
-      tipo_equipo: texto(formulario.tipo_equipo),
-      sistema_operativo: texto(formulario.sistema_operativo),
-      procesador: texto(formulario.procesador),
-      memoria_ram: texto(formulario.memoria_ram),
-      almacenamiento: texto(formulario.almacenamiento),
-      tamano_pantalla: texto(formulario.tamano_pantalla),
-      resolucion: texto(formulario.resolucion),
-      tipo_lectura_codigo: texto(formulario.tipo_lectura_codigo),
-      tipo_conexion: texto(formulario.tipo_conexion),
-      consumible: texto(formulario.consumible),
-      tipo_impresion: texto(formulario.tipo_impresion),
-      color: texto(formulario.color),
-      imei: texto(formulario.imei),
-      numero_telefonico: texto(formulario.numero_telefonico),
-      conectividad_movil: texto(formulario.conectividad_movil),
-      tipo_dispositivo_red: texto(formulario.tipo_dispositivo_red),
-      numero_puertos:
-        formulario.numero_puertos === "" ||
-        formulario.numero_puertos == null
-          ? null
-          : Number(formulario.numero_puertos),
-      velocidad_puertos: texto(formulario.velocidad_puertos),
-      tipo_conexion_red: texto(formulario.tipo_conexion_red),
-      estandar_wifi: texto(formulario.estandar_wifi),
-      firmware: texto(formulario.firmware),
-    };
-  };
+  const obtenerDatosTecnicos = () => ({
+    tipo_equipo: formulario.tipo_equipo || null,
+    sistema_operativo: formulario.sistema_operativo || null,
+    procesador: formulario.procesador || null,
+    memoria_ram: formulario.memoria_ram || null,
+    almacenamiento: formulario.almacenamiento || null,
+    tamano_pantalla: formulario.tamano_pantalla || null,
+    resolucion: formulario.resolucion || null,
+    tipo_lectura_codigo: formulario.tipo_lectura_codigo || null,
+    tipo_conexion: formulario.tipo_conexion || null,
+    consumible: formulario.consumible || null,
+    tipo_impresion: formulario.tipo_impresion || null,
+    color: formulario.color || null,
+    imei: formulario.imei || null,
+    numero_telefonico: formulario.numero_telefonico || null,
+    conectividad_movil: formulario.conectividad_movil || null,
+    tipo_dispositivo_red: formulario.tipo_dispositivo_red || null,
+    numero_puertos:
+      formulario.numero_puertos === ""
+        ? null
+        : Number(formulario.numero_puertos),
+    velocidad_puertos: formulario.velocidad_puertos || null,
+    tipo_conexion_red: formulario.tipo_conexion_red || null,
+    estandar_wifi: formulario.estandar_wifi || null,
+    firmware: formulario.firmware || null,
+    direccion_ip: formulario.direccion_ip || null,
+    direccion_mac: formulario.direccion_mac || null,
+  });
 
   const guardarActivo = async (e) => {
     e.preventDefault();
 
-    const marcaFinal = formulario.marca.trim();
+    const marcaFinal =
+      formulario.marca === "OTRA"
+        ? formulario.marca_personalizada.trim()
+        : formulario.marca.trim();
+
+    if (!formulario.id_tipo_activo) {
+      mostrarMensaje("Selecciona la clasificación del inventario.");
+      return;
+    }
+
     const clasificacion = obtenerCategoriaPorId(
       formulario.id_tipo_activo
     );
 
-    const activoActual = equipos.find(
-      (activo) =>
-        String(activo.id_activo) === String(activoEditando)
-    );
-
-    const conservaClasificacionHistorica =
-      activoEditando !== null &&
-      String(activoActual?.id_tipo_activo) ===
-        String(formulario.id_tipo_activo);
-
     if (!clasificacion) {
       mostrarMensaje(
-        "No se encontró la clasificación seleccionada. Verifica el catálogo de tipos de activo."
+        "La clasificación seleccionada no existe en el catálogo de tipos de activo."
       );
       return;
     }
 
-    const clasificacionDeshabilitada =
-      clasificacion.habilitado === false ||
-      Number(clasificacion.habilitado) === 0;
-
     if (
-      clasificacionDeshabilitada &&
-      !conservaClasificacionHistorica
+      clasificacion.habilitado === false ||
+      Number(clasificacion.habilitado) === 0
     ) {
       mostrarMensaje(
         "La clasificación seleccionada está deshabilitada. Selecciona una clasificación habilitada."
@@ -305,13 +297,18 @@ function Activos({
       return;
     }
 
-    if (!marcaFinal) {
-      mostrarMensaje("Escribe la marca del activo.");
+    if (!marcaFinal || !formulario.modelo.trim()) {
+      mostrarMensaje(
+        "Completa los campos obligatorios: marca y modelo."
+      );
       return;
     }
 
-    if (!formulario.modelo.trim()) {
-      mostrarMensaje("Escribe el modelo del activo.");
+    if (
+      formulario.marca === "OTRA" &&
+      !formulario.marca_personalizada.trim()
+    ) {
+      mostrarMensaje("Escribe la marca del activo.");
       return;
     }
 
@@ -331,7 +328,7 @@ function Activos({
       !formulario.tipo_equipo.trim()
     ) {
       mostrarMensaje(
-        "Describe el subtipo de equipo para esta computadora o tableta."
+        "Selecciona o describe el subtipo de equipo para esta computadora o tableta."
       );
       return;
     }
@@ -364,29 +361,11 @@ function Activos({
     }
 
     if (
-      formulario.numero_puertos !== "" &&
-      formulario.numero_puertos != null &&
-      (
-        !Number.isInteger(Number(formulario.numero_puertos)) ||
-        Number(formulario.numero_puertos) < 0
-      )
-    ) {
-      mostrarMensaje(
-        "El número de puertos debe ser un número entero igual o mayor que cero."
-      );
-      return;
-    }
-
-    if (
       formulario.costo_adquisicion !== "" &&
-      (
-        !Number.isFinite(Number(formulario.costo_adquisicion)) ||
-        Number(formulario.costo_adquisicion) < 0
-      )
+      (!Number.isFinite(Number(formulario.costo_adquisicion)) ||
+        Number(formulario.costo_adquisicion) < 0)
     ) {
-      mostrarMensaje(
-        "El costo de adquisición debe ser un número válido."
-      );
+      mostrarMensaje("El costo de adquisición debe ser un número válido.");
       return;
     }
 
@@ -396,38 +375,24 @@ function Activos({
         Number(formulario.id_estado_activo)
     );
 
-    if (
-      activoEditando === null &&
-      ![
-        ESTADO_DISPONIBLE_ID,
-        ESTADO_ASIGNADO_ID,
-      ].includes(Number(formulario.id_estado_activo))
-    ) {
-      mostrarMensaje(
-        "Al registrar un activo solo puedes seleccionar Disponible o Asignado."
-      );
+    if (activoEditando === null && ![ESTADO_DISPONIBLE_ID, ESTADO_ASIGNADO_ID].includes(Number(formulario.id_estado_activo))) {
+      mostrarMensaje("Al registrar un activo solo puedes seleccionar Disponible o Asignado.");
       return;
     }
 
     if (activoEditando === null && !estadoSeleccionado) {
-      mostrarMensaje(
-        "No se encontró el estado inicial seleccionado en el catálogo de estados."
-      );
+      mostrarMensaje("No se encontró el estado inicial seleccionado en el catálogo de estados.");
       return;
     }
 
     if (activoEditando === null && estadoInicialAsignado) {
-      if (!formulario.id_sede || !formulario.id_colaborador || !formulario.id_departamento) {
-        mostrarMensaje(
-          "Para registrar un activo como Asignado debes seleccionar sede y colaborador activo."
-        );
+      if (!formulario.id_colaborador || !formulario.id_departamento) {
+        mostrarMensaje("Para registrar un activo como Asignado debes seleccionar un colaborador activo. El departamento se obtiene del colaborador.");
         return;
       }
 
       const colaboradorSeleccionado = colaboradoresActivos.find(
-        (item) =>
-          String(item.id_colaborador) ===
-          String(formulario.id_colaborador)
+        (item) => String(item.id_colaborador) === String(formulario.id_colaborador)
       );
 
       if (!colaboradorSeleccionado) {
@@ -435,13 +400,8 @@ function Activos({
         return;
       }
 
-      if (
-        String(colaboradorSeleccionado.id_departamento) !==
-        String(formulario.id_departamento)
-      ) {
-        mostrarMensaje(
-          "El departamento no coincide con el departamento del colaborador."
-        );
+      if (String(colaboradorSeleccionado.id_departamento) !== String(formulario.id_departamento)) {
+        mostrarMensaje("El departamento seleccionado no coincide con el departamento del colaborador.");
         return;
       }
     }
@@ -480,11 +440,9 @@ function Activos({
     const datosAsignacionInicial =
       activoEditando === null && estadoInicialAsignado
         ? {
-            id_sede: Number(formulario.id_sede),
             id_colaborador: Number(formulario.id_colaborador),
             id_departamento: Number(formulario.id_departamento),
-            fecha_asignacion:
-              formulario.fecha_asignacion || obtenerFechaActual(),
+            fecha_asignacion: formulario.fecha_asignacion || null,
             observaciones_asignacion:
               formulario.observaciones_asignacion.trim() || null,
           }
@@ -540,10 +498,7 @@ function Activos({
           ...datosBase,
           id_activo: respuesta.id_activo,
           id_estado_activo: Number(formulario.id_estado_activo),
-          estado_activo:
-            estadoSeleccionado.nombre ||
-            estadoSeleccionado.estado_activo ||
-            (estadoInicialAsignado ? "Asignado" : "Disponible"),
+          estado_activo: estadoSeleccionado.nombre || estadoSeleccionado.estado_activo || (estadoInicialAsignado ? "Asignado" : "Disponible"),
           proveedor:
             proveedores.find(
               (p) =>
@@ -571,23 +526,15 @@ function Activos({
   };
 
   const editarActivo = (activo) => {
-    const categoriaRegistrada = obtenerCategoriaPorId(
-      activo.id_tipo_activo
-    );
-
-    if (!categoriaRegistrada) {
-      mostrarMensaje(
-        "No se encontró la clasificación original del activo. No es posible editarlo sin verificar primero su clasificación."
-      );
-      return;
-    }
+    const marcaRegistrada = activo.marca || "";
+    const marcaExiste = marcasDisponibles.includes(marcaRegistrada);
 
     setFormulario({
       ...formularioInicial,
       ...activo,
       id_tipo_activo: String(activo.id_tipo_activo ?? ""),
-      marca: activo.marca || "",
-      modelo: activo.modelo || "",
+      marca: marcaExiste ? marcaRegistrada : "OTRA",
+      marca_personalizada: marcaExiste ? "" : marcaRegistrada,
       id_proveedor_adquisicion: String(
         activo.id_proveedor_adquisicion ?? ""
       ),
@@ -596,9 +543,7 @@ function Activos({
           ? ""
           : String(activo.costo_adquisicion),
       numero_inventario: activo.numero_inventario || "",
-      id_estado_activo: String(
-        activo.id_estado_activo ?? ESTADO_DISPONIBLE_ID
-      ),
+      id_estado_activo: String(activo.id_estado_activo ?? ESTADO_DISPONIBLE_ID),
       id_colaborador: "",
       id_departamento: "",
       observaciones_asignacion: "",
@@ -640,7 +585,12 @@ function Activos({
 
     if (!confirmar) return;
 
-    const fechaBaja = obtenerFechaActual();
+    const hoy = new Date();
+    const fechaBaja = [
+      hoy.getFullYear(),
+      String(hoy.getMonth() + 1).padStart(2, "0"),
+      String(hoy.getDate()).padStart(2, "0"),
+    ].join("-");
 
     try {
       const respuesta = await actualizarEstadoActivo(
@@ -712,6 +662,10 @@ function Activos({
         )
       : null;
 
+  /*
+   * Si el activo que se edita tiene una clasificación histórica
+   * deshabilitada, se conserva visible para no ocultar su valor actual.
+   */
   const categoriaHistorica =
     formulario.id_tipo_activo &&
     !categoriasDisponibles.some(
@@ -726,28 +680,112 @@ function Activos({
     ? [...categoriasDisponibles, categoriaHistorica]
     : categoriasDisponibles;
 
-  const camposTecnicos = [
-    ["Tipo o característica del equipo", "tipo_equipo"],
-    ["Sistema operativo", "sistema_operativo"],
-    ["Procesador", "procesador"],
-    ["Memoria RAM", "memoria_ram"],
-    ["Almacenamiento / capacidad", "almacenamiento"],
-    ["Tamaño de pantalla", "tamano_pantalla"],
-    ["Resolución", "resolucion"],
-    ["Tipo de lectura de código", "tipo_lectura_codigo"],
-    ["Tipo de conexión", "tipo_conexion"],
-    ["Consumible", "consumible"],
-    ["Tipo de impresión", "tipo_impresion"],
-    ["Color", "color"],
-    ["IMEI", "imei"],
-    ["Número telefónico", "numero_telefonico"],
-    ["Conectividad móvil", "conectividad_movil"],
-    ["Tipo de dispositivo de red", "tipo_dispositivo_red"],
-    ["Velocidad de puertos", "velocidad_puertos"],
-    ["Tipo de conexión de red", "tipo_conexion_red"],
-    ["Estándar Wi-Fi", "estandar_wifi"],
-    ["Firmware", "firmware"],
-  ];
+  const nombreTipoSeleccionado = normalizarTexto(
+    obtenerCategoriaPorId(formulario.id_tipo_activo)?.categoria || ""
+  );
+
+  const esLaptop = /laptop|notebook|portatil/.test(nombreTipoSeleccionado);
+  const esComputo = /\bpc\b|computadora|computo|imac|mac|servidor/.test(nombreTipoSeleccionado);
+  const esTablet = /tablet|tableta|ipad/.test(nombreTipoSeleccionado);
+  const esImpresora = /impresora|printer|multifuncional|plotter|etiquetadora/.test(nombreTipoSeleccionado);
+  const esCelular = /celular|telefono|smartphone|movil/.test(nombreTipoSeleccionado);
+  const esMonitor = /monitor|pantalla|display/.test(nombreTipoSeleccionado);
+  const esProyector = /proyector|proyectora/.test(nombreTipoSeleccionado);
+  const esEscaner = /escaner|scanner/.test(nombreTipoSeleccionado);
+  const esLector = /lector|codigo de barras|barcode/.test(nombreTipoSeleccionado);
+  const esKvm = /kvm/.test(nombreTipoSeleccionado);
+  const esRed = !esKvm && /access point|acces point|router|switch|firewall|modem|antena|red|wifi|wi fi/.test(nombreTipoSeleccionado);
+  const esCamara = /camara|cctv|videovigilancia|dvr|grabadora/.test(nombreTipoSeleccionado);
+  const esAdaptadorInalambrico = /adaptador inalambrico|receptor inalam/.test(nombreTipoSeleccionado);
+  const esEquipoComputo = esLaptop || esComputo || esTablet;
+
+  const camposTecnicos = [];
+  const agregarCampos = (...campos) => camposTecnicos.push(...campos);
+
+  const campo = (name, label, placeholder = "", type = "text", options = null) => ({
+    name, label, placeholder, type, options
+  });
+
+  const campos = {
+    tipoEquipo: campo("tipo_equipo", "Tipo o característica del equipo", "Ej. Laptop empresarial, estación de trabajo"),
+    sistema: campo("sistema_operativo", "Sistema operativo", "Ej. Windows 11, macOS, Android"),
+    procesador: campo("procesador", "Procesador", "Ej. Intel Core i5, AMD Ryzen"),
+    ram: campo("memoria_ram", "Memoria RAM", "Ej. 8 GB, 16 GB"),
+    almacenamiento: campo("almacenamiento", "Almacenamiento", "Ej. SSD 512 GB, HDD 1 TB"),
+    pantalla: campo("tamano_pantalla", "Tamaño de pantalla", "Ej. 15.6 pulgadas"),
+    resolucion: campo("resolucion", "Resolución", "Ej. 1920 x 1080, Full HD"),
+    lectura: campo("tipo_lectura_codigo", "Tipo de lectura de código", "", "select", ["Código de barras 1D", "Código 2D / QR", "Código 1D y 2D"]),
+    conexion: campo("tipo_conexion", "Tipo de conexión", "", "select", ["USB", "USB-C", "HDMI", "DisplayPort", "Bluetooth", "Inalámbrica", "Ethernet", "SATA", "PCI Express"]),
+    consumible: campo("consumible", "Consumible", "Ej. Tóner, tinta, cinta"),
+    impresion: campo("tipo_impresion", "Tecnología de impresión", "", "select", ["Láser", "Inyección de tinta", "Térmica", "Matriz de puntos", "Térmica directa", "Transferencia térmica"]),
+    color: campo("color", "Impresión a color", "", "select", ["Color", "Blanco y negro", "Monocromática"]),
+    imei: campo("imei", "IMEI", "Número IMEI"),
+    telefono: campo("numero_telefonico", "Número telefónico", "Número de línea"),
+    movil: campo("conectividad_movil", "Conectividad móvil", "", "select", ["Wi-Fi", "4G", "5G", "Wi-Fi y 4G", "Wi-Fi y 5G"]),
+    dispositivoRed: campo("tipo_dispositivo_red", "Tipo de dispositivo de red", "Ej. Router, Switch, Access Point"),
+    puertos: campo("numero_puertos", "Número de puertos", "Ej. 24", "number"),
+    velocidad: campo("velocidad_puertos", "Velocidad de puertos", "Ej. 1 Gbps, 10 Gbps"),
+    conexionRed: campo("tipo_conexion_red", "Tipo de conexión de red", "", "select", ["Ethernet", "Fibra óptica", "Inalámbrica", "Ethernet y fibra óptica"]),
+    wifi: campo("estandar_wifi", "Estándar Wi-Fi", "", "select", ["Wi-Fi 4", "Wi-Fi 5", "Wi-Fi 6", "Wi-Fi 6E", "Wi-Fi 7"]),
+    firmware: campo("firmware", "Firmware", "Versión de firmware"),
+    ip: campo("direccion_ip", "Dirección IP", "Ej. 192.168.1.10"),
+    mac: campo("direccion_mac", "Dirección MAC", "Ej. 00:1A:2B:3C:4D:5E")
+  };
+
+  if (esEquipoComputo) {
+    agregarCampos(campos.tipoEquipo, campos.sistema, campos.procesador, campos.ram, campos.almacenamiento);
+    if (esLaptop || esTablet) agregarCampos(campos.pantalla, campos.resolucion);
+  } else if (esImpresora) {
+    agregarCampos(campos.tipoEquipo, campos.impresion, campos.consumible, campos.color, campos.conexion, campos.ip, campos.mac);
+  } else if (esCelular) {
+    agregarCampos(campos.sistema, campos.almacenamiento, campos.imei, campos.telefono, campos.movil);
+  } else if (esMonitor || esProyector) {
+    agregarCampos(campos.pantalla, campos.resolucion, campos.conexion);
+  } else if (esEscaner) {
+    agregarCampos(campos.resolucion, campos.conexion);
+  } else if (esLector) {
+    agregarCampos(campos.lectura, campos.conexion);
+  } else if (esRed) {
+    agregarCampos(campos.dispositivoRed, campos.puertos, campos.velocidad, campos.conexionRed, campos.wifi, campos.firmware, campos.ip, campos.mac);
+  } else if (esCamara) {
+    agregarCampos(campos.resolucion, campos.conexion, campos.firmware, campos.ip, campos.mac);
+  } else if (esKvm) {
+    agregarCampos(campos.tipoEquipo, campos.puertos, campos.conexion);
+  } else if (esAdaptadorInalambrico) {
+    agregarCampos(campos.tipoEquipo, campos.conexion, campos.wifi);
+  } else {
+    agregarCampos(campos.tipoEquipo, campos.conexion);
+  }
+
+  const renderCampoTecnico = (definicion) => (
+    <div className="campo-formulario" key={definicion.name}>
+      <label htmlFor={definicion.name}>{definicion.label}</label>
+      {definicion.type === "select" ? (
+        <select
+          id={definicion.name}
+          name={definicion.name}
+          value={formulario[definicion.name] || ""}
+          onChange={manejarCambio}
+        >
+          <option value="">Selecciona una opción</option>
+          {definicion.options.map((opcion) => (
+            <option key={opcion} value={opcion}>{opcion}</option>
+          ))}
+        </select>
+      ) : (
+        <input
+          id={definicion.name}
+          type={definicion.type}
+          min={definicion.type === "number" ? "0" : undefined}
+          maxLength={definicion.name === "direccion_ip" ? 90 : definicion.name === "direccion_mac" ? 34 : undefined}
+          name={definicion.name}
+          value={formulario[definicion.name] || ""}
+          onChange={manejarCambio}
+          placeholder={definicion.placeholder}
+        />
+      )}
+    </div>
+  );
 
   return (
     <div className="activos-container">
@@ -845,14 +883,11 @@ function Activos({
         <div className="modal-fondo">
           <div className="modal-activo">
             <div className="modal-encabezado">
-              <div>
-                <h2>
-                  {activoEditando !== null
-                    ? "Editar activo"
-                    : "Registrar nuevo activo"}
-                </h2>
-                <p>Información del inventario tecnológico.</p>
-              </div>
+              <h2>
+                {activoEditando !== null
+                  ? "Editar activo"
+                  : "Registrar nuevo activo"}
+              </h2>
 
               <button
                 type="button"
@@ -901,18 +936,14 @@ function Activos({
                   </div>
 
                   <div className="campo-formulario">
-                    <label htmlFor="id_estado_activo">
-                      Estado inicial *
-                    </label>
+                    <label htmlFor="id_estado_activo">Estado inicial *</label>
 
                     {activoEditando !== null ? (
                       <input
                         type="text"
                         value={
                           equipos.find(
-                            (activo) =>
-                              String(activo.id_activo) ===
-                              String(activoEditando)
+                            (activo) => String(activo.id_activo) === String(activoEditando)
                           )?.estado_activo || "Estado actual"
                         }
                         readOnly
@@ -927,35 +958,18 @@ function Activos({
                         required
                       >
                         {estadosIniciales.map((estado) => (
-                          <option
-                            key={estado.id_estado_activo}
-                            value={estado.id_estado_activo}
-                          >
-                            {estado.nombre ||
-                              estado.estado_activo ||
-                              estado.descripcion ||
-                              (Number(estado.id_estado_activo) ===
-                              ESTADO_ASIGNADO_ID
-                                ? "Asignado"
-                                : "Disponible")}
+                          <option key={estado.id_estado_activo} value={estado.id_estado_activo}>
+                            {estado.nombre || estado.estado_activo || estado.descripcion || (Number(estado.id_estado_activo) === ESTADO_ASIGNADO_ID ? "Asignado" : "Disponible")}
                           </option>
                         ))}
                       </select>
                     )}
-
-                    <small>
-                      Al registrar solo puedes elegir Disponible o Asignado.
-                      Los demás estados se gestionan mediante movimientos.
-                    </small>
                   </div>
 
                   <div className="campo-formulario">
-                    <label htmlFor="id_proveedor_adquisicion">
-                      Proveedor de adquisición
-                    </label>
+                    <label>Proveedor de adquisición</label>
 
                     <select
-                      id="id_proveedor_adquisicion"
                       name="id_proveedor_adquisicion"
                       value={formulario.id_proveedor_adquisicion}
                       onChange={manejarCambio}
@@ -981,6 +995,7 @@ function Activos({
 
                   <div className="campo-formulario">
                     <label>Número de inventario</label>
+
                     <input
                       type="text"
                       value={formulario.numero_inventario}
@@ -990,9 +1005,9 @@ function Activos({
                   </div>
 
                   <div className="campo-formulario">
-                    <label htmlFor="numero_serie">Número de serie</label>
+                    <label>Número de serie</label>
+
                     <input
-                      id="numero_serie"
                       type="text"
                       name="numero_serie"
                       value={formulario.numero_serie}
@@ -1003,23 +1018,46 @@ function Activos({
                   </div>
 
                   <div className="campo-formulario">
-                    <label htmlFor="marca">Marca *</label>
-                    <input
-                      id="marca"
-                      type="text"
+                    <label>Marca *</label>
+
+                    <select
                       name="marca"
                       value={formulario.marca}
                       onChange={manejarCambio}
-                      placeholder="Escribe la marca del activo"
-                      maxLength={200}
                       required
-                    />
+                    >
+                      <option value="">Selecciona una marca</option>
+
+                      {marcasDisponibles.map((marca) => (
+                        <option key={marca} value={marca}>
+                          {marca}
+                        </option>
+                      ))}
+
+                      <option value="OTRA">Otra marca</option>
+                    </select>
                   </div>
 
+                  {formulario.marca === "OTRA" && (
+                    <div className="campo-formulario">
+                      <label>Escribe la marca *</label>
+
+                      <input
+                        type="text"
+                        name="marca_personalizada"
+                        value={formulario.marca_personalizada}
+                        onChange={manejarCambio}
+                        placeholder="Nombre de la marca"
+                        maxLength={100}
+                        required
+                      />
+                    </div>
+                  )}
+
                   <div className="campo-formulario">
-                    <label htmlFor="modelo">Modelo *</label>
+                    <label>Modelo *</label>
+
                     <input
-                      id="modelo"
                       type="text"
                       name="modelo"
                       value={formulario.modelo}
@@ -1033,6 +1071,7 @@ function Activos({
                   {activoEditando !== null && (
                     <div className="campo-formulario">
                       <label>Clasificación registrada anteriormente</label>
+
                       <input
                         type="text"
                         value={obtenerNombreCategoria(
@@ -1052,29 +1091,7 @@ function Activos({
 
                   <div className="formulario-grid">
                     <div className="campo-formulario">
-                      <label htmlFor="id_sede">Sede *</label>
-                      <select
-                        id="id_sede"
-                        name="id_sede"
-                        value={formulario.id_sede}
-                        onChange={manejarCambio}
-                        required
-                      >
-                        <option value="">Selecciona una sede</option>
-                        {sedes.map((sede) => (
-                          <option key={sede.id_sede} value={sede.id_sede}>
-                            {sede.nombre}
-                          </option>
-                        ))}
-                      </select>
-                      {errorCatalogoSedes && <p className="mensaje-catalogo-error">{errorCatalogoSedes}</p>}
-                    </div>
-
-                    <div className="campo-formulario">
-                      <label htmlFor="id_colaborador">
-                        Colaborador responsable *
-                      </label>
-
+                      <label htmlFor="id_colaborador">Colaborador responsable *</label>
                       <select
                         id="id_colaborador"
                         name="id_colaborador"
@@ -1082,18 +1099,10 @@ function Activos({
                         onChange={manejarCambio}
                         required
                       >
-                        <option value="">
-                          Selecciona un colaborador
-                        </option>
-
+                        <option value="">Selecciona un colaborador</option>
                         {colaboradoresActivos.map((colaborador) => (
-                          <option
-                            key={colaborador.id_colaborador}
-                            value={colaborador.id_colaborador}
-                          >
-                            {`${colaborador.nombre || ""} ${
-                              colaborador.apellidos || ""
-                            }`.trim()}
+                          <option key={colaborador.id_colaborador} value={colaborador.id_colaborador}>
+                            {`${colaborador.nombre || ""} ${colaborador.apellidos || ""}`.trim()}
                           </option>
                         ))}
                       </select>
@@ -1105,16 +1114,11 @@ function Activos({
                         type="text"
                         value={
                           departamentosInventario.find(
-                            (departamento) =>
-                              String(departamento.id_departamento) ===
-                              String(formulario.id_departamento)
+                            (departamento) => String(departamento.id_departamento) === String(formulario.id_departamento)
                           )?.departamento ||
                           departamentosInventario.find(
-                            (departamento) =>
-                              String(departamento.id_departamento) ===
-                              String(formulario.id_departamento)
-                          )?.nombre ||
-                          "Se obtiene del colaborador"
+                            (departamento) => String(departamento.id_departamento) === String(formulario.id_departamento)
+                          )?.nombre || "Se obtiene del colaborador"
                         }
                         readOnly
                         disabled
@@ -1122,9 +1126,7 @@ function Activos({
                     </div>
 
                     <div className="campo-formulario">
-                      <label htmlFor="fecha_asignacion">
-                        Fecha de asignación *
-                      </label>
+                      <label htmlFor="fecha_asignacion">Fecha de asignación *</label>
                       <input
                         id="fecha_asignacion"
                         type="date"
@@ -1136,9 +1138,7 @@ function Activos({
                     </div>
 
                     <div className="campo-formulario campo-completo">
-                      <label htmlFor="observaciones_asignacion">
-                        Observaciones de entrega
-                      </label>
+                      <label htmlFor="observaciones_asignacion">Observaciones de entrega</label>
                       <textarea
                         id="observaciones_asignacion"
                         name="observaciones_asignacion"
@@ -1154,38 +1154,15 @@ function Activos({
 
               <div className="formulario-seccion">
                 <h3>Características técnicas</h3>
-
-                <div className="formulario-grid">
-                  {camposTecnicos.map(([etiqueta, campo]) => (
-                    <div className="campo-formulario" key={campo}>
-                      <label htmlFor={campo}>{etiqueta}</label>
-                      <input
-                        id={campo}
-                        type="text"
-                        name={campo}
-                        value={formulario[campo] ?? ""}
-                        onChange={manejarCambio}
-                        placeholder={`Captura ${etiqueta.toLowerCase()}`}
-                      />
-                    </div>
-                  ))}
-
-                  <div className="campo-formulario">
-                    <label htmlFor="numero_puertos">
-                      Número de puertos
-                    </label>
-                    <input
-                      id="numero_puertos"
-                      type="number"
-                      min="0"
-                      step="1"
-                      name="numero_puertos"
-                      value={formulario.numero_puertos}
-                      onChange={manejarCambio}
-                      placeholder="Ej. 24"
-                    />
+                {!formulario.id_tipo_activo ? (
+                  <p className="texto-ayuda">Selecciona primero el tipo de activo para mostrar únicamente sus características técnicas.</p>
+                ) : camposTecnicos.length > 0 ? (
+                  <div className="formulario-grid">
+                    {camposTecnicos.map(renderCampoTecnico)}
                   </div>
-                </div>
+                ) : (
+                  <p className="texto-ayuda">No hay características técnicas específicas configuradas para esta clasificación.</p>
+                )}
               </div>
 
               <div className="formulario-seccion">
@@ -1193,11 +1170,9 @@ function Activos({
 
                 <div className="formulario-grid">
                   <div className="campo-formulario">
-                    <label htmlFor="fecha_adquisicion">
-                      Fecha de adquisición
-                    </label>
+                    <label>Fecha de adquisición</label>
+
                     <input
-                      id="fecha_adquisicion"
                       type="date"
                       name="fecha_adquisicion"
                       value={formulario.fecha_adquisicion || ""}
@@ -1206,11 +1181,9 @@ function Activos({
                   </div>
 
                   <div className="campo-formulario">
-                    <label htmlFor="costo_adquisicion">
-                      Costo de adquisición
-                    </label>
+                    <label>Costo de adquisición</label>
+
                     <input
-                      id="costo_adquisicion"
                       type="number"
                       name="costo_adquisicion"
                       value={formulario.costo_adquisicion}
@@ -1222,9 +1195,9 @@ function Activos({
                   </div>
 
                   <div className="campo-formulario">
-                    <label htmlFor="moneda">Moneda</label>
+                    <label>Moneda</label>
+
                     <select
-                      id="moneda"
                       name="moneda"
                       value={formulario.moneda || "MXN"}
                       onChange={manejarCambio}
@@ -1235,11 +1208,9 @@ function Activos({
                   </div>
 
                   <div className="campo-formulario">
-                    <label htmlFor="numero_factura">
-                      Número de factura
-                    </label>
+                    <label>Número de factura</label>
+
                     <input
-                      id="numero_factura"
                       type="text"
                       name="numero_factura"
                       value={formulario.numero_factura || ""}
@@ -1249,9 +1220,9 @@ function Activos({
                   </div>
 
                   <div className="campo-formulario campo-completo">
-                    <label htmlFor="observaciones">Observaciones</label>
+                    <label>Observaciones</label>
+
                     <textarea
-                      id="observaciones"
                       name="observaciones"
                       value={formulario.observaciones || ""}
                       onChange={manejarCambio}
@@ -1292,10 +1263,7 @@ function Activos({
             onClick={(e) => e.stopPropagation()}
           >
             <div className="modal-encabezado">
-              <div>
-                <h2>Detalle del activo</h2>
-                <p>Información registrada en el inventario.</p>
-              </div>
+              <h2>Detalle del activo</h2>
 
               <button
                 type="button"
@@ -1346,14 +1314,32 @@ function Activos({
             <div className="formulario-seccion">
               <h3>Características técnicas</h3>
 
-              {camposTecnicos.map(([etiqueta, campo]) =>
+              {[
+                ["Tipo o característica del equipo", "tipo_equipo"],
+                ["Sistema operativo", "sistema_operativo"],
+                ["Procesador", "procesador"],
+                ["Memoria RAM", "memoria_ram"],
+                ["Almacenamiento", "almacenamiento"],
+                ["Tamaño de pantalla", "tamano_pantalla"],
+                ["Resolución", "resolucion"],
+                ["Tipo de lectura", "tipo_lectura_codigo"],
+                ["Tipo de conexión", "tipo_conexion"],
+                ["Consumible", "consumible"],
+                ["Tipo de impresión", "tipo_impresion"],
+                ["Color", "color"],
+                ["IMEI", "imei"],
+                ["Número telefónico", "numero_telefonico"],
+                ["Conectividad móvil", "conectividad_movil"],
+                ["Tipo de dispositivo de red", "tipo_dispositivo_red"],
+                ["Número de puertos", "numero_puertos"],
+                ["Velocidad de puertos", "velocidad_puertos"],
+                ["Tipo de conexión de red", "tipo_conexion_red"],
+                ["Estándar Wi-Fi", "estandar_wifi"],
+                ["Firmware", "firmware"],
+                ["Dirección IP", "direccion_ip"],
+                ["Dirección MAC", "direccion_mac"],
+              ].map(([etiqueta, campo]) =>
                 mostrarCampoDetalle(activoDetalle, etiqueta, campo)
-              )}
-
-              {mostrarCampoDetalle(
-                activoDetalle,
-                "Número de puertos",
-                "numero_puertos"
               )}
             </div>
 
@@ -1377,22 +1363,27 @@ function Activos({
                       <strong>Software:</strong>{" "}
                       {asignacion.software || "—"}
                     </p>
+
                     <p>
                       <strong>Versión:</strong>{" "}
                       {asignacion.version || "—"}
                     </p>
+
                     <p>
                       <strong>Fecha de asignación:</strong>{" "}
                       {asignacion.fecha || "—"}
                     </p>
+
                     <p>
                       <strong>Estado:</strong>{" "}
                       {asignacion.estado || "—"}
                     </p>
+
                     <p>
                       <strong>Observaciones:</strong>{" "}
                       {asignacion.observaciones || "—"}
                     </p>
+
                     <hr />
                   </div>
                 ));
@@ -1471,7 +1462,7 @@ function Activos({
                 : "No se pudo completar la operación"}
             </h2>
 
-            <p>{mensaje}</p>
+            {tipoMensaje !== "exito" && <p>{mensaje}</p>}
 
             <button
               type="button"

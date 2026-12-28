@@ -1,4 +1,3 @@
-﻿
 const express = require("express");
 const router = express.Router();
 
@@ -120,6 +119,8 @@ async function registrarEvento(transaction, datos) {
         descripcion,
         estadoAnterior = null,
         estadoNuevo = null,
+        valorAnterior = null,
+        valorNuevo = null,
         observaciones = null
     } = datos;
 
@@ -130,6 +131,8 @@ async function registrarEvento(transaction, datos) {
         .input("descripcion", sql.NVarChar(1000), descripcion)
         .input("estadoAnterior", sql.NVarChar(50), estadoAnterior)
         .input("estadoNuevo", sql.NVarChar(50), estadoNuevo)
+        .input("valorAnterior", sql.NVarChar(500), valorAnterior)
+        .input("valorNuevo", sql.NVarChar(500), valorNuevo)
         .input("observaciones", sql.NVarChar(1000), observaciones)
         .query(`
             INSERT INTO dbo.SIS_EVENTO_ACTIVO (
@@ -140,6 +143,8 @@ async function registrarEvento(transaction, datos) {
                 descripcion,
                 estado_anterior,
                 estado_nuevo,
+                valor_anterior,
+                valor_nuevo,
                 observaciones
             )
             VALUES (
@@ -150,6 +155,8 @@ async function registrarEvento(transaction, datos) {
                 @descripcion,
                 @estadoAnterior,
                 @estadoNuevo,
+                @valorAnterior,
+                @valorNuevo,
                 @observaciones
             );
         `);
@@ -201,18 +208,10 @@ router.get("/catalogos", async (req, res) => {
             ORDER BY nombre;
         `);
 
-        const sedes = await pool.request().query(`
-            SELECT id_sede, nombre, habilitado
-            FROM dbo.CAT_SEDE
-            WHERE habilitado = 1
-            ORDER BY nombre;
-        `);
-
         return res.json({
             mensaje: "Catálogos consultados correctamente",
             tipos: tipos.recordset,
-            estados: estados.recordset,
-            sedes: sedes.recordset
+            estados: estados.recordset
         });
 
     } catch (error) {
@@ -336,17 +335,29 @@ router.post("/", async (req, res) => {
         }
 
         if (body.fecha_adquisicion && !validarFechaISO(String(body.fecha_adquisicion).slice(0, 10))) {
-            return res.status(400).json({ mensaje: "La fecha de adquisición no es válida." });
+            return res.status(400).json({
+                mensaje: "La fecha de adquisición no es válida."
+            });
         }
 
-        if (body.costo_adquisicion !== "" && body.costo_adquisicion != null &&
-            (!Number.isFinite(Number(body.costo_adquisicion)) || Number(body.costo_adquisicion) < 0)) {
-            return res.status(400).json({ mensaje: "El costo de adquisición debe ser un número mayor o igual a cero." });
+        if (
+            body.costo_adquisicion !== "" &&
+            body.costo_adquisicion != null &&
+            (!Number.isFinite(Number(body.costo_adquisicion)) ||
+                Number(body.costo_adquisicion) < 0)
+        ) {
+            return res.status(400).json({
+                mensaje: "El costo de adquisición debe ser un número mayor o igual a cero."
+            });
         }
 
-        if (tecnicos.numero_puertos !== null &&
-            (!Number.isSafeInteger(tecnicos.numero_puertos) || tecnicos.numero_puertos < 0)) {
-            return res.status(400).json({ mensaje: "El número de puertos debe ser un entero mayor o igual a cero." });
+        if (
+            tecnicos.numero_puertos !== null &&
+            (!Number.isSafeInteger(tecnicos.numero_puertos) || tecnicos.numero_puertos < 0)
+        ) {
+            return res.status(400).json({
+                mensaje: "El número de puertos debe ser un entero mayor o igual a cero."
+            });
         }
 
         const pool = await sql.connect();
@@ -354,7 +365,10 @@ router.post("/", async (req, res) => {
         await tx.begin();
 
         if (!(await validarUsuarioActivo(tx, idUsuario))) {
-            throw Object.assign(new Error("El usuario que registra el activo no existe o está inactivo."), { statusCode: 401 });
+            throw Object.assign(
+                new Error("El usuario que registra el activo no existe o está inactivo."),
+                { statusCode: 401 }
+            );
         }
 
         const tipoResultado = await new sql.Request(tx)
@@ -367,12 +381,19 @@ router.post("/", async (req, res) => {
             `);
 
         if (!tipoResultado.recordset.length) {
-            throw Object.assign(new Error("La clasificación seleccionada no existe o está deshabilitada."), { statusCode: 400 });
+            throw Object.assign(
+                new Error("La clasificación seleccionada no existe o está deshabilitada."),
+                { statusCode: 400 }
+            );
         }
 
         const categoria = String(tipoResultado.recordset[0].categoria || "").toLowerCase();
+
         if (/software|licencia/.test(categoria)) {
-            throw Object.assign(new Error("Software y licencias deben registrarse en su módulo correspondiente."), { statusCode: 400 });
+            throw Object.assign(
+                new Error("Software y licencias deben registrarse en su módulo correspondiente."),
+                { statusCode: 400 }
+            );
         }
 
         const estadoResultado = await new sql.Request(tx)
@@ -385,7 +406,10 @@ router.post("/", async (req, res) => {
             `);
 
         if (!estadoResultado.recordset.length) {
-            throw Object.assign(new Error("El estado seleccionado no existe o está deshabilitado."), { statusCode: 400 });
+            throw Object.assign(
+                new Error("El estado seleccionado no existe o está deshabilitado."),
+                { statusCode: 400 }
+            );
         }
 
         const estadoNombre = String(estadoResultado.recordset[0].nombre || "").trim();
@@ -394,15 +418,24 @@ router.post("/", async (req, res) => {
         const esAsignado = estadoNormalizado === "asignado";
 
         if (!esDisponible && !esAsignado) {
-            throw Object.assign(new Error("Al registrar un activo, el estado inicial solo puede ser Disponible o Asignado."), { statusCode: 400 });
+            throw Object.assign(
+                new Error("Al registrar un activo, el estado inicial solo puede ser Disponible o Asignado."),
+                { statusCode: 400 }
+            );
         }
 
         if (esAsignado && (!asignacionInicial || typeof asignacionInicial !== "object")) {
-            throw Object.assign(new Error("Para registrar el activo como Asignado debes seleccionar sede y colaborador."), { statusCode: 400 });
+            throw Object.assign(
+                new Error("Para registrar el activo como Asignado debes seleccionar un colaborador activo."),
+                { statusCode: 400 }
+            );
         }
 
         if (esDisponible && asignacionInicial) {
-            throw Object.assign(new Error("Un activo Disponible no debe incluir datos de asignación inicial."), { statusCode: 400 });
+            throw Object.assign(
+                new Error("Un activo Disponible no debe incluir datos de asignación inicial."),
+                { statusCode: 400 }
+            );
         }
 
         const duplicado = await new sql.Request(tx)
@@ -412,11 +445,16 @@ router.post("/", async (req, res) => {
                 FROM dbo.SIS_ACTIVO WITH (UPDLOCK, HOLDLOCK)
                 WHERE numero_inventario = @numero_inventario;
             `);
+
         if (duplicado.recordset.length) {
-            throw Object.assign(new Error("El número de inventario ya está registrado."), { statusCode: 409 });
+            throw Object.assign(
+                new Error("El número de inventario ya está registrado."),
+                { statusCode: 409 }
+            );
         }
 
         const numeroSerie = String(body.numero_serie || "").trim() || null;
+
         if (numeroSerie) {
             const serieDuplicada = await new sql.Request(tx)
                 .input("numero_serie", sql.NVarChar(200), numeroSerie)
@@ -425,70 +463,77 @@ router.post("/", async (req, res) => {
                     FROM dbo.SIS_ACTIVO WITH (UPDLOCK, HOLDLOCK)
                     WHERE numero_serie = @numero_serie;
                 `);
+
             if (serieDuplicada.recordset.length) {
-                throw Object.assign(new Error("El número de serie ya está registrado."), { statusCode: 409 });
+                throw Object.assign(
+                    new Error("El número de serie ya está registrado."),
+                    { statusCode: 409 }
+                );
             }
         }
 
         let datosAsignacion = null;
+
         if (esAsignado) {
             const idColaborador = Number(asignacionInicial.id_colaborador);
-            const idSede = Number(asignacionInicial.id_sede);
             const fechaAsignacion = String(asignacionInicial.fecha_asignacion || "").slice(0, 10);
 
-            if (!identificadorValido(idColaborador) || !identificadorValido(idSede) || !validarFechaISO(fechaAsignacion)) {
-                throw Object.assign(new Error("Selecciona una sede, un colaborador y una fecha de asignación válida."), { statusCode: 400 });
+            if (!identificadorValido(idColaborador) || !validarFechaISO(fechaAsignacion)) {
+                throw Object.assign(
+                    new Error("Selecciona un colaborador y una fecha de asignación válida."),
+                    { statusCode: 400 }
+                );
             }
 
             const hoy = new Date();
             const hoyISO = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, "0")}-${String(hoy.getDate()).padStart(2, "0")}`;
+
             if (fechaAsignacion > hoyISO) {
-                throw Object.assign(new Error("La fecha de asignación no puede ser futura."), { statusCode: 400 });
+                throw Object.assign(
+                    new Error("La fecha de asignación no puede ser futura."),
+                    { statusCode: 400 }
+                );
             }
 
             const colaborador = await new sql.Request(tx)
                 .input("id_colaborador", sql.BigInt, idColaborador)
                 .query(`
-                    SELECT id_colaborador, id_departamento
-                    FROM dbo.SIS_COLABORADOR
-                    WHERE id_colaborador = @id_colaborador
-                      AND estado_colaborador = N'Activo';
+                    SELECT
+                        c.id_colaborador,
+                        c.id_departamento,
+                        CONCAT(c.nombre, N' ', c.apellidos) AS nombre_completo,
+                        d.nombre AS departamento
+                    FROM dbo.SIS_COLABORADOR AS c
+                    INNER JOIN dbo.CAT_DEPARTAMENTO AS d
+                        ON d.id_departamento = c.id_departamento
+                    WHERE c.id_colaborador = @id_colaborador
+                      AND c.estado_colaborador = N'Activo';
                 `);
 
             if (!colaborador.recordset.length || !identificadorValido(colaborador.recordset[0].id_departamento)) {
-                throw Object.assign(new Error("El colaborador no existe, está inactivo o no tiene departamento asignado."), { statusCode: 400 });
+                throw Object.assign(
+                    new Error("El colaborador no existe, está inactivo o no tiene departamento asignado."),
+                    { statusCode: 400 }
+                );
             }
 
             const idDepartamento = Number(colaborador.recordset[0].id_departamento);
-            if (asignacionInicial.id_departamento && Number(asignacionInicial.id_departamento) !== idDepartamento) {
-                throw Object.assign(new Error("El departamento enviado no coincide con el departamento registrado del colaborador."), { statusCode: 400 });
-            }
 
-            const ubicacionesSede = await new sql.Request(tx)
-                .input("id_sede", sql.BigInt, idSede)
-                .query(`
-                    SELECT u.id_ubicacion, s.nombre AS sede
-                    FROM dbo.CAT_SEDE AS s
-                    INNER JOIN dbo.CAT_UBICACION AS u
-                        ON u.id_sede = s.id_sede
-                    WHERE s.id_sede = @id_sede
-                      AND s.habilitado = 1
-                      AND u.habilitado = 1
-                    ORDER BY u.id_ubicacion;
-                `);
-
-            if (ubicacionesSede.recordset.length === 0) {
-                throw Object.assign(new Error("La sede seleccionada no tiene una ubicación habilitada en el catálogo. Se debe revisar la correspondencia en SQL antes de registrar."), { statusCode: 409 });
-            }
-
-            if (ubicacionesSede.recordset.length > 1) {
-                throw Object.assign(new Error("La sede seleccionada tiene varias ubicaciones habilitadas. No se elegirá una al azar; se debe definir la ubicación de referencia en SQL antes de habilitar el alta."), { statusCode: 409 });
+            if (
+                asignacionInicial.id_departamento &&
+                Number(asignacionInicial.id_departamento) !== idDepartamento
+            ) {
+                throw Object.assign(
+                    new Error("El departamento enviado no coincide con el departamento registrado del colaborador."),
+                    { statusCode: 400 }
+                );
             }
 
             datosAsignacion = {
                 id_colaborador: idColaborador,
                 id_departamento: idDepartamento,
-                id_ubicacion: Number(ubicacionesSede.recordset[0].id_ubicacion),
+                nombre_colaborador: colaborador.recordset[0].nombre_completo,
+                departamento: colaborador.recordset[0].departamento,
                 fecha_asignacion: new Date(`${fechaAsignacion}T00:00:00`),
                 observaciones: String(asignacionInicial.observaciones_asignacion || "").trim() || null
             };
@@ -507,7 +552,13 @@ router.post("/", async (req, res) => {
             .input("numero_factura", sql.NVarChar(100), String(body.numero_factura || "").trim() || null)
             .input("numero_orden_compra", sql.NVarChar(100), String(body.numero_orden_compra || "").trim() || null)
             .input("observaciones", sql.NVarChar(2000), String(body.observaciones || "").trim() || null)
-            .input("costo_adquisicion", sql.Decimal(18, 2), body.costo_adquisicion === "" || body.costo_adquisicion == null ? null : Number(body.costo_adquisicion))
+            .input(
+                "costo_adquisicion",
+                sql.Decimal(18, 2),
+                body.costo_adquisicion === "" || body.costo_adquisicion == null
+                    ? null
+                    : Number(body.costo_adquisicion)
+            )
             .input("moneda", sql.Char(3), String(body.moneda || "MXN").trim())
             .query(`
                 INSERT INTO dbo.SIS_ACTIVO (
@@ -526,7 +577,9 @@ router.post("/", async (req, res) => {
             `);
 
         const idActivoNuevo = Number(resultado.recordset[0].id_activo);
-        const solicitudTecnica = new sql.Request(tx).input("id_activo", sql.BigInt, idActivoNuevo);
+        const solicitudTecnica = new sql.Request(tx)
+            .input("id_activo", sql.BigInt, idActivoNuevo);
+
         agregarParametrosTecnicos(solicitudTecnica, tecnicos);
 
         await solicitudTecnica.query(`
@@ -554,10 +607,13 @@ router.post("/", async (req, res) => {
             idUsuario,
             descripcion: `Alta del activo ${numeroInventario}.`,
             estadoNuevo: estadoNombre,
+            valorAnterior: "No registrado",
+            valorNuevo: `Activo registrado — estado inicial: ${estadoNombre}`,
             observaciones: String(body.observaciones || "").trim() || "Registro inicial del activo."
         });
 
         let idAsignacion = null;
+
         if (datosAsignacion) {
             const tipoEventoAsignacion = await new sql.Request(tx)
                 .query(`
@@ -569,26 +625,28 @@ router.post("/", async (req, res) => {
                 `);
 
             if (!tipoEventoAsignacion.recordset.length) {
-                throw Object.assign(new Error("No existe un tipo de evento de Asignación habilitado en el catálogo. No se completó el alta."), { statusCode: 409 });
+                throw Object.assign(
+                    new Error("No existe un tipo de evento de Asignación habilitado en el catálogo. No se completó el alta."),
+                    { statusCode: 409 }
+                );
             }
 
             const registroAsignacion = await new sql.Request(tx)
                 .input("id_activo", sql.BigInt, idActivoNuevo)
                 .input("id_colaborador", sql.BigInt, datosAsignacion.id_colaborador)
                 .input("id_departamento", sql.BigInt, datosAsignacion.id_departamento)
-                .input("id_ubicacion", sql.BigInt, datosAsignacion.id_ubicacion)
                 .input("id_usuario_entrega", sql.BigInt, idUsuario)
                 .input("fecha_asignacion", sql.DateTime2, datosAsignacion.fecha_asignacion)
                 .input("condicion_entrega", sql.NVarChar(500), null)
                 .query(`
                     INSERT INTO dbo.SIS_ASIGNACION_ACTIVO (
-                        id_activo, id_colaborador, id_departamento, id_ubicacion,
+                        id_activo, id_colaborador, id_departamento,
                         id_usuario_entrega, fecha_asignacion, tipo_asignacion,
                         estado_asignacion, condicion_entrega
                     )
                     OUTPUT INSERTED.id_asignacion
                     VALUES (
-                        @id_activo, @id_colaborador, @id_departamento, @id_ubicacion,
+                        @id_activo, @id_colaborador, @id_departamento,
                         @id_usuario_entrega, @fecha_asignacion, N'Asignación',
                         N'Activa', @condicion_entrega
                     );
@@ -603,30 +661,40 @@ router.post("/", async (req, res) => {
                 descripcion: `Asignación inicial del activo ${numeroInventario}.`,
                 estadoAnterior: "Disponible",
                 estadoNuevo: "Asignado",
+                valorAnterior: "Sin responsable",
+                valorNuevo: `${datosAsignacion.nombre_colaborador} — ${datosAsignacion.departamento}`,
                 observaciones: [
-                    `Responsable (ID): ${datosAsignacion.id_colaborador}`,
-                    `Sede: ${ubicacionesSede.recordset[0].sede}`,
-                    datosAsignacion.observaciones ? `Observaciones: ${datosAsignacion.observaciones}` : null
-                ].filter(Boolean).join(" | ")
+                    `Asignación inicial a ${datosAsignacion.nombre_colaborador}, departamento ${datosAsignacion.departamento}.`,
+                    datosAsignacion.observaciones
+                ].filter(Boolean).join(" ")
             });
         }
 
         await tx.commit();
+
         return res.status(201).json({
-            mensaje: datosAsignacion ? "Activo registrado y asignación inicial creada correctamente." : "Activo registrado correctamente.",
+            mensaje: datosAsignacion
+                ? "Activo registrado y asignación inicial creada correctamente."
+                : "Activo registrado correctamente.",
             id_activo: idActivoNuevo,
             id_asignacion: idAsignacion
         });
 
     } catch (error) {
         if (tx) {
-            try { await tx.rollback(); }
-            catch (rollbackError) { console.error("Error al revertir alta de activo:", rollbackError.message); }
+            try {
+                await tx.rollback();
+            } catch (rollbackError) {
+                console.error("Error al revertir alta de activo:", rollbackError.message);
+            }
         }
 
         console.error("Error al registrar activo:", error.message);
+
         return res.status(error.statusCode || 500).json({
-            mensaje: error.statusCode ? error.message : "Error al registrar el activo en SQL Server."
+            mensaje: error.statusCode
+                ? error.message
+                : "Error al registrar el activo en SQL Server."
         });
     }
 });
@@ -726,6 +794,7 @@ router.put("/:id", async (req, res) => {
                 SELECT
                     a.*,
                     e.nombre AS estado_actual,
+                    t.categoria AS tipo_activo_actual,
                     d.tipo_equipo,
                     d.sistema_operativo,
                     d.procesador,
@@ -752,6 +821,8 @@ router.put("/:id", async (req, res) => {
                 FROM dbo.SIS_ACTIVO a WITH (UPDLOCK, HOLDLOCK)
                 INNER JOIN dbo.CAT_ESTADO_ACTIVO e
                     ON e.id_estado_activo = a.id_estado_activo
+                INNER JOIN dbo.CAT_TIPO_ACTIVO t
+                    ON t.id_tipo_activo = a.id_tipo_activo
                 LEFT JOIN dbo.SIS_DETALLE_TECNICO_ACTIVO d
                     ON d.id_activo = a.id_activo
                 WHERE a.id_activo = @id_activo;
@@ -766,6 +837,26 @@ router.put("/:id", async (req, res) => {
         }
 
         const anterior = anteriorResultado.recordset[0];
+
+        // CONSULTAR EL NOMBRE DEL TIPO DE ACTIVO NUEVO
+        const tipoNuevoResultado = await new sql.Request(tx)
+            .input("id_tipo_activo", sql.BigInt, idTipo)
+            .query(`
+                SELECT categoria
+                FROM dbo.CAT_TIPO_ACTIVO
+                WHERE id_tipo_activo = @id_tipo_activo
+                  AND habilitado = 1;
+            `);
+
+        if (!tipoNuevoResultado.recordset.length) {
+            await tx.rollback();
+
+            return res.status(400).json({
+                mensaje: "El tipo de activo seleccionado no existe o está deshabilitado."
+            });
+        }
+
+        const tipoActivoNuevo = tipoNuevoResultado.recordset[0].categoria;
 
         // CONSERVAR LOS CAMPOS TÉCNICOS QUE NO LLEGARON EN LA SOLICITUD
         const tecnicos = {};
@@ -832,16 +923,47 @@ router.put("/:id", async (req, res) => {
         };
 
         const cambios = [];
+        const valoresAnteriores = [];
+        const valoresNuevos = [];
+
+        const mostrarValor = (valor) =>
+            valor === null || valor === undefined || valor === ""
+                ? "Sin dato"
+                : String(valor);
 
         for (const [campo, etiqueta] of Object.entries(camposGenerales)) {
             if (cambio(anterior[campo], generales[campo])) {
                 cambios.push(etiqueta);
+
+                const valorAnterior = campo === "id_tipo_activo"
+                    ? anterior.tipo_activo_actual
+                    : anterior[campo];
+
+                const valorNuevo = campo === "id_tipo_activo"
+                    ? tipoActivoNuevo
+                    : generales[campo];
+
+                valoresAnteriores.push(
+                    `${etiqueta}: ${mostrarValor(valorAnterior)}`
+                );
+
+                valoresNuevos.push(
+                    `${etiqueta}: ${mostrarValor(valorNuevo)}`
+                );
             }
         }
 
         for (const [campo, configuracion] of Object.entries(CAMPOS_TECNICOS)) {
             if (cambio(anterior[campo], tecnicos[campo])) {
                 cambios.push(configuracion.etiqueta);
+
+                valoresAnteriores.push(
+                    `${configuracion.etiqueta}: ${mostrarValor(anterior[campo])}`
+                );
+
+                valoresNuevos.push(
+                    `${configuracion.etiqueta}: ${mostrarValor(tecnicos[campo])}`
+                );
             }
         }
 
@@ -982,7 +1104,9 @@ router.put("/:id", async (req, res) => {
                 descripcion: `Actualización de datos del activo ${generales.numero_inventario}.`,
                 estadoAnterior: anterior.estado_actual,
                 estadoNuevo,
-                observaciones: `Campos modificados: ${cambios.join(", ")}.`
+                valorAnterior: valoresAnteriores.join(" | ").slice(0, 500),
+                valorNuevo: valoresNuevos.join(" | ").slice(0, 500),
+                observaciones: `Se actualizaron los siguientes datos: ${cambios.join(", ")}.`
             });
         }
 
@@ -1183,6 +1307,8 @@ router.patch("/:id/estado", async (req, res) => {
                 : `Cambio de estado del activo ${datosActivo.numero_inventario}.`,
             estadoAnterior,
             estadoNuevo: estado_activo,
+            valorAnterior: estadoAnterior,
+            valorNuevo: estado_activo,
             observaciones: esBaja
                 ? `Motivo de baja: ${String(motivo_baja).trim()}`
                 : `Estado actualizado de ${estadoAnterior} a ${estado_activo}.`
@@ -1201,11 +1327,17 @@ router.patch("/:id/estado", async (req, res) => {
             try {
                 await transaction.rollback();
             } catch (errorRollback) {
-                console.error("Error al revertir la transacción:", errorRollback.message);
+                console.error(
+                    "Error al revertir la transacción:",
+                    errorRollback.message
+                );
             }
         }
 
-        console.error("Error al actualizar estado del activo:", error.message);
+        console.error(
+            "Error al actualizar estado del activo:",
+            error.message
+        );
 
         return res.status(500).json({
             mensaje: "Error al actualizar el estado del activo."

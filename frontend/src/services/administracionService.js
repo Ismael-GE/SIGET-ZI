@@ -1,4 +1,3 @@
-
 import { apiFetch, apiUrl } from "../config/api";
 
 async function solicitar(path, options, fallback) {
@@ -185,45 +184,6 @@ export const obtenerActivosPorEstado = () =>
     "/reportes/activos-por-estado",
     null,
     "No se pudo consultar el reporte de activos."
-  );
-
-// UBICACIONES
-
-export const obtenerUbicacionesGestion = () =>
-  solicitar(
-    "/ubicaciones",
-    null,
-    "No se pudieron consultar las ubicaciones."
-  );
-
-export const registrarUbicacion = (data) =>
-  solicitar(
-    "/ubicaciones",
-    {
-      method: "POST",
-      body: JSON.stringify(data),
-    },
-    "No se pudo registrar la ubicación."
-  );
-
-export const actualizarUbicacion = (id, data) =>
-  solicitar(
-    `/ubicaciones/${id}`,
-    {
-      method: "PUT",
-      body: JSON.stringify(data),
-    },
-    "No se pudo actualizar la ubicación."
-  );
-
-export const cambiarEstadoUbicacion = (id, habilitado) =>
-  solicitar(
-    `/ubicaciones/${id}/estado`,
-    {
-      method: "PATCH",
-      body: JSON.stringify({ habilitado }),
-    },
-    "No se pudo cambiar el estado de la ubicación."
   );
 
 // COLABORADORES

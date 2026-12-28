@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import {
   obtenerPermisos,
@@ -22,7 +21,6 @@ const modulos = [
   "Incidencias",
   "Proveedores",
   "Colaboradores",
-  "Ubicaciones",
   "Reportes",
   "Auditoría",
   "Usuarios",

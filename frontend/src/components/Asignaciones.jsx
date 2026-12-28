@@ -1,4 +1,3 @@
-
 import { useMemo, useState } from "react";
 import {
   obtenerAsignaciones,
@@ -36,12 +35,6 @@ const obtenerIdDepartamento = (colaborador) =>
 const obtenerNombreDepartamento = (departamento) =>
   departamento?.nombre ?? departamento?.departamento ?? "";
 
-const obtenerIdUbicacion = (ubicacion) =>
-  ubicacion?.id_ubicacion ?? ubicacion?.idUbicacion ?? ubicacion?.id;
-
-const obtenerNombreUbicacion = (ubicacion) =>
-  ubicacion?.nombre ?? ubicacion?.ubicacion ?? "";
-
 const obtenerFechaISO = (fecha) => {
   if (!fecha) return "";
   const valor = String(fecha).slice(0, 10);
@@ -53,7 +46,6 @@ const estaHabilitado = (registro) => {
     registro?.habilitado ??
     registro?.activo ??
     registro?.estado ??
-    registro?.estado_ubicacion ??
     registro?.estado_colaborador;
 
   if (valor === undefined || valor === null || valor === "") return true;
@@ -90,7 +82,6 @@ function Asignaciones({
   movimientosKardex = [],
   setMovimientosKardex = () => {},
   departamentosInventario = [],
-  ubicacionesInventario = [],
   colaboradores = [],
 }) {
   const [modalAsignacion, setModalAsignacion] = useState(false);
@@ -109,7 +100,6 @@ function Asignaciones({
   const [formulario, setFormulario] = useState({
     id_activo: "",
     id_colaborador: "",
-    id_ubicacion: "",
     fecha_asignacion: fechaActual(),
     condicion_entrega: "Bueno",
     observaciones: "",
@@ -132,7 +122,6 @@ function Asignaciones({
     setFormulario({
       id_activo: "",
       id_colaborador: "",
-      id_ubicacion: "",
       fecha_asignacion: fechaActual(),
       condicion_entrega: "Bueno",
       observaciones: "",
@@ -209,11 +198,6 @@ function Asignaciones({
     [colaboradores]
   );
 
-  const ubicacionesHabilitadas = useMemo(
-    () => ubicacionesInventario.filter(estaHabilitado),
-    [ubicacionesInventario]
-  );
-
   const activosDisponibles = useMemo(
     () =>
       equipos.filter((activo) => {
@@ -271,7 +255,6 @@ function Asignaciones({
         asignacion.modelo,
         asignacion.colaborador,
         asignacion.departamento,
-        asignacion.ubicacion,
         asignacion.estadoAsignacion,
         asignacion.estado_asignacion,
       ]
@@ -351,11 +334,10 @@ function Asignaciones({
     if (
       !formulario.id_activo ||
       !formulario.id_colaborador ||
-      !formulario.id_ubicacion ||
       !formulario.fecha_asignacion
     ) {
       mostrarMensaje(
-        "Completa el activo, colaborador, ubicación y fecha de asignación.",
+        "Completa el activo, colaborador y fecha de asignación.",
         "error"
       );
       return;
@@ -387,14 +369,6 @@ function Asignaciones({
       return;
     }
 
-    if (!ubicacionesHabilitadas.some(
-      (ubicacion) =>
-        String(obtenerIdUbicacion(ubicacion)) === String(formulario.id_ubicacion)
-    )) {
-      mostrarMensaje("Selecciona una ubicación habilitada.", "error");
-      return;
-    }
-
     if (formulario.fecha_asignacion > fechaActual()) {
       mostrarMensaje("La fecha de asignación no puede ser futura.", "error");
       return;
@@ -410,7 +384,6 @@ function Asignaciones({
         id_departamento: Number(
           obtenerIdDepartamento(colaboradorSeleccionado)
         ),
-        id_ubicacion: Number(formulario.id_ubicacion),
         fecha_asignacion: formulario.fecha_asignacion,
         condicion_entrega: formulario.condicion_entrega,
         observaciones: formulario.observaciones.trim(),
@@ -687,7 +660,6 @@ function Asignaciones({
                   <th>Activo</th>
                   <th>Colaborador</th>
                   <th>Departamento</th>
-                  <th>Ubicación</th>
                   <th>Fecha de asignación</th>
                   <th>Estado</th>
                   {pestana === "asignaciones" && <th>Acciones</th>}
@@ -736,8 +708,6 @@ function Asignaciones({
                         <td>
                           {asignacion.departamento || "—"}
                         </td>
-
-                        <td>{asignacion.ubicacion || "—"}</td>
 
                         <td>
                           {obtenerFechaTexto(
@@ -808,7 +778,7 @@ function Asignaciones({
                 }).length === 0 && (
                   <tr>
                     <td
-                      colSpan={pestana === "asignaciones" ? 7 : 6}
+                      colSpan={pestana === "asignaciones" ? 6 : 5}
                       className="sin-asignaciones"
                     >
                       No se encontraron asignaciones para mostrar.
@@ -957,27 +927,6 @@ function Asignaciones({
                     placeholder="Se obtiene del colaborador"
                     readOnly
                   />
-                </label>
-
-                <label>
-                  Ubicación *
-                  <select
-                    value={formulario.id_ubicacion}
-                    onChange={(evento) =>
-                      actualizarCampo("id_ubicacion", evento.target.value)
-                    }
-                    required
-                  >
-                    <option value="">Selecciona una ubicación</option>
-                    {ubicacionesHabilitadas.map((ubicacion) => (
-                      <option
-                        key={obtenerIdUbicacion(ubicacion)}
-                        value={obtenerIdUbicacion(ubicacion)}
-                      >
-                        {obtenerNombreUbicacion(ubicacion)}
-                      </option>
-                    ))}
-                  </select>
                 </label>
 
                 <label>

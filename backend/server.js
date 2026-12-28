@@ -1,4 +1,3 @@
-
 const express = require("express");
 const cors = require("cors");
 const path = require("path");
@@ -209,7 +208,6 @@ app.use(
 
 app.use("/api/red", require("./routes/red.routes"));
 app.use("/api/colaboradores", require("./routes/colaboradores.routes"));
-app.use("/api/ubicaciones", require("./routes/ubicaciones.routes"));
 app.use("/api/usuarios", require("./routes/usuarios.routes"));
 app.use("/api/auditoria", require("./routes/auditoria.routes"));
 app.use("/api/reportes", require("./routes/reportes.routes"));

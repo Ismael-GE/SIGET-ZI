@@ -1,4 +1,3 @@
-
 import { apiFetch, apiUrl } from "../config/api";
 
 const API_URL = apiUrl("/asignaciones");
@@ -67,9 +66,6 @@ export const obtenerAsignaciones = async () => {
 
     idDepartamento: asignacion.id_departamento,
     departamento: asignacion.departamento,
-
-    idUbicacion: asignacion.id_ubicacion,
-    ubicacion: asignacion.ubicacion,
 
     idUsuarioEntrega: asignacion.id_usuario_entrega,
     usuarioEntrega: asignacion.usuario_entrega,

@@ -1,4 +1,3 @@
-
 const crypto = require("crypto");
 const { connectDB, sql } = require("../config/database");
 
@@ -138,7 +137,6 @@ const rutasModulo = {
   garantias: "GARANTIAS",
   red: "CONFIGURACION_DE_RED",
   colaboradores: "COLABORADORES",
-  ubicaciones: "UBICACIONES",
   reportes: "REPORTES",
   configuracion: "CONFIGURACION",
   usuarios: "USUARIOS",
@@ -154,10 +152,7 @@ function resolverModulo(path) {
       "tipos-componentes": "COMPONENTES",
       colaboradores: "COLABORADORES",
       categorias: "CATEGORIAS",
-      direcciones: "UBICACIONES",
-      departamentos: "UBICACIONES",
-      sedes: "UBICACIONES",
-      ubicaciones: "UBICACIONES"
+      departamentos: "INVENTARIO"
     };
 
     return catalogos[partes[1]] || null;

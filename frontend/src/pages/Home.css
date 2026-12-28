@@ -183,10 +183,6 @@
   content: "♙";
 }
 
-.sidebar-menu a[href="#ubicaciones"] span::before {
-  content: "⌖";
-}
-
 .sidebar-menu a[href="#reportes"] span::before {
   content: "▧";
 }

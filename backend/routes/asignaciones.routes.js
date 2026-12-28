@@ -1,3 +1,4 @@
+
 const express = require("express");
 const router = express.Router();
 const { sql } = require("../config/database");
@@ -79,8 +80,6 @@ router.get("/", async (_req, res) => {
                 c.apellidos AS apellidos_colaborador,
                 a.id_departamento,
                 d.nombre AS departamento,
-                a.id_ubicacion,
-                u.nombre AS ubicacion,
                 a.id_usuario_entrega,
                 ue.nombre_usuario AS usuario_entrega,
                 a.id_usuario_recepcion,
@@ -99,8 +98,6 @@ router.get("/", async (_req, res) => {
                 ON c.id_colaborador = a.id_colaborador
             INNER JOIN dbo.CAT_DEPARTAMENTO AS d
                 ON d.id_departamento = a.id_departamento
-            INNER JOIN dbo.CAT_UBICACION AS u
-                ON u.id_ubicacion = a.id_ubicacion
             INNER JOIN dbo.SIS_USUARIO AS ue
                 ON ue.id_usuario = a.id_usuario_entrega
             LEFT JOIN dbo.SIS_USUARIO AS ur
@@ -133,7 +130,7 @@ router.get("/kardex", async (_req, res) => {
                 t.nombre AS tipo_evento,
                 e.id_usuario,
                 u.nombre_usuario,
-                e.fecha_evento,
+                CONVERT(VARCHAR(23), e.fecha_evento, 121) AS fecha_evento,
                 e.descripcion,
                 e.estado_anterior,
                 e.estado_nuevo,
@@ -166,7 +163,6 @@ router.post("/", async (req, res) => {
         id_activo,
         id_colaborador,
         id_departamento,
-        id_ubicacion,
         fecha_asignacion,
         condicion_entrega,
         observaciones
@@ -175,7 +171,6 @@ router.post("/", async (req, res) => {
     const idActivo = Number(id_activo);
     const idColaborador = Number(id_colaborador);
     const idDepartamento = Number(id_departamento);
-    const idUbicacion = Number(id_ubicacion);
     const idUsuario = Number(req.usuario?.id_usuario);
     const fecha = new Date(fecha_asignacion);
 
@@ -186,7 +181,6 @@ router.post("/", async (req, res) => {
         !Number.isSafeInteger(idActivo) || idActivo <= 0 ||
         !Number.isSafeInteger(idColaborador) || idColaborador <= 0 ||
         !Number.isSafeInteger(idDepartamento) || idDepartamento <= 0 ||
-        !Number.isSafeInteger(idUbicacion) || idUbicacion <= 0 ||
         !fecha_asignacion ||
         Number.isNaN(fecha.getTime()) ||
         String(fecha_asignacion).slice(0, 10) > fechaHoy ||
@@ -256,28 +250,20 @@ router.post("/", async (req, res) => {
             .input("idColaborador", sql.BigInt, idColaborador)
             .input("idDepartamento", sql.BigInt, idDepartamento)
             .query(`
-                SELECT id_colaborador
-                FROM dbo.SIS_COLABORADOR
-                WHERE id_colaborador = @idColaborador
-                  AND id_departamento = @idDepartamento
-                  AND estado_colaborador = N'Activo';
+                SELECT
+                    c.id_colaborador,
+                    CONCAT(c.nombre, N' ', c.apellidos) AS nombre_completo,
+                    d.nombre AS departamento
+                FROM dbo.SIS_COLABORADOR AS c
+                INNER JOIN dbo.CAT_DEPARTAMENTO AS d
+                    ON d.id_departamento = c.id_departamento
+                WHERE c.id_colaborador = @idColaborador
+                  AND c.id_departamento = @idDepartamento
+                  AND c.estado_colaborador = N'Activo';
             `);
 
         if (!colaborador.recordset.length) {
             throw new Error("El colaborador no está activo o no pertenece al departamento seleccionado.");
-        }
-
-        const ubicacion = await new sql.Request(transaction)
-            .input("idUbicacion", sql.BigInt, idUbicacion)
-            .query(`
-                SELECT id_ubicacion
-                FROM dbo.CAT_UBICACION
-                WHERE id_ubicacion = @idUbicacion
-                  AND habilitado = 1;
-            `);
-
-        if (!ubicacion.recordset.length) {
-            throw new Error("La ubicación seleccionada no existe o está deshabilitada.");
         }
 
         const estadoAsignado = await obtenerEstadoActivo(
@@ -307,7 +293,6 @@ router.post("/", async (req, res) => {
             .input("idActivo", sql.BigInt, idActivo)
             .input("idColaborador", sql.BigInt, idColaborador)
             .input("idDepartamento", sql.BigInt, idDepartamento)
-            .input("idUbicacion", sql.BigInt, idUbicacion)
             .input("idUsuarioEntrega", sql.BigInt, idUsuario)
             .input("fechaAsignacion", sql.DateTime2, fecha)
             .input("condicionEntrega", sql.NVarChar(500), texto(condicion_entrega) || null)
@@ -316,7 +301,6 @@ router.post("/", async (req, res) => {
                     id_activo,
                     id_colaborador,
                     id_departamento,
-                    id_ubicacion,
                     id_usuario_entrega,
                     fecha_asignacion,
                     tipo_asignacion,
@@ -328,7 +312,6 @@ router.post("/", async (req, res) => {
                     @idActivo,
                     @idColaborador,
                     @idDepartamento,
-                    @idUbicacion,
                     @idUsuarioEntrega,
                     @fechaAsignacion,
                     N'Asignación',
@@ -359,7 +342,9 @@ router.post("/", async (req, res) => {
             .input("descripcion", sql.NVarChar(1000), `Asignación del activo ${activoActual.numero_inventario}`)
             .input("estadoAnterior", sql.NVarChar(50), activoActual.estado_activo)
             .input("estadoNuevo", sql.NVarChar(50), ESTADO_ASIGNADO)
-            .input("observacionesEvento", sql.NVarChar(1000), detalleObservaciones || null)
+            .input("valorAnterior", sql.NVarChar(500), "Sin responsable")
+            .input("valorNuevo", sql.NVarChar(500), `${colaborador.recordset[0].nombre_completo} — ${colaborador.recordset[0].departamento}`)
+            .input("observacionesEvento", sql.NVarChar(1000), detalleObservaciones || "Asignación de activo.")
             .query(`
                 INSERT INTO dbo.SIS_EVENTO_ACTIVO (
                     id_activo,
@@ -369,6 +354,8 @@ router.post("/", async (req, res) => {
                     descripcion,
                     estado_anterior,
                     estado_nuevo,
+                    valor_anterior,
+                    valor_nuevo,
                     observaciones
                 )
                 VALUES (
@@ -379,6 +366,8 @@ router.post("/", async (req, res) => {
                     @descripcion,
                     @estadoAnterior,
                     @estadoNuevo,
+                    @valorAnterior,
+                    @valorNuevo,
                     @observacionesEvento
                 );
             `);
@@ -477,7 +466,8 @@ router.patch("/:id/finalizar", async (req, res) => {
                     ac.id_estado_activo,
                     ea.nombre AS estado_activo,
                     c.nombre AS nombre_colaborador,
-                    c.apellidos AS apellidos_colaborador
+                    c.apellidos AS apellidos_colaborador,
+                    d.nombre AS departamento_colaborador
                 FROM dbo.SIS_ASIGNACION_ACTIVO AS a WITH (UPDLOCK, HOLDLOCK)
                 INNER JOIN dbo.SIS_ACTIVO AS ac WITH (UPDLOCK, HOLDLOCK)
                     ON ac.id_activo = a.id_activo
@@ -485,6 +475,8 @@ router.patch("/:id/finalizar", async (req, res) => {
                     ON ea.id_estado_activo = ac.id_estado_activo
                 INNER JOIN dbo.SIS_COLABORADOR AS c
                     ON c.id_colaborador = a.id_colaborador
+                INNER JOIN dbo.CAT_DEPARTAMENTO AS d
+                    ON d.id_departamento = c.id_departamento
                 WHERE a.id_asignacion = @idAsignacion
                   AND a.estado_asignacion = N'Activa';
             `);
@@ -516,7 +508,11 @@ router.patch("/:id/finalizar", async (req, res) => {
             const consultaNuevo = await new sql.Request(transaction)
                 .input("idColaboradorNuevo", sql.BigInt, idColaboradorNuevo)
                 .query(`
-                    SELECT id_colaborador, id_departamento, nombre, apellidos
+                    SELECT
+                        id_colaborador,
+                        id_departamento,
+                        nombre,
+                        apellidos
                     FROM dbo.SIS_COLABORADOR
                     WHERE id_colaborador = @idColaboradorNuevo
                       AND estado_colaborador = N'Activo';
@@ -579,7 +575,6 @@ router.patch("/:id/finalizar", async (req, res) => {
                 .input("idActivo", sql.BigInt, actual.id_activo)
                 .input("idColaborador", sql.BigInt, nuevoColaborador.id_colaborador)
                 .input("idDepartamento", sql.BigInt, nuevoColaborador.id_departamento)
-                .input("idUbicacion", sql.BigInt, actual.id_ubicacion)
                 .input("idUsuarioEntrega", sql.BigInt, idUsuario)
                 .input("fechaAsignacion", sql.DateTime2, fecha)
                 .query(`
@@ -587,7 +582,6 @@ router.patch("/:id/finalizar", async (req, res) => {
                         id_activo,
                         id_colaborador,
                         id_departamento,
-                        id_ubicacion,
                         id_usuario_entrega,
                         fecha_asignacion,
                         tipo_asignacion,
@@ -599,7 +593,6 @@ router.patch("/:id/finalizar", async (req, res) => {
                         @idActivo,
                         @idColaborador,
                         @idDepartamento,
-                        @idUbicacion,
                         @idUsuarioEntrega,
                         @fechaAsignacion,
                         N'Reasignación',
@@ -616,7 +609,7 @@ router.patch("/:id/finalizar", async (req, res) => {
                 .input("descripcion", sql.NVarChar(1000), `Reasignación del activo ${actual.numero_inventario}`)
                 .input("estadoAnterior", sql.NVarChar(50), ESTADO_ASIGNADO)
                 .input("estadoNuevo", sql.NVarChar(50), ESTADO_ASIGNADO)
-                .input("valorAnterior", sql.NVarChar(500), `${actual.nombre_colaborador} ${actual.apellidos_colaborador}`.trim())
+                .input("valorAnterior", sql.NVarChar(500), `${actual.nombre_colaborador} ${actual.apellidos_colaborador} — ${actual.departamento_colaborador}`.trim())
                 .input("valorNuevo", sql.NVarChar(500), `${nuevoColaborador.nombre} ${nuevoColaborador.apellidos}`.trim())
                 .input("observacionesEvento", sql.NVarChar(1000), observacionesKardex)
                 .query(`
@@ -697,6 +690,16 @@ router.patch("/:id/finalizar", async (req, res) => {
             .input("descripcion", sql.NVarChar(1000), `Recepción del activo ${actual.numero_inventario} por TI`)
             .input("estadoAnterior", sql.NVarChar(50), ESTADO_ASIGNADO)
             .input("estadoNuevo", sql.NVarChar(50), nombreEstadoNuevo)
+            .input(
+                "valorAnterior",
+                sql.NVarChar(500),
+                `${actual.nombre_colaborador} ${actual.apellidos_colaborador} — ${actual.departamento_colaborador} — ${ESTADO_ASIGNADO}`.trim()
+            )
+            .input(
+                "valorNuevo",
+                sql.NVarChar(500),
+                `Sin responsable — ${nombreEstadoNuevo}`
+            )
             .input("observacionesEvento", sql.NVarChar(1000), observacionesKardex)
             .query(`
                 INSERT INTO dbo.SIS_EVENTO_ACTIVO (
@@ -707,6 +710,8 @@ router.patch("/:id/finalizar", async (req, res) => {
                     descripcion,
                     estado_anterior,
                     estado_nuevo,
+                    valor_anterior,
+                    valor_nuevo,
                     observaciones
                 )
                 VALUES (
@@ -717,6 +722,8 @@ router.patch("/:id/finalizar", async (req, res) => {
                     @descripcion,
                     @estadoAnterior,
                     @estadoNuevo,
+                    @valorAnterior,
+                    @valorNuevo,
                     @observacionesEvento
                 );
             `);

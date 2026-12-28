@@ -12,7 +12,6 @@ import SoftwareLicencias from "../components/AsignacionesSoft";
 import Gastos from "../components/Gastos";
 import Proveedores from "../components/Proveedores";
 import Colaboradores from "../components/Colaboradores";
-import Ubicaciones from "../components/Ubicaciones";
 import Usuarios from "../components/Usuarios";
 import Roles from "../components/Roles";
 import Garantias from "../components/Garantias";
@@ -46,7 +45,6 @@ import {
   obtenerUsuarios,
   obtenerAuditoria,
   obtenerResumenReportes,
-  obtenerUbicacionesGestion,
 } from "../services/administracionService";
 
 import {
@@ -55,10 +53,7 @@ import {
 } from "../services/rolesService";
 
 import {
-  obtenerDirecciones,
   obtenerDepartamentos,
-  obtenerSedes,
-  obtenerUbicaciones,
   obtenerTiposComponentes,
   obtenerColaboradores,
   obtenerCategorias,
@@ -93,10 +88,7 @@ function Home({ usuario, onLogout }) {
   const [tiposComponentes, setTiposComponentes] = useState([]);
 
   // Catálogos de ubicación.
-  const [direccionesInventario, setDireccionesInventario] = useState([]);
   const [departamentosInventario, setDepartamentosInventario] = useState([]);
-  const [sedesInventario, setSedesInventario] = useState([]);
-  const [ubicacionesInventario, setUbicacionesInventario] = useState([]);
 
   // Estados de los módulos.
   const [asignaciones, setAsignaciones] = useState([]);
@@ -111,7 +103,6 @@ function Home({ usuario, onLogout }) {
   const [proveedores, setProveedores] = useState([]);
   const [garantias, setGarantias] = useState([]);
   const [colaboradores, setColaboradores] = useState([]);
-  const [ubicaciones, setUbicaciones] = useState([]);
   const [usuarios, setUsuarios] = useState([]);
   const [registrosAuditoria, setRegistrosAuditoria] = useState([]);
   const [roles, setRoles] = useState([]);
@@ -126,10 +117,7 @@ function Home({ usuario, onLogout }) {
       const nombresConsultas = [
         "Activos",
         "Catálogos",
-        "Direcciones",
         "Departamentos",
-        "Sedes",
-        "Ubicaciones",
         "Proveedores",
         "Garantías",
         "Mantenimientos",
@@ -147,10 +135,7 @@ function Home({ usuario, onLogout }) {
       const resultados = await Promise.allSettled([
         obtenerActivos(),
         obtenerCatalogosActivos(),
-        obtenerDirecciones(),
         obtenerDepartamentos(),
-        obtenerSedes(),
-        obtenerUbicaciones(),
         obtenerProveedores(),
         obtenerGarantias(),
         obtenerMantenimientos(),
@@ -181,33 +166,26 @@ function Home({ usuario, onLogout }) {
 
       const datosActivos = valor(0);
       const catalogos = valor(1, { estados: [], tipos: [] });
-      const datosDirecciones = valor(2);
-      const datosDepartamentos = valor(3);
-      const datosSedes = valor(4);
-      const datosUbicaciones = valor(5);
-      const datosProveedores = valor(6);
-      const datosGarantias = valor(7);
-      const datosMantenimientos = valor(8);
-      const datosGastos = valor(9);
-      const datosIncidencias = valor(10);
-      const datosTiposComponentes = valor(11);
-      const datosColaboradores = valor(12);
-      const datosRoles = valor(13);
-      const datosAsignaciones = valor(14);
-      const datosMovimientosKardex = valor(15);
-      const datosComponentes = valor(16);
-      const datosCategorias = valor(17);
+      const datosDepartamentos = valor(2);
+      const datosProveedores = valor(3);
+      const datosGarantias = valor(4);
+      const datosMantenimientos = valor(5);
+      const datosGastos = valor(6);
+      const datosIncidencias = valor(7);
+      const datosTiposComponentes = valor(8);
+      const datosColaboradores = valor(9);
+      const datosRoles = valor(10);
+      const datosAsignaciones = valor(11);
+      const datosMovimientosKardex = valor(12);
+      const datosComponentes = valor(13);
+      const datosCategorias = valor(14);
 
       setEquipos(datosActivos);
       setAsignaciones(datosAsignaciones);
       setMovimientosKardex(datosMovimientosKardex);
       setCategorias(datosCategorias);
       setEstadosActivos(catalogos.estados || []);
-      setDireccionesInventario(datosDirecciones);
       setDepartamentosInventario(datosDepartamentos);
-      setSedesInventario(datosSedes);
-      console.log("SEDES RECIBIDAS:", datosSedes);
-      setUbicacionesInventario(datosUbicaciones);
       setProveedores(datosProveedores);
       setGarantias(datosGarantias);
       setMantenimientos(datosMantenimientos);
@@ -311,7 +289,6 @@ function Home({ usuario, onLogout }) {
         obtenerUsuarios(),
         obtenerAuditoria(),
         obtenerResumenReportes(),
-        obtenerUbicacionesGestion(),
       ]);
 
       const nombresExtras = [
@@ -321,7 +298,6 @@ function Home({ usuario, onLogout }) {
         "Usuarios",
         "Auditoría",
         "Reportes",
-        "Ubicaciones de gestión",
       ];
 
       extras.forEach((resultado, indice) => {
@@ -350,7 +326,6 @@ function Home({ usuario, onLogout }) {
       );
 
       setResumenReportes(extra(5, null));
-      setUbicaciones(extra(6));
     };
 
     cargarDatos().catch((error) => {
@@ -444,7 +419,6 @@ const puedeConsultar = (modulo) => {
     proveedores: "Proveedores",
     garantias: "Administración de garantías",
     colaboradores: "Colaboradores",
-    ubicaciones: "Ubicaciones",
     usuarios: "Administración de usuarios",
     roles: "Administración de roles",
     configuracionRed: "Configuración de red",
@@ -655,18 +629,6 @@ const puedeConsultar = (modulo) => {
           </a>
 
           <a
-            href="#ubicaciones"
-            style={{ display: puedeConsultar("Ubicaciones") ? "flex" : "none" }}
-            className={vista === "ubicaciones" ? "active" : ""}
-            onClick={(e) => {
-              e.preventDefault();
-              setVista("ubicaciones");
-            }}
-          >
-            <span></span> Ubicaciones
-          </a>
-
-          <a
             href="#reportes"
             style={{ display: puedeConsultar("Reportes") ? "flex" : "none" }}
             className={vista === "reportes" ? "active" : ""}
@@ -748,10 +710,7 @@ const puedeConsultar = (modulo) => {
             asignacionesSoftware={asignacionesSoftware}
             usuario={usuario}
             colaboradores={colaboradores}
-            direccionesInventario={direccionesInventario}
             departamentosInventario={departamentosInventario}
-            sedesInventario={sedesInventario}
-            ubicacionesInventario={ubicacionesInventario}
             proveedores={proveedores}
             setProveedores={setProveedores}
           />
@@ -776,7 +735,6 @@ const puedeConsultar = (modulo) => {
       movimientosKardex={movimientosKardex}
       setMovimientosKardex={setMovimientosKardex}
       departamentosInventario={departamentosInventario}
-      ubicacionesInventario={ubicacionesInventario}
       proveedores={proveedores}
       usuario={usuario}
       colaboradores={colaboradores}
@@ -859,12 +817,6 @@ const puedeConsultar = (modulo) => {
             colaboradores={colaboradores}
             setColaboradores={setColaboradores}
             departamentos={departamentosInventario}
-          />
-        ) : vista === "ubicaciones" ? (
-          <Ubicaciones
-            ubicaciones={ubicaciones}
-            setUbicaciones={setUbicaciones}
-            sedes={sedesInventario}
           />
         ) : vista === "usuarios" ? (
           <Usuarios

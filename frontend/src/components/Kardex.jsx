@@ -1,4 +1,3 @@
-
 import { useMemo, useState } from "react";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
@@ -11,6 +10,8 @@ function Kardex({
   mantenimientos = [],
   incidencias = [],
 }) {
+  console.log("MOVIMIENTOS KARDEX:", movimientosKardex);
+
   const [busqueda, setBusqueda] = useState("");
   const [filtroTipo, setFiltroTipo] = useState("Todos");
   const [filtroActivo, setFiltroActivo] = useState("Todos");
@@ -550,7 +551,6 @@ function Kardex({
             formatearFecha(registro.fechaAsignacion),
             registro.colaborador || "—",
             registro.departamento || "—",
-            registro.ubicacion || "—",
             registro.estadoAsignacion || "—",
             registro.usuarioEntrega || "—",
             registro.usuarioRecepcion || "—",
@@ -568,7 +568,6 @@ function Kardex({
             "Fecha",
             "Colaborador",
             "Departamento",
-            "Ubicación",
             "Estado",
             "Entrega",
             "Recepción",
@@ -993,7 +992,6 @@ function Kardex({
                       <th>Fecha</th>
                       <th>Colaborador</th>
                       <th>Departamento</th>
-                      <th>Ubicación</th>
                       <th>Estado</th>
                       <th>Entrega</th>
                       <th>Recepción</th>
@@ -1011,7 +1009,6 @@ function Kardex({
                           </td>
                           <td>{registro.colaborador || "—"}</td>
                           <td>{registro.departamento || "—"}</td>
-                          <td>{registro.ubicacion || "—"}</td>
                           <td>{registro.estadoAsignacion || "—"}</td>
                           <td>{registro.usuarioEntrega || "—"}</td>
                           <td>{registro.usuarioRecepcion || "—"}</td>
