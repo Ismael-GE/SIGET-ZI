@@ -573,24 +573,43 @@ router.put("/:id", async (req, res) => {
       resultadoNuevo !== registro.resultado;
 
     // Determinar si corresponde cambiar el estado del activo.
-    let estadoActivoObjetivo = null;
+   // Determinar el estado del activo según el mantenimiento
+// y conservar la asignación vigente del colaborador.
+let estadoActivoObjetivo = null;
 
-    if (
-      estadoMantenimientoNuevo === "En proceso" &&
-      cambioEstadoMantenimiento
-    ) {
-      estadoActivoObjetivo = "En mantenimiento";
-    }
+if (
+  estadoMantenimientoNuevo === "En proceso" &&
+  cambioEstadoMantenimiento
+) {
+  estadoActivoObjetivo = "En mantenimiento";
+}
 
-    if (
-      estadoMantenimientoNuevo === "Finalizado" &&
-      (cambioEstadoMantenimiento || cambioResultado)
-    ) {
-      estadoActivoObjetivo =
-        resultadoNuevo === "Dañado"
-          ? "En mantenimiento"
-          : "Disponible";
-    }
+if (
+  estadoMantenimientoNuevo === "Finalizado" &&
+  (cambioEstadoMantenimiento || cambioResultado)
+) {
+  if (resultadoNuevo === "Dañado") {
+    estadoActivoObjetivo = "En mantenimiento";
+  } else {
+    // Comprobar si el activo conserva una asignación vigente.
+    const asignacionVigente = await new sql.Request(transaccion)
+      .input("id_activo", sql.BigInt, registro.id_activo)
+      .query(`
+        SELECT TOP (1)
+          id_asignacion
+        FROM dbo.SIS_ASIGNACION_ACTIVO WITH (UPDLOCK, HOLDLOCK)
+        WHERE id_activo = @id_activo
+          AND estado_asignacion = N'Activa'
+          AND fecha_devolucion_real IS NULL
+        ORDER BY fecha_asignacion DESC, id_asignacion DESC;
+      `);
+
+    estadoActivoObjetivo =
+      asignacionVigente.recordset.length > 0
+        ? "Asignado"
+        : "Disponible";
+  }
+}
 
     let estadoActivoAnterior = null;
     let estadoActivoNuevo = null;
