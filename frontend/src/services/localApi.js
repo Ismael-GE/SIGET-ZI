@@ -83,7 +83,7 @@ export function localApiFetch(url, options={}) {
   }
   if (path === "/auth/logout") { localStorage.removeItem(SESSION_KEY); return Promise.resolve(json({ok:true})); }
   if (path === "/health") return Promise.resolve(json({api:"activa",modo:"local",almacenamiento:"localStorage"}));
-  if (path === "/activos/catalogos") return Promise.resolve(json({ estados:data.estados, tipos:data.categorias, categorias:data.categorias }));
+  if (path === "/activos/catalogos") return Promise.resolve(json({ estados:data.estados, tipos:data.categorias, categorias:data.categorias }));\n  if (path === "/tablas/departamentos") return Promise.resolve(json(data.departamentos));\n  if (path === "/tablas/tipos-componentes") return Promise.resolve(json(data.tiposComponentes));\n  if (path === "/asignaciones/kardex") return Promise.resolve(json({movimientos:data.movimientos}));\n  if (path === "/mantenimientos/tecnicos" || path === "/incidencias/tecnicos") return Promise.resolve(json(data.colaboradores));
   if (path === "/reportes/resumen") return Promise.resolve(json({ total_activos:data.activos.length, total_asignados:data.activos.filter(x=>Number(x.id_estado_activo)===8).length }));
   if (/^\/roles\/\d+\/permisos/.test(path)) return Promise.resolve(json([]));
   const collection = collectionFor(path);
@@ -93,8 +93,8 @@ export function localApiFetch(url, options={}) {
   const id = idMatch ? Number(idMatch[1]) : null;
   if (method === "GET") {
     if (collection === "activos") return Promise.resolve(json({activos:list}));
-    if (collection === "categorias") return Promise.resolve(json({categorias:list}));
-    if (collection === "roles") return Promise.resolve(json({roles:list}));
+    if (collection === "categorias") return Promise.resolve(json(list));\n    if (collection === "asignaciones") return Promise.resolve(json({asignaciones:list}));\n    if (collection === "componentes") return Promise.resolve(json({componentes:list}));\n    if (collection === "asignaciones" && path.endsWith("/kardex")) return Promise.resolve(json({movimientos:data.movimientos}));
+    if (collection === "roles") return Promise.resolve(json(list));
     if (id !== null) return Promise.resolve(json(list.find(x=>Number(x.id_activo ?? x.id ?? x.id_registro)===id) || {}));
     return Promise.resolve(json(list));
   }
