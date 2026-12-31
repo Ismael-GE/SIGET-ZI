@@ -1,4 +1,4 @@
-import { apiFetch, apiUrl } from "./config/api";
+import { apiFetch, apiUrl, MODO_LOCAL } from "./config/api";
 
 import { useEffect, useState } from "react";
 import "./App.css";
@@ -40,7 +40,7 @@ function App() {
     setCargando(true);
 
     try {
-      const respuesta = await fetch(
+      const respuesta = await apiFetch(
         apiUrl("/auth/login"),
         {
           method: "POST",
