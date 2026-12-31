@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import "./ComponentesActivos.css";
 
@@ -9,7 +8,28 @@ import {
   retirarComponente,
 } from "../services/componenteService";
 
-// Obtener la fecha local sin conversiones de horario.
+// Compatibilidad aprobada con los IDs reales de CAT_TIPO_ACTIVO
+// y CAT_TIPO_COMPONENTE. Teclado y Mouse se mantienen en el catálogo,
+// pero no se ofrecen como componentes porque se administran como activos.
+const COMPONENTES_POR_TIPO_ACTIVO = {
+  // LAPTOP
+  31: [1, 2, 3, 4, 5, 7, 9, 10, 11, 12],
+  // PC
+  41: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+  // IMAC
+  26: [1, 2, 3, 4, 5, 7, 9, 10, 12],
+  // IMAC MINI
+  27: [1, 2, 3, 4, 5, 7, 8, 9, 10],
+  // SERVIDOR
+  52: [1, 2, 3, 4, 5, 6, 8, 10],
+  // CELULAR y SMARTPHONE
+  65: [11, 12],
+  85: [11, 12],
+  // IPAD y TABLETA
+  30: [11, 12],
+  56: [11, 12],
+};
+
 const obtenerFechaLocal = () => {
   const hoy = new Date();
   const anio = hoy.getFullYear();
@@ -43,13 +63,50 @@ function ComponentesActivos({
   const [componenteEditando, setComponenteEditando] = useState(null);
   const [guardando, setGuardando] = useState(false);
 
+  const obtenerActivo = (idActivo) => {
+    return equipos.find(
+      (equipo) =>
+        String(equipo.id_activo || equipo.id) === String(idActivo)
+    );
+  };
+
+  const obtenerTiposPermitidos = (idActivo) => {
+    const activo = obtenerActivo(idActivo);
+    const idTipoActivo = Number(activo?.id_tipo_activo);
+    const idsPermitidos = COMPONENTES_POR_TIPO_ACTIVO[idTipoActivo] || [];
+
+    return tiposComponentes.filter((tipo) =>
+      idsPermitidos.includes(Number(tipo.id_tipo_componente))
+    );
+  };
+
   const manejarCambio = (e) => {
     const { name, value } = e.target;
 
-    setFormulario((anterior) => ({
-      ...anterior,
-      [name]: value,
-    }));
+    setFormulario((anterior) => {
+      if (name === "id_activo") {
+        const idsPermitidos = COMPONENTES_POR_TIPO_ACTIVO[
+          Number(obtenerActivo(value)?.id_tipo_activo)
+        ] || [];
+
+        const tipoActualSiguePermitido = idsPermitidos.includes(
+          Number(anterior.id_tipo_componente)
+        );
+
+        return {
+          ...anterior,
+          id_activo: value,
+          id_tipo_componente: tipoActualSiguePermitido
+            ? anterior.id_tipo_componente
+            : "",
+        };
+      }
+
+      return {
+        ...anterior,
+        [name]: value,
+      };
+    });
   };
 
   const abrirRegistro = () => {
@@ -88,6 +145,20 @@ function ComponentesActivos({
       return;
     }
 
+    const tiposPermitidos = obtenerTiposPermitidos(formulario.id_activo);
+    const tipoPermitido = tiposPermitidos.some(
+      (tipo) =>
+        Number(tipo.id_tipo_componente) ===
+        Number(formulario.id_tipo_componente)
+    );
+
+    if (!tipoPermitido) {
+      alert(
+        "El tipo de componente seleccionado no es compatible con el tipo de activo."
+      );
+      return;
+    }
+
     if (typeof setComponentes !== "function") {
       alert("No se ha conectado el almacenamiento de componentes.");
       return;
@@ -109,15 +180,10 @@ function ComponentesActivos({
       setGuardando(true);
 
       if (componenteEditando !== null) {
-        await actualizarComponente(
-          componenteEditando,
-          datosComponente
-        );
-
+        await actualizarComponente(componenteEditando, datosComponente);
         alert("Componente actualizado correctamente.");
       } else {
         await registrarComponente(datosComponente);
-
         alert("Componente registrado correctamente.");
       }
 
@@ -154,7 +220,6 @@ function ComponentesActivos({
     setMostrarFormulario(true);
   };
 
-  // Retirar el componente conservando su historial.
   const manejarRetiroComponente = async (id) => {
     const confirmar = window.confirm(
       "¿Deseas retirar este componente? Su historial se conservará."
@@ -165,18 +230,10 @@ function ComponentesActivos({
     try {
       await retirarComponente(id);
       await actualizarListado();
-
       alert("Componente retirado correctamente.");
     } catch (error) {
       alert(error.message || "No fue posible retirar el componente.");
     }
-  };
-
-  const obtenerActivo = (idActivo) => {
-    return equipos.find(
-      (equipo) =>
-        String(equipo.id_activo || equipo.id) === String(idActivo)
-    );
   };
 
   const obtenerNombreActivo = (idActivo) => {
@@ -209,6 +266,10 @@ function ComponentesActivos({
     );
   });
 
+  const tiposPermitidosActuales = obtenerTiposPermitidos(
+    formulario.id_activo
+  );
+
   return (
     <div className="componentes-container">
       <div className="componentes-header">
@@ -239,10 +300,7 @@ function ComponentesActivos({
 
       {mostrarFormulario && (
         <div className="componentes-modal-fondo">
-          <form
-            className="componentes-modal"
-            onSubmit={guardarComponente}
-          >
+          <form className="componentes-modal" onSubmit={guardarComponente}>
             <div className="componentes-modal-encabezado">
               <div>
                 <h2>
@@ -260,6 +318,7 @@ function ComponentesActivos({
                 className="componentes-modal-cerrar"
                 onClick={cancelarRegistro}
                 aria-label="Cerrar ventana"
+                disabled={guardando}
               >
                 ×
               </button>
@@ -303,10 +362,17 @@ function ComponentesActivos({
                     value={formulario.id_tipo_componente}
                     onChange={manejarCambio}
                     required
+                    disabled={!formulario.id_activo}
                   >
-                    <option value="">Selecciona un tipo</option>
+                    <option value="">
+                      {!formulario.id_activo
+                        ? "Primero selecciona un activo"
+                        : tiposPermitidosActuales.length > 0
+                          ? "Selecciona un tipo"
+                          : "Este activo no admite componentes"}
+                    </option>
 
-                    {tiposComponentes.map((tipo) => (
+                    {tiposPermitidosActuales.map((tipo) => (
                       <option
                         key={tipo.id_tipo_componente}
                         value={tipo.id_tipo_componente}
@@ -423,7 +489,11 @@ function ComponentesActivos({
               <button
                 type="submit"
                 className="componente-btn componente-btn-primary"
-                disabled={guardando}
+                disabled={
+                  guardando ||
+                  !formulario.id_activo ||
+                  tiposPermitidosActuales.length === 0
+                }
               >
                 {guardando
                   ? "Guardando..."

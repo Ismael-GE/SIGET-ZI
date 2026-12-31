@@ -17,12 +17,22 @@ function Categorias({ categorias, setCategorias }) {
   const [guardando, setGuardando] = useState(false);
   const [actualizandoEstado, setActualizandoEstado] = useState(null);
 
-  const categoriasFiltradas = categorias.filter((categoria) =>
-    categoria.categoria.toLowerCase().includes(busqueda.toLowerCase())
-  );
+  const listaCategorias = Array.isArray(categorias) ? categorias : [];
 
   const estaHabilitada = (categoria) =>
     categoria.habilitado === true || categoria.habilitado === 1;
+
+  const categoriasFiltradas = listaCategorias
+    .filter((categoria) =>
+      (categoria.categoria || "")
+        .toLowerCase()
+        .includes(busqueda.trim().toLowerCase())
+    )
+    .sort((a, b) =>
+      (a.categoria || "").localeCompare(b.categoria || "", "es", {
+        sensitivity: "base",
+      })
+    );
 
   const abrirFormulario = (categoria = null) => {
     setCategoriaActual(categoria);
@@ -56,9 +66,10 @@ function Categorias({ categorias, setCategorias }) {
       return;
     }
 
-    const duplicada = categorias.some(
+    const duplicada = listaCategorias.some(
       (categoria) =>
-        categoria.categoria.toLowerCase() === nombreLimpio.toLowerCase() &&
+        (categoria.categoria || "").toLowerCase() ===
+          nombreLimpio.toLowerCase() &&
         categoria.id_tipo_activo !== categoriaActual?.id_tipo_activo
     );
 
@@ -71,16 +82,12 @@ function Categorias({ categorias, setCategorias }) {
       setGuardando(true);
       setMensaje("");
 
-      let respuesta;
-
-      if (categoriaActual) {
-        respuesta = await actualizarCategoria(
-          categoriaActual.id_tipo_activo,
-          nombreLimpio
-        );
-      } else {
-        respuesta = await registrarCategoria(nombreLimpio);
-      }
+      const respuesta = categoriaActual
+        ? await actualizarCategoria(
+            categoriaActual.id_tipo_activo,
+            nombreLimpio
+          )
+        : await registrarCategoria(nombreLimpio);
 
       if (!respuesta?.categoria) {
         throw new Error("El servidor no devolvió la categoría guardada.");
@@ -88,20 +95,19 @@ function Categorias({ categorias, setCategorias }) {
 
       const categoriaGuardada = respuesta.categoria;
 
-      if (categoriaActual) {
-        setCategorias((actuales) =>
-          actuales.map((categoria) =>
+      setCategorias((actuales) => {
+        const lista = Array.isArray(actuales) ? actuales : [];
+
+        if (categoriaActual) {
+          return lista.map((categoria) =>
             categoria.id_tipo_activo === categoriaActual.id_tipo_activo
               ? categoriaGuardada
               : categoria
-          )
-        );
-      } else {
-        setCategorias((actuales) => [
-          ...actuales,
-          categoriaGuardada,
-        ]);
-      }
+          );
+        }
+
+        return [...lista, categoriaGuardada];
+      });
 
       cerrarFormulario();
       setMensajeGeneral("");
@@ -115,7 +121,7 @@ function Categorias({ categorias, setCategorias }) {
   const cambiarEstado = async (id) => {
     if (actualizandoEstado !== null) return;
 
-    const categoria = categorias.find(
+    const categoria = listaCategorias.find(
       (elemento) => elemento.id_tipo_activo === id
     );
 
@@ -135,9 +141,7 @@ function Categorias({ categorias, setCategorias }) {
 
       setCategorias((actuales) =>
         actuales.map((elemento) =>
-          elemento.id_tipo_activo === id
-            ? respuesta.categoria
-            : elemento
+          elemento.id_tipo_activo === id ? respuesta.categoria : elemento
         )
       );
     } catch (error) {
@@ -173,20 +177,18 @@ function Categorias({ categorias, setCategorias }) {
       <div className="categorias-resumen">
         <div className="categoria-indicador">
           <span>Total de categorías</span>
-          <strong>{categorias.length}</strong>
+          <strong>{listaCategorias.length}</strong>
         </div>
 
         <div className="categoria-indicador">
           <span>Habilitadas</span>
-          <strong>
-            {categorias.filter(estaHabilitada).length}
-          </strong>
+          <strong>{listaCategorias.filter(estaHabilitada).length}</strong>
         </div>
 
         <div className="categoria-indicador">
           <span>Deshabilitadas</span>
           <strong>
-            {categorias.filter((categoria) => !estaHabilitada(categoria)).length}
+            {listaCategorias.filter((categoria) => !estaHabilitada(categoria)).length}
           </strong>
         </div>
       </div>
@@ -198,6 +200,7 @@ function Categorias({ categorias, setCategorias }) {
             placeholder="Buscar categoría..."
             value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}
+            aria-label="Buscar categoría"
           />
         </div>
 
@@ -218,6 +221,7 @@ function Categorias({ categorias, setCategorias }) {
                 return (
                   <tr key={categoria.id_tipo_activo}>
                     <td>{categoria.categoria}</td>
+
                     <td>
                       <span
                         className={
@@ -229,11 +233,12 @@ function Categorias({ categorias, setCategorias }) {
                         {habilitada ? "Habilitada" : "Deshabilitada"}
                       </span>
                     </td>
+
                     <td className="acciones-categoria">
                       <button
                         onClick={() => abrirFormulario(categoria)}
                         className="btn-editar-categoria"
-                        disabled={actualizandoEstado !== null}
+                        disabled={actualizandoEstado !== null || guardando}
                       >
                         Editar
                       </button>
@@ -241,7 +246,7 @@ function Categorias({ categorias, setCategorias }) {
                       <button
                         onClick={() => cambiarEstado(categoria.id_tipo_activo)}
                         className="btn-estado-categoria"
-                        disabled={actualizandoEstado !== null}
+                        disabled={actualizandoEstado !== null || guardando}
                       >
                         {actualizandoEstado === categoria.id_tipo_activo
                           ? "Actualizando..."

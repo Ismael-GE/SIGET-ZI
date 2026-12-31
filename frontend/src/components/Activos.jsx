@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 import {
   obtenerActivos,
@@ -29,6 +30,75 @@ const ESTADO_DISPONIBLE_ID = 7;
 const ESTADO_ASIGNADO_ID = 8;
 const ESTADO_BAJA_ID = 13;
 
+const CLASIFICACIONES_OFICIALES = new Set([
+  "ACCESS POINT",
+  "ACCESORIO DE CALIBRACION",
+  "ADAPTADOR DE MEMORIA USB",
+  "ADAPTADOR INALAMBRICO",
+  "BOCINAS",
+  "CAMARA",
+  "CAMARA WEB",
+  "CHECADOR",
+  "CONSOLA",
+  "CONVERTIDOR",
+  "DIADEMA",
+  "DISCO EXTERNO",
+  "DOCKING",
+  "DVR",
+  "ELIMINADOR",
+  "ESCANER",
+  "ESPATULA",
+  "ETIQUETADORA",
+  "EXTENSOR",
+  "EXTENSOR POE",
+  "FIREWALL",
+  "FUENTE DE PODER",
+  "FUNDA PARA TABLET",
+  "GABINETE",
+  "GABINETE PARA DISCO SSD",
+  "GRABADORA DE V.",
+  "IMAC",
+  "IMAC MINI",
+  "IMPRESORA",
+  "IMPRESORA 3D",
+  "IPAD",
+  "ISLA TELEFONICA",
+  "KIT DE GRABADOR ELECTRICO",
+  "KIT DE TESTEO",
+  "LAPTOP",
+  "LECTOR DE CASET",
+  "LECTOR DVD EXTERNO",
+  "LIMPIADOR DE BOQUILLA",
+  "MICROFONO",
+  "MOCHILA",
+  "MODEM",
+  "MONITOR",
+  "MOUSE",
+  "MULTIFUNCIONAL",
+  "NO-BREAK",
+  "PANTALLA",
+  "PANTALLA ELECTRICA",
+  "PC",
+  "PINZA DE CORTE",
+  "PROYECTOR",
+  "RECEPTOR",
+  "REPETIDOR",
+  "REPUESTO DE BOQUILLA",
+  "ROUTER",
+  "SECURITY SEALED",
+  "SERVIDOR",
+  "SMARTPHONE",
+  "SWITCH",
+  "SWITCH KVM",
+  "TABLETA",
+  "TABLETA DE DISEÑO",
+  "TARJETA DE MEMORIA SD",
+  "TECLADO",
+  "TELEFONO",
+  "TERMINAL MOVIL",
+  "TRANSCEIVER",
+]);
+
 const formularioInicial = {
   numero_inventario: "",
   id_tipo_activo: "",
@@ -37,7 +107,6 @@ const formularioInicial = {
   marca: "",
   marca_personalizada: "",
   modelo: "",
-
   sistema_operativo: "",
   procesador: "",
   memoria_ram: "",
@@ -60,7 +129,6 @@ const formularioInicial = {
   firmware: "",
   direccion_ip: "",
   direccion_mac: "",
-
   id_proveedor_adquisicion: "",
   fecha_adquisicion: "",
   costo_adquisicion: "",
@@ -82,7 +150,7 @@ const formularioInicial = {
 };
 
 function normalizarTexto(valor = "") {
-  return String(valor)
+  return String(valor ?? "")
     .toLowerCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
@@ -92,7 +160,6 @@ function normalizarTexto(valor = "") {
 
 function esClasificacionDeSoftware(categoria) {
   const nombre = normalizarTexto(categoria?.categoria);
-
   return /software|licencia/.test(nombre);
 }
 
@@ -117,15 +184,22 @@ function Activos({
   const [busqueda, setBusqueda] = useState("");
 
   /*
-   * Se muestran únicamente las clasificaciones habilitadas.
+   * Se muestran únicamente las clasificaciones habilitadas
+   * que pertenecen a las 66 clasificaciones oficiales.
    * Software y licencias se administran en su propio módulo.
    */
-  const categoriasDisponibles = categorias.filter(
-    (categoria) =>
+  const categoriasDisponibles = categorias.filter((categoria) => {
+    const nombre = String(categoria.categoria ?? "")
+      .trim()
+      .toUpperCase();
+
+    return (
       (categoria.habilitado === true ||
         Number(categoria.habilitado) === 1) &&
+      CLASIFICACIONES_OFICIALES.has(nombre) &&
       !esClasificacionDeSoftware(categoria)
-  );
+    );
+  });
 
   const estadosIniciales = estadosActivos.filter((estado) =>
     [ESTADO_DISPONIBLE_ID, ESTADO_ASIGNADO_ID].includes(
@@ -160,7 +234,6 @@ function Activos({
       ...formularioInicial,
       numero_inventario: generarNumeroInventario(),
     });
-
     setActivoEditando(null);
     setMostrarModal(true);
   };
@@ -185,7 +258,7 @@ function Activos({
           "tipo_impresion", "color", "imei", "numero_telefonico",
           "conectividad_movil", "tipo_dispositivo_red", "numero_puertos",
           "velocidad_puertos", "tipo_conexion_red", "estandar_wifi",
-          "firmware", "direccion_ip", "direccion_mac"
+          "firmware", "direccion_ip", "direccion_mac",
         ].forEach((campo) => {
           siguiente[campo] = "";
         });
@@ -195,6 +268,7 @@ function Activos({
         const colaborador = colaboradoresActivos.find(
           (item) => String(item.id_colaborador) === String(value)
         );
+
         siguiente.id_departamento = colaborador?.id_departamento
           ? String(colaborador.id_departamento)
           : "";
@@ -261,8 +335,8 @@ function Activos({
 
     const marcaFinal =
       formulario.marca === "OTRA"
-        ? formulario.marca_personalizada.trim()
-        : formulario.marca.trim();
+        ? String(formulario.marca_personalizada ?? "").trim()
+        : String(formulario.marca ?? "").trim();
 
     if (!formulario.id_tipo_activo) {
       mostrarMensaje("Selecciona la clasificación del inventario.");
@@ -297,7 +371,24 @@ function Activos({
       return;
     }
 
-    if (!marcaFinal || !formulario.modelo.trim()) {
+    // La validación de las 66 clasificaciones aplica únicamente a altas nuevas.
+    // Al editar se conserva la clasificación histórica del activo.
+    if (
+      activoEditando === null &&
+      !CLASIFICACIONES_OFICIALES.has(
+        String(clasificacion.categoria ?? "").trim().toUpperCase()
+      )
+    ) {
+      mostrarMensaje(
+        "Esta clasificación no forma parte de las 66 clasificaciones oficiales del inventario."
+      );
+      return;
+    }
+
+    if (
+      !marcaFinal ||
+      !String(formulario.modelo ?? "").trim()
+    ) {
       mostrarMensaje(
         "Completa los campos obligatorios: marca y modelo."
       );
@@ -306,7 +397,7 @@ function Activos({
 
     if (
       formulario.marca === "OTRA" &&
-      !formulario.marca_personalizada.trim()
+      !String(formulario.marca_personalizada ?? "").trim()
     ) {
       mostrarMensaje("Escribe la marca del activo.");
       return;
@@ -325,7 +416,7 @@ function Activos({
 
     if (
       (esComputadora || esTablet) &&
-      !formulario.tipo_equipo.trim()
+      !String(formulario.tipo_equipo ?? "").trim()
     ) {
       mostrarMensaje(
         "Selecciona o describe el subtipo de equipo para esta computadora o tableta."
@@ -333,10 +424,18 @@ function Activos({
       return;
     }
 
+    const numeroInventario = String(
+      formulario.numero_inventario ?? ""
+    ).trim();
+
+    const numeroSerie = String(
+      formulario.numero_serie ?? ""
+    ).trim();
+
     const inventarioDuplicado = equipos.some(
       (activo) =>
-        activo.numero_inventario?.toLowerCase() ===
-          formulario.numero_inventario.trim().toLowerCase() &&
+        String(activo.numero_inventario ?? "").toLowerCase() ===
+          numeroInventario.toLowerCase() &&
         String(activo.id_activo) !== String(activoEditando)
     );
 
@@ -345,12 +444,11 @@ function Activos({
       return;
     }
 
-    if (formulario.numero_serie.trim()) {
+    if (numeroSerie) {
       const serieDuplicada = equipos.some(
         (activo) =>
-          activo.numero_serie &&
-          activo.numero_serie.trim().toLowerCase() ===
-            formulario.numero_serie.trim().toLowerCase() &&
+          String(activo.numero_serie ?? "").trim().toLowerCase() ===
+            numeroSerie.toLowerCase() &&
           String(activo.id_activo) !== String(activoEditando)
       );
 
@@ -375,24 +473,36 @@ function Activos({
         Number(formulario.id_estado_activo)
     );
 
-    if (activoEditando === null && ![ESTADO_DISPONIBLE_ID, ESTADO_ASIGNADO_ID].includes(Number(formulario.id_estado_activo))) {
-      mostrarMensaje("Al registrar un activo solo puedes seleccionar Disponible o Asignado.");
+    if (
+      activoEditando === null &&
+      ![ESTADO_DISPONIBLE_ID, ESTADO_ASIGNADO_ID].includes(
+        Number(formulario.id_estado_activo)
+      )
+    ) {
+      mostrarMensaje(
+        "Al registrar un activo solo puedes seleccionar Disponible o Asignado."
+      );
       return;
     }
 
     if (activoEditando === null && !estadoSeleccionado) {
-      mostrarMensaje("No se encontró el estado inicial seleccionado en el catálogo de estados.");
+      mostrarMensaje(
+        "No se encontró el estado inicial seleccionado en el catálogo de estados."
+      );
       return;
     }
 
     if (activoEditando === null && estadoInicialAsignado) {
       if (!formulario.id_colaborador || !formulario.id_departamento) {
-        mostrarMensaje("Para registrar un activo como Asignado debes seleccionar un colaborador activo. El departamento se obtiene del colaborador.");
+        mostrarMensaje(
+          "Para registrar un activo como Asignado debes seleccionar un colaborador activo. El departamento se obtiene del colaborador."
+        );
         return;
       }
 
       const colaboradorSeleccionado = colaboradoresActivos.find(
-        (item) => String(item.id_colaborador) === String(formulario.id_colaborador)
+        (item) =>
+          String(item.id_colaborador) === String(formulario.id_colaborador)
       );
 
       if (!colaboradorSeleccionado) {
@@ -400,8 +510,13 @@ function Activos({
         return;
       }
 
-      if (String(colaboradorSeleccionado.id_departamento) !== String(formulario.id_departamento)) {
-        mostrarMensaje("El departamento seleccionado no coincide con el departamento del colaborador.");
+      if (
+        String(colaboradorSeleccionado.id_departamento) !==
+        String(formulario.id_departamento)
+      ) {
+        mostrarMensaje(
+          "El departamento seleccionado no coincide con el departamento del colaborador."
+        );
         return;
       }
     }
@@ -421,18 +536,20 @@ function Activos({
     const datosBase = {
       id_tipo_activo: Number(formulario.id_tipo_activo),
       id_proveedor_adquisicion: proveedorSeleccionado,
-      numero_inventario: formulario.numero_inventario.trim(),
-      numero_serie: formulario.numero_serie.trim() || null,
+      numero_inventario: numeroInventario,
+      numero_serie: numeroSerie || null,
       marca: marcaFinal,
-      modelo: formulario.modelo.trim(),
+      modelo: String(formulario.modelo ?? "").trim(),
       fecha_adquisicion: formulario.fecha_adquisicion || null,
       costo_adquisicion:
         formulario.costo_adquisicion === ""
           ? null
           : Number(formulario.costo_adquisicion),
       moneda: formulario.moneda || "MXN",
-      numero_factura: formulario.numero_factura.trim() || null,
-      observaciones: formulario.observaciones.trim() || null,
+      numero_factura:
+        String(formulario.numero_factura ?? "").trim() || null,
+      observaciones:
+        String(formulario.observaciones ?? "").trim() || null,
       tipo_activo: clasificacion.categoria,
       ...obtenerDatosTecnicos(),
     };
@@ -444,7 +561,9 @@ function Activos({
             id_departamento: Number(formulario.id_departamento),
             fecha_asignacion: formulario.fecha_asignacion || null,
             observaciones_asignacion:
-              formulario.observaciones_asignacion.trim() || null,
+              String(
+                formulario.observaciones_asignacion ?? ""
+              ).trim() || null,
           }
         : null;
 
@@ -498,7 +617,10 @@ function Activos({
           ...datosBase,
           id_activo: respuesta.id_activo,
           id_estado_activo: Number(formulario.id_estado_activo),
-          estado_activo: estadoSeleccionado.nombre || estadoSeleccionado.estado_activo || (estadoInicialAsignado ? "Asignado" : "Disponible"),
+          estado_activo:
+            estadoSeleccionado.nombre ||
+            estadoSeleccionado.estado_activo ||
+            (estadoInicialAsignado ? "Asignado" : "Disponible"),
           proveedor:
             proveedores.find(
               (p) =>
@@ -529,9 +651,20 @@ function Activos({
     const marcaRegistrada = activo.marca || "";
     const marcaExiste = marcasDisponibles.includes(marcaRegistrada);
 
-    setFormulario({
+    const datosFormulario = {
       ...formularioInicial,
       ...activo,
+    };
+
+    // Evita que los campos controlados reciban null desde la API.
+    Object.keys(formularioInicial).forEach((campo) => {
+      if (datosFormulario[campo] == null) {
+        datosFormulario[campo] = formularioInicial[campo] ?? "";
+      }
+    });
+
+    setFormulario({
+      ...datosFormulario,
       id_tipo_activo: String(activo.id_tipo_activo ?? ""),
       marca: marcaExiste ? marcaRegistrada : "OTRA",
       marca_personalizada: marcaExiste ? "" : marcaRegistrada,
@@ -543,7 +676,12 @@ function Activos({
           ? ""
           : String(activo.costo_adquisicion),
       numero_inventario: activo.numero_inventario || "",
-      id_estado_activo: String(activo.id_estado_activo ?? ESTADO_DISPONIBLE_ID),
+      numero_serie: activo.numero_serie ?? "",
+      modelo: activo.modelo ?? "",
+      tipo_equipo: activo.tipo_equipo ?? "",
+      id_estado_activo: String(
+        activo.id_estado_activo ?? ESTADO_DISPONIBLE_ID
+      ),
       id_colaborador: "",
       id_departamento: "",
       observaciones_asignacion: "",
@@ -700,10 +838,11 @@ function Activos({
   const esEquipoComputo = esLaptop || esComputo || esTablet;
 
   const camposTecnicos = [];
+
   const agregarCampos = (...campos) => camposTecnicos.push(...campos);
 
   const campo = (name, label, placeholder = "", type = "text", options = null) => ({
-    name, label, placeholder, type, options
+    name, label, placeholder, type, options,
   });
 
   const campos = {
@@ -729,7 +868,7 @@ function Activos({
     wifi: campo("estandar_wifi", "Estándar Wi-Fi", "", "select", ["Wi-Fi 4", "Wi-Fi 5", "Wi-Fi 6", "Wi-Fi 6E", "Wi-Fi 7"]),
     firmware: campo("firmware", "Firmware", "Versión de firmware"),
     ip: campo("direccion_ip", "Dirección IP", "Ej. 192.168.1.10"),
-    mac: campo("direccion_mac", "Dirección MAC", "Ej. 00:1A:2B:3C:4D:5E")
+    mac: campo("direccion_mac", "Dirección MAC", "Ej. 00:1A:2B:3C:4D:5E"),
   };
 
   if (esEquipoComputo) {
@@ -760,6 +899,7 @@ function Activos({
   const renderCampoTecnico = (definicion) => (
     <div className="campo-formulario" key={definicion.name}>
       <label htmlFor={definicion.name}>{definicion.label}</label>
+
       {definicion.type === "select" ? (
         <select
           id={definicion.name}
@@ -995,7 +1135,6 @@ function Activos({
 
                   <div className="campo-formulario">
                     <label>Número de inventario</label>
-
                     <input
                       type="text"
                       value={formulario.numero_inventario}
@@ -1006,7 +1145,6 @@ function Activos({
 
                   <div className="campo-formulario">
                     <label>Número de serie</label>
-
                     <input
                       type="text"
                       name="numero_serie"
@@ -1171,7 +1309,6 @@ function Activos({
                 <div className="formulario-grid">
                   <div className="campo-formulario">
                     <label>Fecha de adquisición</label>
-
                     <input
                       type="date"
                       name="fecha_adquisicion"
@@ -1182,7 +1319,6 @@ function Activos({
 
                   <div className="campo-formulario">
                     <label>Costo de adquisición</label>
-
                     <input
                       type="number"
                       name="costo_adquisicion"
@@ -1196,7 +1332,6 @@ function Activos({
 
                   <div className="campo-formulario">
                     <label>Moneda</label>
-
                     <select
                       name="moneda"
                       value={formulario.moneda || "MXN"}
@@ -1209,7 +1344,6 @@ function Activos({
 
                   <div className="campo-formulario">
                     <label>Número de factura</label>
-
                     <input
                       type="text"
                       name="numero_factura"
@@ -1221,7 +1355,6 @@ function Activos({
 
                   <div className="campo-formulario campo-completo">
                     <label>Observaciones</label>
-
                     <textarea
                       name="observaciones"
                       value={formulario.observaciones || ""}

@@ -1,4 +1,3 @@
-
 const express = require("express");
 const router = express.Router();
 const { sql } = require("../config/database");
@@ -11,6 +10,21 @@ const ESTADOS_COMPONENTE = [
     "En reparación",
     "En mantenimiento"
 ];
+
+// Matriz basada en los IDs reales de los catálogos de SIGET-ZI.
+// Clave: CAT_TIPO_ACTIVO.id_tipo_activo
+// Valores: CAT_TIPO_COMPONENTE.id_tipo_componente
+const COMPONENTES_POR_TIPO_ACTIVO = {
+    31: [1, 2, 3, 4, 5, 7, 9, 10, 11, 12], // LAPTOP
+    41: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],   // PC
+    26: [1, 2, 3, 4, 5, 7, 9, 10, 12],     // IMAC
+    27: [1, 2, 3, 4, 5, 7, 8, 9, 10],      // IMAC MINI
+    52: [1, 2, 3, 4, 5, 6, 8, 10],         // SERVIDOR
+    65: [11, 12],                           // CELULAR
+    85: [11, 12],                           // SMARTPHONE
+    30: [11, 12],                           // IPAD
+    56: [11, 12]                            // TABLETA
+};
 
 function validarId(valor) {
     const id = Number(valor);
@@ -127,29 +141,60 @@ function compararComponentes(anterior, nuevo) {
     );
 }
 
+// Valida que existan el activo y el tipo de componente, y que la combinación
+// esté autorizada por la matriz. La categoría se obtiene de la relación real
+// SIS_ACTIVO.id_tipo_activo -> CAT_TIPO_ACTIVO.id_tipo_activo.
 async function validarActivoYTipo(transaccion, idActivo, idTipo) {
-    const activo = await transaccion.request()
+    const resultado = await transaccion.request()
         .input("id_activo", sql.BigInt, idActivo)
-        .query(`
-            SELECT id_activo
-            FROM dbo.SIS_ACTIVO WITH (UPDLOCK, HOLDLOCK)
-            WHERE id_activo = @id_activo;
-        `);
-
-    if (activo.recordset.length === 0) {
-        return "El activo seleccionado no existe.";
-    }
-
-    const tipo = await transaccion.request()
         .input("id_tipo_componente", sql.BigInt, idTipo)
         .query(`
-            SELECT id_tipo_componente
-            FROM dbo.CAT_TIPO_COMPONENTE
-            WHERE id_tipo_componente = @id_tipo_componente;
+            SELECT
+                A.id_activo,
+                A.id_tipo_activo,
+                TA.categoria,
+                TC.id_tipo_componente,
+                TC.nombre AS tipo_componente
+            FROM dbo.SIS_ACTIVO AS A WITH (UPDLOCK, HOLDLOCK)
+            LEFT JOIN dbo.CAT_TIPO_ACTIVO AS TA
+                ON TA.id_tipo_activo = A.id_tipo_activo
+            CROSS JOIN dbo.CAT_TIPO_COMPONENTE AS TC
+            WHERE A.id_activo = @id_activo
+              AND TC.id_tipo_componente = @id_tipo_componente;
         `);
 
-    if (tipo.recordset.length === 0) {
+    if (resultado.recordset.length === 0) {
+        const activo = await transaccion.request()
+            .input("id_activo", sql.BigInt, idActivo)
+            .query(`
+                SELECT id_activo
+                FROM dbo.SIS_ACTIVO
+                WHERE id_activo = @id_activo;
+            `);
+
+        if (activo.recordset.length === 0) {
+            return "El activo seleccionado no existe.";
+        }
+
         return "El tipo de componente seleccionado no existe.";
+    }
+
+    const datos = resultado.recordset[0];
+    const idsPermitidos =
+        COMPONENTES_POR_TIPO_ACTIVO[Number(datos.id_tipo_activo)] || [];
+
+    if (idsPermitidos.length === 0) {
+        return (
+            `El activo de tipo "${datos.categoria || "sin categoría"}" ` +
+            "no tiene componentes compatibles habilitados."
+        );
+    }
+
+    if (!idsPermitidos.includes(Number(idTipo))) {
+        return (
+            `El componente "${datos.tipo_componente}" no es compatible ` +
+            `con el tipo de activo "${datos.categoria}".`
+        );
     }
 
     return null;
@@ -178,12 +223,16 @@ router.get("/", async (req, res) => {
                 CONVERT(VARCHAR(10), C.fecha_retiro, 23) AS fecha_retiro,
                 C.estado_componente,
                 C.observaciones,
-                A.numero_inventario
+                A.numero_inventario,
+                A.id_tipo_activo,
+                TA.categoria AS tipo_activo
             FROM dbo.SIS_COMPONENTE_ACTIVO AS C
             INNER JOIN dbo.CAT_TIPO_COMPONENTE AS TC
                 ON C.id_tipo_componente = TC.id_tipo_componente
             INNER JOIN dbo.SIS_ACTIVO AS A
                 ON C.id_activo = A.id_activo
+            LEFT JOIN dbo.CAT_TIPO_ACTIVO AS TA
+                ON A.id_tipo_activo = TA.id_tipo_activo
             ORDER BY C.id_componente_activo DESC;
         `);
 
